@@ -17,6 +17,7 @@ import {
   withShelves,
   type WithShelves
 } from "./kept-in-tab.ts";
+import { menuGo } from "./menu-go.ts";
 
 const DESK = { width: 1200, height: 800 };
 const WHERE = "app-kept medium";
@@ -950,7 +951,7 @@ describe("the app, where its browser keeps nothing", () => {
           });
           await news.waitFor();
           assert.equal(await news.count(), 1);
-          await page.locator('c-menu [data-screen="groups"]').click();
+          await menuGo(page, "groups");
           const field = page
             .locator('[data-screen="groups"] lightning-input input')
             .first();
@@ -970,7 +971,7 @@ describe("the app, where its browser keeps nothing", () => {
     chrome.walked(DESK, async (page) => {
       await page.locator('c-roots [data-card="weeks"]').waitFor();
       assert.equal(await page.getByRole("alert").count(), 0);
-      await page.locator('c-menu [data-screen="groups"]').click();
+      await menuGo(page, "groups");
       const field = page
         .locator('[data-screen="groups"] lightning-input input')
         .first();

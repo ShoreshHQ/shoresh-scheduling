@@ -2,6 +2,9 @@ name: Salesforce test org
 
 # The one job that uses the shared test org, in a file of its own so that a change to the other
 # checks (ci.yml, ci-mac.yml) doesn't count as a change to this one (scripts/ci-pr-category.js).
+# A pull request run's name starts with the commit it tested: a later commit reads it (scripts/ci-once.js).
+run-name: "${{ github.event_name == 'pull_request' && format('tests {0} (#{1}): {2}', github.sha, github.event.number, github.event.pull_request.title) || '' }}"
+
 on:
   pull_request:
   # Nightly full Apex run on main: the safety net for pull requests that skipped Apex tests.
@@ -25,9 +28,12 @@ jobs:
   pr-category:
     name: Which org checks this change needs
     runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
     outputs:
-      category: ${{ steps.decide.outputs.category }}
-      reason: ${{ steps.decide.outputs.reason }}
+      category: ${{ steps.reuse.outputs.category || steps.decide.outputs.category }}
+      reason: ${{ steps.reuse.outputs.reason || steps.decide.outputs.reason }}
       apex_tests: ${{ steps.pick.outputs.apex_tests }}
       apex_reason: ${{ steps.pick.outputs.apex_reason }}
     steps:
@@ -85,6 +91,33 @@ jobs:
             echo "apex_tests=all" | tee -a "$GITHUB_OUTPUT"
             echo "apex_reason=every Apex test class ($GITHUB_EVENT_NAME run)" | tee -a "$GITHUB_OUTPUT"
           fi
+      - name: Look for an earlier Apex run that still stands
+        # scripts/ci-once.js (CI-14): this pull request's earlier run that deployed and ran every
+        # Apex test, when nothing changed since reaches the test org. Base branch's copy of it and
+        # of the judgement it uses; anything missing or in doubt runs everything.
+        id: reuse
+        if: >-
+          github.event_name == 'pull_request' &&
+          (steps.decide.outputs.category == 'full' || steps.decide.outputs.category == 'screen')
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          PR_NUMBER: ${{ github.event.number }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          once="$RUNNER_TEMP/once"
+          mkdir -p "$once"
+          if git show "origin/$BASE_REF:scripts/ci-once.js" > "$once/ci-once.js" &&
+             git show "origin/$BASE_REF:scripts/ci-pr-category.js" > "$once/ci-pr-category.js" &&
+             answer=$(node "$once/ci-once.js" org); then
+            echo "$answer"
+            if grep -qx "reuse=yes" <<< "$answer"; then
+              echo "category=reused" >> "$GITHUB_OUTPUT"
+              echo "reason=$(sed -n 's/^why=//p' <<< "$answer")" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "The base branch has no scripts/ci-once.js yet, or it failed: running everything."
+          fi
 
   scratch-org:
     name: Scratch org deploy and Apex tests
@@ -106,7 +139,7 @@ jobs:
     # reports, and passes. Every other run, whatever started it (pull request, nightly,
     # by hand), is in the one group, so two never use the org at once (CI-8).
     concurrency:
-      group: ${{ needs.pr-category.result == 'success' && contains(fromJSON('["docs","later"]'), needs.pr-category.outputs.category) && format('no-test-org-{0}', github.run_id) || 'shared-test-org' }}
+      group: ${{ needs.pr-category.result == 'success' && contains(fromJSON('["docs","later","reused"]'), needs.pr-category.outputs.category) && format('no-test-org-{0}', github.run_id) || 'shared-test-org' }}
       cancel-in-progress: false
       queue: max
     env:
@@ -115,8 +148,9 @@ jobs:
       # step works from the login the saved one made (sf's own store, --set-default).
       # Anything but a successful category check with an answer means full.
       CATEGORY: ${{ needs.pr-category.result == 'success' && needs.pr-category.outputs.category || 'full' }}
-      # no for docs and for a single change waiting for its batch; yes otherwise, and when in doubt.
-      ORG: ${{ needs.pr-category.result == 'success' && contains(fromJSON('["docs","later"]'), needs.pr-category.outputs.category) && 'no' || 'yes' }}
+      # no for docs, for a single change waiting for its batch and for an earlier run that still
+      # stands; yes otherwise, and when in doubt.
+      ORG: ${{ needs.pr-category.result == 'success' && contains(fromJSON('["docs","later","reused"]'), needs.pr-category.outputs.category) && 'no' || 'yes' }}
       REASON: ${{ needs.pr-category.result == 'success' && needs.pr-category.outputs.reason || 'the category check did not finish, so running everything' }}
       # all, none, or the comma-separated test classes the change can affect.
       APEX_TESTS: ${{ needs.pr-category.result == 'success' && needs.pr-category.outputs.apex_tests || 'all' }}
@@ -128,6 +162,7 @@ jobs:
             docs)   what="No org check needed: nothing deployed, no Apex tests. It needs no batch." ;;
             later)  what="Not tested on the org yet: it goes in through a batch, which is. Don't merge it on its own." ;;
             screen) what="Deploy to the test org, no Apex tests." ;;
+            reused) what="Nothing deployed and no Apex test run again: an earlier run of this pull request stands (below)." ;;
             *)      case "$APEX_TESTS" in
                       all) what="Deploy to the test org and run every Apex test." ;;
                       none) what="Deploy to the test org; no Apex test can be affected." ;;
@@ -241,3 +276,8 @@ jobs:
           else
             node scripts/run-apex-tests.mjs --class-names "$APEX_TESTS"
           fi
+      - name: Every Apex test ran
+        # A later commit on this pull request looks for this step (scripts/ci-once.js, CI-14):
+        # it succeeds only after the deploy and every Apex class passed.
+        if: env.ORG == 'yes' && env.CATEGORY != 'screen' && env.APEX_TESTS == 'all'
+        run: echo "The deploy and every Apex test class passed on this run's commit."

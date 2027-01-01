@@ -2,7 +2,13 @@ import { readFileSync } from "fs";
 import path from "path";
 import { createElement } from "lwc";
 import Menu from "c/menu";
-import { menuSections, canOpen, nextScreen, previewScreen } from "c/screens";
+import {
+  menuSections,
+  canOpen,
+  nextScreen,
+  opensFolded,
+  previewScreen
+} from "c/screens";
 import { buildTerms } from "c/terms";
 import { flush } from "test-support/flush";
 
@@ -460,5 +466,186 @@ describe("c-menu: a section title's room", () => {
     const title = css.match(/\.section-title\s*{[^}]*}/)[0];
     expect(title).toMatch(/min-height: var\(--scheduler-control-h\);/);
     expect(title).not.toMatch(/[^-]height:/);
+  });
+});
+
+describe("c-menu: folded to its icons (Greg, 2026-12-30)", () => {
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+  });
+
+  const names = (element) =>
+    [...element.shadowRoot.querySelectorAll('[data-id="folded"] button')].map(
+      (button) => button.getAttribute("aria-label")
+    );
+
+  it("shows Roots, a section icon each, then each schedule screen and the arrow that opens it", async () => {
+    const element = await render(true, "manualBuild", {}, { folded: true });
+    expect(names(element)).toEqual([
+      "Roots",
+      "Camp",
+      "Periods & Events",
+      "Schedules",
+      "Generated Schedule",
+      "Manual Build",
+      expect.any(String), // Elective seats, in the camp's word
+      "Saved Versions",
+      "Open the Menu"
+    ]);
+    // No entries' words, no ticks, no Settings while folded.
+    expect(element.shadowRoot.querySelector("[data-item]")).toBeNull();
+    expect(
+      element.shadowRoot.querySelectorAll('[role="presentation"].fold-line')
+    ).toHaveLength(2);
+  });
+
+  it("raises the screen shown, and names each icon on hover and focus", async () => {
+    const element = await render(true, "manualBuild", {}, { folded: true });
+    const shown = element.shadowRoot.querySelector(
+      '[data-screen="manualBuild"]'
+    );
+    expect(shown.classList).toContain("scheduler-raised");
+    expect(shown.getAttribute("aria-current")).toBe("page");
+    expect(shown.querySelector(".fold-tip").textContent).toBe("Manual Build");
+    const other = element.shadowRoot.querySelector(
+      '[data-screen="generatedSchedule"]'
+    );
+    expect(other.classList).not.toContain("scheduler-raised");
+    expect(other.getAttribute("aria-current")).toBeNull();
+  });
+
+  it("raises the section of a setup screen shown folded, and says its icon opens the menu", async () => {
+    const element = await render(true, "groups", {}, { folded: true });
+    const camp = element.shadowRoot.querySelector('[data-section="camp"]');
+    expect(camp.classList).toContain("scheduler-raised");
+    expect(camp.getAttribute("aria-expanded")).toBe("false");
+    expect(
+      element.shadowRoot.querySelector('[data-section="activities"]').classList
+    ).not.toContain("scheduler-raised");
+  });
+
+  it("opens a schedule screen from its icon", async () => {
+    const element = await render(
+      true,
+      "generatedSchedule",
+      {},
+      { folded: true }
+    );
+    const navigate = jest.fn();
+    element.addEventListener("navigate", navigate);
+    element.shadowRoot.querySelector('[data-screen="manualBuild"]').click();
+    expect(navigate.mock.calls[0][0].detail).toEqual({ screen: "manualBuild" });
+  });
+
+  it("opens the full menu at a section from its icon, the cursor on its first entry", async () => {
+    const element = await render(
+      true,
+      "generatedSchedule",
+      {},
+      { folded: true }
+    );
+    const fold = jest.fn();
+    element.addEventListener("fold", fold);
+    element.addEventListener("fold", (event) => {
+      element.folded = event.detail.folded;
+    });
+    element.shadowRoot.querySelector('[data-section="activities"]').click();
+    await flush();
+    expect(fold.mock.calls[0][0].detail).toEqual({ folded: false });
+    const focused = element.shadowRoot.activeElement;
+    expect(focused.dataset.item).toBe("activities");
+  });
+
+  it("opens with its foot arrow and folds again with the full menu's, each named and saying so", async () => {
+    const element = await render(
+      true,
+      "generatedSchedule",
+      {},
+      { folded: true }
+    );
+    const fold = jest.fn();
+    element.addEventListener("fold", fold);
+    const open = element.shadowRoot.querySelector('[data-id="menu-open"]');
+    expect(open.getAttribute("aria-expanded")).toBe("false");
+    open.click();
+    element.folded = false;
+    await flush();
+    const close = element.shadowRoot.querySelector('[data-id="menu-fold"]');
+    expect(close.getAttribute("aria-label")).toBe("Fold the Menu");
+    expect(close.getAttribute("aria-expanded")).toBe("true");
+    close.click();
+    expect(fold.mock.calls.map((call) => call[0].detail.folded)).toEqual([
+      false,
+      true
+    ]);
+  });
+
+  it("puts the cursor on the arrow that undoes it, after opening and after folding", async () => {
+    const element = await render(
+      true,
+      "generatedSchedule",
+      {},
+      { folded: true }
+    );
+    element.addEventListener("fold", (event) => {
+      element.folded = event.detail.folded;
+    });
+    element.shadowRoot.querySelector('[data-id="menu-open"]').click();
+    await flush();
+    expect(element.shadowRoot.activeElement.dataset.id).toBe("menu-fold");
+    element.shadowRoot.querySelector('[data-id="menu-fold"]').click();
+    await flush();
+    expect(element.shadowRoot.activeElement.dataset.id).toBe("menu-open");
+  });
+
+  it("puts an icon's name away on Escape, until the pointer or cursor leaves", async () => {
+    const element = await render(
+      true,
+      "generatedSchedule",
+      {},
+      { folded: true }
+    );
+    const icon = element.shadowRoot.querySelector(
+      '[data-screen="manualBuild"]'
+    );
+    icon.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(icon.classList).toContain("fold-icon_quiet");
+    icon.dispatchEvent(new CustomEvent("mouseleave"));
+    expect(icon.classList).not.toContain("fold-icon_quiet");
+  });
+
+  it("keeps a screen that can't open yet quieter, saying why, and its click does nothing", async () => {
+    const element = await render(false, "roots", {}, { folded: true });
+    const navigate = jest.fn();
+    element.addEventListener("navigate", navigate);
+    const closed = element.shadowRoot.querySelector(
+      '[data-screen="manualBuild"]'
+    );
+    expect(closed.getAttribute("aria-disabled")).toBe("true");
+    expect(closed.getAttribute("aria-label")).toMatch(/^Manual Build, .+/);
+    // The name shown beside it says why too.
+    expect(closed.querySelector(".fold-tip").textContent).toBe(
+      closed.getAttribute("aria-label")
+    );
+    closed.click();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+});
+
+describe("c-screens: where the menu opens folded", () => {
+  it("opens folded on the schedule screens only", () => {
+    const folded = [
+      "scheduleWeeks",
+      "generatedSchedule",
+      "manualBuild",
+      "electiveSeats",
+      "schedules"
+    ];
+    expect(folded.every(opensFolded)).toBe(true);
+    expect(
+      ["roots", "weeks", "activities", "electives", "learned"].some(opensFolded)
+    ).toBe(false);
   });
 });

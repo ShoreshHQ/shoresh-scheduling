@@ -130,8 +130,8 @@
   border-radius: var(--scheduler-radius);
 }
 
-/* A cell the keys reach stops clear of a message at the window's foot: any message on a phone or at
-   400% (c/scheduleBar), a long refusal at every width (c/barNote; WCAG 2.4.11). */
+/* A cell the keys reach stops clear of a message at the window's foot: a problem, or a message with
+   a button, not whole on the bar (c/barNote, WEEK-6.4; WCAG 2.4.11). */
 .cell,
 .cell-open {
   scroll-margin-bottom: 5rem;

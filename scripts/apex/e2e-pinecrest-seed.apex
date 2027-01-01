@@ -30,7 +30,13 @@ Program__c program = new Program__c(
 insert program;
 
 List<TimeBlock__c> blocks = new List<TimeBlock__c>();
-List<String> names = new List<String>{ 'Period 1', 'Period 2', 'Lunch', 'Period 3', 'Period 4' };
+List<String> names = new List<String>{
+  'Period 1',
+  'Period 2',
+  'Lunch',
+  'Period 3',
+  'Period 4'
+};
 for (Integer i = 0; i < names.size(); i++) {
   Time starts = Time.newInstance(9, 0, 0, 0).addMinutes(60 * i);
   blocks.add(
@@ -46,8 +52,16 @@ for (Integer i = 0; i < names.size(); i++) {
 }
 insert blocks;
 
-Division__c juniors = new Division__c(Program__c = program.Id, Name = 'Juniors', SortOrder__c = 1);
-Division__c seniors = new Division__c(Program__c = program.Id, Name = 'Seniors', SortOrder__c = 2);
+Division__c juniors = new Division__c(
+  Program__c = program.Id,
+  Name = 'Juniors',
+  SortOrder__c = 1
+);
+Division__c seniors = new Division__c(
+  Program__c = program.Id,
+  Name = 'Seniors',
+  SortOrder__c = 2
+);
 insert new List<Division__c>{ juniors, seniors };
 List<Group__c> groups = new List<Group__c>();
 for (Integer i = 1; i <= 4; i++) {
@@ -63,19 +77,27 @@ for (Integer i = 1; i <= 4; i++) {
 insert groups;
 
 Map<String, Location__c> places = new Map<String, Location__c>();
-for (String name : new List<String>{ 'Pool', 'Field', 'Art room', 'Dining hall' }) {
+for (
+  String name : new List<String>{ 'Pool', 'Field', 'Art room', 'Dining hall' }
+) {
   places.put(
     name,
-    new Location__c(Season__c = season.Id, Name = name, GroupsThatFit__c = name == 'Dining hall' ? 6 : 2)
+    new Location__c(
+      Season__c = season.Id,
+      Name = name,
+      GroupsThatFit__c = name == 'Dining hall' ? 6 : 2
+    )
   );
 }
 insert places.values();
 List<Activity__c> activities = new List<Activity__c>();
-for (List<String> spec : new List<List<String>>{
-  new List<String>{ 'Swim', 'Pool' },
-  new List<String>{ 'Soccer', 'Field' },
-  new List<String>{ 'Art', 'Art room' }
-}) {
+for (
+  List<String> spec : new List<List<String>>{
+    new List<String>{ 'Swim', 'Pool' },
+    new List<String>{ 'Soccer', 'Field' },
+    new List<String>{ 'Art', 'Art room' }
+  }
+) {
   activities.add(
     new Activity__c(
       Season__c = season.Id,
@@ -98,23 +120,50 @@ insert new FixedActivity__c(
   Location__c = places.get('Dining hall').Id
 );
 insert new List<Week__c>{
-  new Week__c(Season__c = season.Id, Name = 'Week 1', StartDate__c = MONDAY, EndDate__c = MONDAY.addDays(4), SortOrder__c = 1),
-  new Week__c(Season__c = season.Id, Name = 'Week 2', StartDate__c = MONDAY.addDays(7), EndDate__c = MONDAY.addDays(11), SortOrder__c = 2)
+  new Week__c(
+    Season__c = season.Id,
+    Name = 'Week 1',
+    StartDate__c = MONDAY,
+    EndDate__c = MONDAY.addDays(4),
+    SortOrder__c = 1
+  ),
+  new Week__c(
+    Season__c = season.Id,
+    Name = 'Week 2',
+    StartDate__c = MONDAY.addDays(7),
+    EndDate__c = MONDAY.addDays(11),
+    SortOrder__c = 2
+  )
 };
 
 // Electives: a "Chugim" set (Swim, 2 seats; Art, no limit) in Week 2's Manual Build, Monday
 // Period 1 for Bunk 1 and Bunk 2. The week's electives are started through the AI.
-ElectiveSet__c chugim = new ElectiveSet__c(Season__c = season.Id, Name = 'Chugim');
+ElectiveSet__c chugim = new ElectiveSet__c(
+  Season__c = season.Id,
+  Name = 'Chugim'
+);
 insert chugim;
 Map<String, Activity__c> byName = new Map<String, Activity__c>();
 for (Activity__c a : activities) {
   byName.put(a.Name, a);
 }
 insert new List<Offering__c>{
-  new Offering__c(ElectiveSet__c = chugim.Id, Activity__c = byName.get('Swim').Id, Seats__c = 2),
-  new Offering__c(ElectiveSet__c = chugim.Id, Activity__c = byName.get('Art').Id, NoSeatLimit__c = true)
+  new Offering__c(
+    ElectiveSet__c = chugim.Id,
+    Activity__c = byName.get('Swim').Id,
+    Seats__c = 2
+  ),
+  new Offering__c(
+    ElectiveSet__c = chugim.Id,
+    Activity__c = byName.get('Art').Id,
+    NoSeatLimit__c = true
+  )
 };
-Week__c week2 = [SELECT Id FROM Week__c WHERE Season__c = :season.Id AND Name = 'Week 2'];
+Week__c week2 = [
+  SELECT Id
+  FROM Week__c
+  WHERE Season__c = :season.Id AND Name = 'Week 2'
+];
 Schedule__c manual = new Schedule__c(
   Program__c = program.Id,
   Week__c = week2.Id,
@@ -124,7 +173,9 @@ Schedule__c manual = new Schedule__c(
 );
 insert manual;
 ScheduleGrid grid = new ScheduleGrid();
-grid.blocks.add(new ScheduleGrid.Block(blocks[0].Id, 'Period 1').at('09:00', '09:50'));
+grid.blocks.add(
+  new ScheduleGrid.Block(blocks[0].Id, 'Period 1').at('09:00', '09:50')
+);
 grid.groups.add(new ScheduleGrid.GroupRef(groups[0].Id, 'Bunk 1'));
 grid.groups.add(new ScheduleGrid.GroupRef(groups[1].Id, 'Bunk 2'));
 grid.items.add(new ScheduleGrid.Item('E', chugim.Id, 'Chugim'));
@@ -132,7 +183,9 @@ grid.rows.add(new List<String>{ '1' });
 grid.rows.add(new List<String>{ '1' });
 ScheduleDaySaves.write(
   manual.Id,
-  new List<ScheduleDaySaves.DaySave>{ new ScheduleDaySaves.DaySave(MONDAY.addDays(7), grid, null) }
+  new List<ScheduleDaySaves.DaySave>{
+    new ScheduleDaySaves.DaySave(MONDAY.addDays(7), grid, null)
+  }
 );
 // No run: the e2e starts the week's electives through import_choices, as a person would.
 System.debug('E2E seeded ' + season.Id);

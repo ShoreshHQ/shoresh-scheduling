@@ -1,4 +1,4 @@
-/** The setup tables, their details and hover words, at a desk's width and a phone's, and whether they fit (fit-walk.ts). */
+/** The setup tables, their details and hover words, at a desk's width and the narrowest, and whether they fit (fit-walk.ts). */
 import { it } from "node:test";
 import { fitWalk, shot, to, toNamed } from "./fit-walk.ts";
 

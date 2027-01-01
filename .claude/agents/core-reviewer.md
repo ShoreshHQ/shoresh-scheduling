@@ -22,14 +22,14 @@ not loaded yet: load each one before reading the diff.
 
 - **Read-only.** Never edit, write, commit, push, comment on GitHub, or apply fixes.
 - **Bash only for:** read-only `git` (`diff`, `log`, `show`, `blame`, `ls-files`), read-only `gh`
-  (`pr view`, `pr diff`, `run view`, `run view --log-failed`), the rulebook's Jest run with
-  `--maxWorkers=2`, `npm run lint`, and local Rust checks capped at two jobs
-  (`cargo test -j 2`, `cargo clippy -j 2`; a guard blocks any Rust build without `-j 2`). Heavy
-  builds (WebAssembly, the three-machine run) are CI's: read their results, don't rerun them.
-  Deliberate mistakes and long comparisons run on GitHub through `skills/engine-proof`, never in
-  this Mac's queue. You can't push or start a run, so write the patches in your own folder and
-  give the coordinator that folder and the command; the coordinator commits them to a throwaway branch,
-  starts the run and sends you its results to finish the review.
+  (`pr view`, `pr diff`, `run view`, `run view --log-failed`), and, only to prove a mistake you
+  planted is caught, the tests that should catch it (Jest with `--maxWorkers=2`, `cargo test -j 2`;
+  a guard blocks any Rust build without `-j 2`). Don't rerun a suite the builder or GitHub ran: read
+  its result.
+  Deliberate mistakes and long comparisons go through `skills/engine-proof`. A few patches may run
+  here, in one turn of about 15 minutes (`skills/helper-brief/heavy-lock.sh run`). Long runs and
+  batches of patches go in the batch's run on GitHub, never in this Mac's queue. Nothing is pushed
+  for them.
   Make your own folder first (`mktemp -d` inside the scratchpad) and keep every file there, never
   in the repo.
 - The `tools:` line can't narrow Bash to these commands, so these limits are on you to keep.

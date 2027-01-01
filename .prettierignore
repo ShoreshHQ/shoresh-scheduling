@@ -23,3 +23,5 @@ rulebook/cases/steps/
 rulebook/cases/runs.json
 # The benchmark's camps, written by rulebook/differential/__tests__/cloudflareCamps.test.js
 cloudflare/bench/camps/
+# The architecture loop's record, written by skills/architecture-check/loop.js
+skills/architecture-check/reviews.json

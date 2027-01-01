@@ -9,6 +9,7 @@ import undoChangeLearned from "@salesforce/apex/LearnedController.undoChangeLear
 import forgetLearnedPattern from "@salesforce/apex/LearnedController.forgetLearnedPattern";
 import installedVersion from "@salesforce/apex/AppVersion.installedVersion";
 import { failed, outcomeKnown, saveFailed, SUPPORT_EMAIL } from "c/errors";
+import { pressed } from "c/pressed";
 import { savingNow } from "c/savingNow";
 import { buildTerms } from "c/terms";
 import { builtInRows } from "./builtIn";
@@ -27,6 +28,7 @@ const STALE = "Someone else changed this just now. Showing the latest.";
 // CORE-6.25: a write with no answer may have been made.
 const LOOK_AT_LIST =
   "The list shows what Shoresh knows now: look at it before trying again.";
+const HEADING = "[data-heading]";
 
 /**
  * What Shoresh has learned, under Settings (repo ADR 0023, after ADR 0021; Greg 2026-10-28):
@@ -68,7 +70,7 @@ export default class Learned extends LightningElement {
   lines = [];
   // The history read was cut at its limit (MEMO-7.7).
   capped = false;
-  // Per line key: { mode: "editing", choice, pending, error, retry }.
+  // Per line key: { mode: "editing", choice, pending, error, retry } (retry: the write to send again).
   states = {};
   // What this visit's Forget and Change can undo, by "<kind>:<answer Id>" of the line they added.
   undos = {};
@@ -76,8 +78,12 @@ export default class Learned extends LightningElement {
   query = "";
   announcement = "";
   notice = "";
+  // Where the cursor goes on the next draw, after what isn't a write (a write's goes by pressed()).
   focusAfter = null;
   reads = 0;
+  // The latest read (load()), and whether the load error's Try again is reading.
+  latest = null;
+  retryingLoad = false;
   _active = false;
 
   @api
@@ -110,22 +116,38 @@ export default class Learned extends LightningElement {
       : buildTerms([]);
   }
 
-  async load(after) {
+  /**
+   * Reads what is learned. `again`: the list stays shown while it reads. `withLines`: what changes
+   * with the new lines, in the same drawing, so a button the cursor is on stays until the list it
+   * acts on is shown. An earlier read overtaken by a later one resolves when the latest does.
+   */
+  load(again, withLines) {
     if (!this.campId) {
-      return;
+      return Promise.resolve();
     }
-    if (!after) {
+    if (!again) {
       this.status = "loading";
     }
     // Only the latest read shows: an earlier one answering late is dropped.
     this.reads += 1;
-    const read = this.reads;
+    this.latest = this.read(this.reads, withLines);
+    return this.latest;
+  }
+
+  async read(read, withLines) {
+    const overtaken = async () => {
+      await this.latest;
+      if (withLines) {
+        withLines();
+      }
+    };
     try {
       const [answers, events] = await Promise.all([
         getLearned({ campId: this.campId }),
         getLearnedHistory({ campId: this.campId })
       ]);
       if (read !== this.reads) {
+        await overtaken();
         return;
       }
       this.answers = answers || [];
@@ -137,15 +159,21 @@ export default class Learned extends LightningElement {
         speller(this.setup)
       );
       this.status = "ready";
-      if (after) {
-        after();
+      this.retryingLoad = false;
+      if (withLines) {
+        withLines();
       }
     } catch (error) {
       if (read !== this.reads) {
+        await overtaken();
         return;
       }
       this.loadError = failed(NOT_LOADED, error);
       this.status = "error";
+      this.retryingLoad = false;
+      if (withLines) {
+        withLines();
+      }
     }
   }
 
@@ -315,8 +343,17 @@ export default class Learned extends LightningElement {
         : [],
       canSave: !!answer && choice !== answer.answer,
       saveText: state.pending === "change" ? "Saving..." : "Save",
+      // Busy words only on Try again's own write (Forget or Save pressed instead keeps its word).
+      retryText:
+        state.pending && state.pending === state.retry
+          ? "Trying Again..."
+          : "Try Again",
       busy,
-      error: state.error || ""
+      // Every button of a busy line says so, and sends nothing (CORE-6.43).
+      busyMark: busy ? "true" : "false",
+      error: state.error || "",
+      // Shown while Try again works too, its words cleared until the answer.
+      showsRefusal: !!(state.error || state.retry)
     };
   }
 
@@ -331,8 +368,20 @@ export default class Learned extends LightningElement {
     this.focusAfter = '[data-id="search"]';
   }
 
-  handleRetryLoad() {
-    this.load();
+  /** The load error's Try again stays, busy, while it reads (CORE-6.43). */
+  handleRetryLoad(event) {
+    this.retryingLoad = true;
+    // Its words go until the answer: the same refusal again is new to the alert and read again.
+    this.loadError = "";
+    pressed(this, event, {
+      work: () => this.load(true),
+      cursor: () => (this.isError ? '[data-id="retry-load"]' : null),
+      otherwise: HEADING
+    });
+  }
+
+  get retryLoadText() {
+    return this.retryingLoad ? "Trying Again..." : "Try Again";
   }
 
   handleMore() {
@@ -350,8 +399,14 @@ export default class Learned extends LightningElement {
     this.states = { ...this.states, [key]: state };
   }
 
-  handleChange(event) {
+  /** The line pressed, unless a write on it is running: then its buttons send nothing. */
+  idleLineOf(event) {
     const line = this.lineOf(event);
+    return line && !this.stateOf(line.key).pending ? line : null;
+  }
+
+  handleChange(event) {
+    const line = this.idleLineOf(event);
     if (!line) {
       return;
     }
@@ -360,7 +415,7 @@ export default class Learned extends LightningElement {
   }
 
   handleChoice(event) {
-    const line = this.lineOf(event);
+    const line = this.idleLineOf(event);
     if (!line) {
       return;
     }
@@ -371,28 +426,76 @@ export default class Learned extends LightningElement {
   }
 
   handleCancel(event) {
-    this.closeEditor(this.lineOf(event));
+    this.closeEditor(this.idleLineOf(event));
   }
 
   handleEditorKey(event) {
     if (event.key === "Escape") {
-      this.closeEditor(this.lineOf(event));
+      this.closeEditor(this.idleLineOf(event));
     }
   }
 
   closeEditor(line) {
+    if (!line) {
+      return;
+    }
     this.setState(line.key, {});
     this.focusAfter = `[data-id="change"][data-line="${line.key}"]`;
   }
 
   /** Change: the row shows the new answer, with Undo. */
   handleSave(event) {
+    this.press(event, "change");
+  }
+
+  /** Forget: the row says "Asks first", with Undo (Forget pattern too: its answers stay). */
+  handleForget(event) {
+    this.press(event, "forget");
+  }
+
+  /**
+   * Undo: the answer (or pattern) back as it was, with who answered it and when. Never over a newer answer (MEMO-4.3): the latest shows instead.
+   */
+  handleUndo(event) {
+    this.press(event, "undo");
+  }
+
+  /** Try again: the same write as the one refused. */
+  handleRetry(event) {
     const line = this.lineOf(event);
+    if (line && this.stateOf(line.key).retry) {
+      this.press(event, this.stateOf(line.key).retry);
+    }
+  }
+
+  /**
+   * A line's write, pressed (CORE-6.43): the cursor goes where the write says (its Undo, the line
+   * now acting on it, its Try again), else to the heading.
+   */
+  press(event, kind) {
+    // One write at a time on a line: its buttons stay pressable (they keep the cursor) but busy.
+    const line = this.idleLineOf(event);
     if (!line) {
       return;
     }
+    const writes = {
+      change: () => this.change(line),
+      forget: () => {
+        return line.patternNow ? this.forgetPattern(line) : this.forget(line);
+      },
+      undo: () => this.undo(line)
+    };
+    pressed(this, event, {
+      work: writes[kind],
+      cursor: (place) => place,
+      otherwise: HEADING
+    });
+  }
+
+  /** Resolves where the cursor goes. */
+  async change(line) {
     const answer = this.stateOf(line.key).choice;
-    this.write(line, "change", () => {
+    const newId = await this.write(line, "change", () => {
       if (this.seasonId) {
         return changeLearnedIn({
           seasonId: this.seasonId,
@@ -405,83 +508,78 @@ export default class Learned extends LightningElement {
         answerId: line.answerId,
         answer
       });
-    }).then((newId) => {
-      if (newId) {
-        this.setState(line.key, {});
-        this.undos = {
-          ...this.undos,
-          [`changed:${newId}`]: { kind: "change", newId, oldId: line.answerId }
-        };
-        this.say("Updated.");
-        this.load(() => this.focusUndo("changed", newId));
-      }
     });
+    if (!newId) {
+      return this.afterRefused(line);
+    }
+    this.say("Updated.");
+    await this.load(true, () => {
+      this.setState(line.key, {});
+      this.undos = {
+        ...this.undos,
+        [`changed:${newId}`]: { kind: "change", newId, oldId: line.answerId }
+      };
+    });
+    return this.undoPlace("changed", newId);
   }
 
-  /** Forget: the row says "Asks first", with Undo (Forget pattern too: its answers stay). */
-  handleForget(event) {
-    const line = this.lineOf(event);
-    if (!line) {
-      return;
-    }
-    if (line.patternNow) {
-      this.forgetPattern(line);
-      return;
-    }
-    this.write(line, "forget", () =>
+  async forget(line) {
+    const found = await this.write(line, "forget", () =>
       forgetLearned({ campId: this.campId, answerId: line.answerId })
-    ).then((found) => {
-      if (found) {
-        this.undos = {
-          ...this.undos,
-          [`forgotten:${line.answerId}`]: {
-            kind: "forget",
-            answerId: line.answerId
-          }
-        };
-        this.say(`Forgotten. ${line.answer.forgotten}`);
-        this.load(() => this.focusUndo("forgotten", line.answerId));
-      }
+    );
+    if (!found) {
+      return this.afterRefused(line);
+    }
+    this.say(`Forgotten. ${line.answer.forgotten}`);
+    await this.load(true, () => {
+      this.setState(line.key, {});
+      this.undos = {
+        ...this.undos,
+        [`forgotten:${line.answerId}`]: {
+          kind: "forget",
+          answerId: line.answerId
+        }
+      };
     });
+    return this.undoPlace("forgotten", line.answerId);
   }
 
-  forgetPattern(line) {
+  async forgetPattern(line) {
     const { template, antecedent } = line;
     const forgotten = line.patternNow.forgotten;
-    this.write(line, "forget", () =>
+    const ids = await this.write(line, "forget", () =>
       forgetLearnedPattern({ campId: this.campId, template, antecedent })
-    ).then((ids) => {
-      if (ids && ids.length) {
-        this.undos = {
-          ...this.undos,
-          [`forgotten:${ids[0]}`]: { kind: "pattern", ids }
-        };
-        this.say(`Forgotten. ${forgotten}`);
-        this.load(() => this.focusUndo("forgotten", ids[0]));
-      }
+    );
+    if (!ids || !ids.length) {
+      return this.afterRefused(line);
+    }
+    this.say(`Forgotten. ${forgotten}`);
+    await this.load(true, () => {
+      this.setState(line.key, {});
+      this.undos = {
+        ...this.undos,
+        [`forgotten:${ids[0]}`]: { kind: "pattern", ids }
+      };
     });
+    return this.undoPlace("forgotten", ids[0]);
   }
 
-  focusUndo(kind, answerId) {
+  /** The Undo on the line a Forget or Change added; none (paged or searched away): the heading. */
+  undoPlace(kind, answerId) {
     const line = this.lines.find(
       (l) => l.kind === kind && l.answerId === answerId
     );
-    if (line) {
-      this.focusAfter = `[data-id="undo"][data-line="${line.key}"]`;
-    }
+    return line ? `[data-id="undo"][data-line="${line.key}"]` : null;
   }
 
-  /**
-   * Undo: the answer (or pattern) back as it was, with who answered it and when. Never over a newer answer (MEMO-4.3): the latest shows instead.
-   */
-  handleUndo(event) {
-    const line = this.lineOf(event);
-    if (!line) {
-      return;
-    }
+  async undo(line) {
     const undo = this.undoOf(line);
+    // Not expected: Undo shows only when undoOf() has something, and its Try again comes from a
+    // refusal that left the list and this visit's undos as they were. A write on another line
+    // rereads the list, though, so someone else's change could retire it: then the cursor goes
+    // to the heading and the list shows the latest.
     if (!undo) {
-      return;
+      return null;
     }
     const campId = this.campId;
     let call;
@@ -498,24 +596,25 @@ export default class Learned extends LightningElement {
           : forgetLearned({ campId, answerId: newId });
       };
     }
-    this.write(line, "undo", call).then((done) => {
-      if (done) {
-        const undos = { ...this.undos };
-        delete undos[`${line.kind}:${line.answerId}`];
-        this.undos = undos;
-        this.say(
-          undo.kind === "change" ? "Changed back." : "Remembered again."
-        );
-        this.load(() => this.focusNewest(line));
-      }
+    const done = await this.write(line, "undo", call);
+    if (!done) {
+      return this.afterRefused(line);
+    }
+    this.say(undo.kind === "change" ? "Changed back." : "Remembered again.");
+    await this.load(true, () => {
+      this.setState(line.key, {});
+      const undos = { ...this.undos };
+      delete undos[`${line.kind}:${line.answerId}`];
+      this.undos = undos;
     });
+    return this.newestPlace(line);
   }
 
   /**
-   * The cursor to the line that acts on what was undone (its Change, else its Forget), else the
-   * heading: the answer's line, or the pattern's newest step.
+   * The line that acts on what was undone (its Change, else its Forget), else the heading: the
+   * answer's line, or the pattern's newest step.
    */
-  focusNewest(undone) {
+  newestPlace(undone) {
     const line = this.lines.find(
       (l) =>
         l.current &&
@@ -523,20 +622,16 @@ export default class Learned extends LightningElement {
           ? l.pattern === undone.pattern
           : l.question === undone.question)
     );
-    this.focusAfter = line
+    return line
       ? `[data-line="${line.key}"] [data-id="change"], [data-line="${line.key}"] [data-id="forget"]`
-      : "[data-heading]";
+      : null;
   }
 
-  handleRetry(event) {
-    const line = this.lineOf(event);
-    if (!line) {
-      return;
-    }
-    const retry = this.stateOf(line.key).retry;
-    if (retry) {
-      retry();
-    }
+  /** A write that didn't go: its Try again when it has one, else (the latest shown) the heading. */
+  afterRefused(line) {
+    return this.stateOf(line.key).retry
+      ? `[data-id="retry"][data-line="${line.key}"]`
+      : null;
   }
 
   /**
@@ -548,7 +643,9 @@ export default class Learned extends LightningElement {
    */
   async write(line, pending, call) {
     const before = this.stateOf(line.key);
-    this.setState(line.key, { ...before, pending, error: "", retry: null });
+    // Trying again: the refusal's Try again stays, busy, so the cursor stays on it, and its words
+    // go until the answer, so the same refusal again is new to the alert and read again.
+    this.setState(line.key, { ...before, pending, error: "" });
     const maySaid = { whether: "your change was saved" };
     try {
       const found = await savingNow(this, call(), {
@@ -558,47 +655,31 @@ export default class Learned extends LightningElement {
         refused: (answer) =>
           !answer && `${NOT_SAVED} Someone else changed it just now.`
       });
-      this.setState(line.key, { ...before, pending: null });
+      // Done: `pending` stays until the caller shows the latest with the line's new state.
       if (!found) {
         this.notice = STALE;
         this.say(STALE);
-        this.load(() => {
-          this.focusAfter = "[data-heading]";
-        });
+        await this.load(true, () => this.setState(line.key, {}));
       }
       return found;
     } catch (error) {
       if (!outcomeKnown(error)) {
-        this.setState(line.key, { ...before, pending: null });
         const said = saveFailed(NOT_SAVED, error, {
           ...maySaid,
           look: LOOK_AT_LIST
         });
         this.notice = said;
         this.say(said);
-        this.load(() => {
-          this.focusAfter = "[data-heading]";
-        });
+        await this.load(true, () => this.setState(line.key, {}));
         return undefined;
       }
       this.setState(line.key, {
         ...before,
         pending: null,
         error: failed(NOT_SAVED, error),
-        retry: () => this.retryOf(line, pending)
+        retry: pending
       });
       return undefined;
-    }
-  }
-
-  retryOf(line, pending) {
-    const fake = { currentTarget: { dataset: { line: line.key } } };
-    if (pending === "change") {
-      this.handleSave(fake);
-    } else if (pending === "forget") {
-      this.handleForget(fake);
-    } else {
-      this.handleUndo(fake);
     }
   }
 }

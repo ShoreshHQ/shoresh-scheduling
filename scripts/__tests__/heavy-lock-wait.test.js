@@ -166,6 +166,18 @@ describe("heavy-lock.sh wait", () => {
     ).toEqual([]);
   }, 20000);
 
+  it("joins again when its place was removed by mistake, and still gets its turn", async () => {
+    lock("take", "holder", "build");
+    const w = waiter("waiting");
+    await inLine(1);
+    fs.rmSync(path.join(at, "heavy.queue", tickets()[0]));
+    await inLine(1);
+    expect(ticketNames()).toEqual(["waiting"]);
+    lock("release", "holder");
+    expect(await w.done).toEqual({ code: 0, signal: null });
+    expect(owner()).toBe("waiting");
+  }, 20000);
+
   it("skips a waiter whose process died, even at the front", async () => {
     lock("take", "holder", "build");
     const dead = waiter("dead");

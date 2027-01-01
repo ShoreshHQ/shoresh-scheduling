@@ -2,9 +2,10 @@
 import assert from "node:assert/strict";
 import type { Locator, Page } from "playwright-core";
 import { dragTo } from "./gestures.ts";
+import { menuGo } from "./menu-go.ts";
 
 export const go = (page: Page, screen: string): Promise<void> =>
-  page.locator(`c-menu [data-screen="${screen}"]`).click();
+  menuGo(page, screen);
 
 /** The green menu at the end of a week's bar: Publish, and what takes the week out. */
 export function publishMenu(within: Locator) {

@@ -4,4 +4,5 @@ import { LightningElement, api } from "lwc";
 export default class BarNoteFixture extends LightningElement {
   @api words;
   @api heardAs = null;
+  @api withButton = false;
 }

@@ -5,8 +5,8 @@ name: Walk the real screens
 # error fails it, and so does a Salesforce engine the build no longer knows. Nothing here goes
 # online, and no secret is used.
 #
-# CI runs it for every change that needs it. A builder runs it alone, on any pushed branch, so nobody
-# queues for the shared Mac's one heavy job (skills/walk-the-screens).
+# CI runs it for every change that needs it. A piece may also run it alone once, on a pushed branch,
+# after its walk passed on the Mac (skills/walk-the-screens).
 on:
   workflow_call:
   workflow_dispatch:

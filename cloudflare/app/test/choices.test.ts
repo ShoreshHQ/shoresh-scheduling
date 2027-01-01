@@ -10,6 +10,7 @@ import { campWithTimes } from "../camps.ts";
 import { focused, picture, useChrome } from "./chrome.ts";
 import { workbook, XLSX_TYPE, type Cells } from "./files.ts";
 import { room } from "./kept-in-tab.ts";
+import { menuGo } from "./menu-go.ts";
 
 const DESK = { width: 1440, height: 900 };
 const HEAD = [
@@ -26,7 +27,7 @@ const part = (page: Page, name: string) =>
 
 /** The small camp has no electives yet: brought in as a list, as a person would first. */
 async function addElectives(page: Page): Promise<void> {
-  await page.locator('c-menu [data-screen="electives"]').click();
+  await menuGo(page, "electives");
   await page
     .locator('[data-id="electives-list-import"] [data-id="open"]')
     .click();
@@ -43,14 +44,14 @@ async function addElectives(page: Page): Promise<void> {
 }
 async function buildTheWeek(page: Page): Promise<void> {
   await page.locator('c-roots [data-card="weeks"]').waitFor();
-  await page.locator('c-menu [data-screen="generatedSchedule"]').click();
+  await menuGo(page, "generatedSchedule");
   await page.locator('[data-id="generate"]').click();
   await page.locator('[data-id="publish-menu"]:visible').waitFor();
   await page.waitForTimeout(900);
 }
 /** From the seats screen: its button while nobody has chosen, else its menu. */
 async function openImport(page: Page): Promise<void> {
-  await page.locator('c-menu [data-screen="electiveSeats"]').click();
+  await menuGo(page, "electiveSeats");
   const seats = page.locator("c-elective-seats");
   await seats.locator(id("rail")).waitFor();
   await seats
@@ -178,7 +179,7 @@ describe("a choices sheet imported in Chrome", () => {
           if (set === undefined) {
             await page.locator('c-roots [data-card="weeks"]').waitFor();
             await addElectives(page);
-            await page.locator('c-menu [data-screen="roots"]').click();
+            await menuGo(page, "roots");
           }
           await buildTheWeek(page);
           await openImport(page);

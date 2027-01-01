@@ -370,7 +370,8 @@ describe("ci.yml: the jobs that gather the parts can't pass over a part that did
   });
 
   it("makes each gathering job wait for every part and run even when one failed", () => {
-    expect(CI.jest.needs).toEqual("jest-part");
+    // "once" (CI-12) only says whether a push to main was already proved; it is not a part.
+    expect(CI.jest.needs).toEqual(["once", "jest-part"]);
     expect(CI.jest.if).toMatch(/^\$\{\{ always\(\)/);
     expect(CI.cloudflare.needs).toEqual(
       expect.arrayContaining([
@@ -391,7 +392,7 @@ describe("ci.yml: the jobs that gather the parts can't pass over a part that did
     expect(CI.jest.steps[0].env.PARTS_RESULT).toBe(
       "${{ needs.jest-part.result }}"
     );
-    for (const need of CI.cloudflare.needs) {
+    for (const need of CI.cloudflare.needs.filter((n) => n !== "once")) {
       expect(CI.cloudflare.steps[0].env.RESULTS).toContain(
         `needs.${need}.result`
       );
@@ -476,11 +477,18 @@ describe("what ci.yml runs is what the repository says it runs", () => {
   it("checks the parts' files against a read of the folder that shares no code with the splitter", () => {
     const runs = (job) => job.steps.map((s) => s.run || "").join("\n");
     expect(runs(CI.cloudflare)).toMatch(
-      /ls cloudflare\/test\/\*\.test\.ts[\s\S]*prove cloudflare parts "\$RUNNER_TEMP\/exist\.txt"/
+      /ci-test-files\.sh cloudflare >[\s\S]*prove cloudflare parts "\$RUNNER_TEMP\/exist\.txt"/
     );
     expect(runs(CI.jest)).toMatch(
-      /git ls-files[\s\S]*prove jest parts "\$RUNNER_TEMP\/exist\.txt"/
+      /ci-test-files\.sh jest >[\s\S]*prove jest parts "\$RUNNER_TEMP\/exist\.txt"/
     );
+    const list = fs.readFileSync(
+      path.join(__dirname, "../ci-test-files.sh"),
+      "utf8"
+    );
+    expect(list).toContain("ls cloudflare/test/*.test.ts");
+    expect(list).toContain("git ls-files");
+    expect(list).not.toMatch(/ci-split\.js [a-z]|node /);
   });
 
   it("lets a part that is run again in the same run replace its files", () => {

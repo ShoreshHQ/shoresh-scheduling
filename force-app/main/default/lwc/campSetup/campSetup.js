@@ -33,6 +33,7 @@ import {
   menuSections,
   newSeasonLabel,
   nextScreen,
+  opensFolded,
   previewScreen,
   screenLabels
 } from "c/screens";
@@ -94,6 +95,9 @@ const ACTIVITY = FIELD.Activity;
 const OFFER = FIELD.Offering;
 // The schedules: their rail, grid and drawer are the frame's zones (each with its own inset); and
 // the setup screens in the shared table pattern: their rail, then their list (ADR 0015 choice 11).
+// campSetup.css's narrow screens, where the menu is above the frame.
+const NARROW = "(max-width: 47.9375em)";
+
 const FLUSH_SCREENS = new Set([
   "roots",
   "manualBuild",
@@ -248,6 +252,10 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
   termLabels = [];
   mode = "loading"; // loading | noCamp | screens | newSeason | copy
   screen = "roots";
+  // The person's own fold or open of the menu, and the screen it was on ({ screen, folded }).
+  menuFoldChoice = null;
+  // The window as narrow as campSetup.css stacks the menu above the screen at.
+  narrow = false;
   // The floating refusal at the window's foot: one at a time on the page, and Close puts the
   // cursor back where it was (errors floatRefusal).
   // It says two kinds of thing (CORE-6.39). error: a message about a read, or one said for this
@@ -468,6 +476,8 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
   }
 
   disconnectedCallback() {
+    this.narrowQuery?.removeEventListener?.("change", this.onNarrow);
+    this.narrowQuery = null;
     this.traveller?.stop();
     this.traveller = null;
     this.listFit?.stop();
@@ -475,6 +485,16 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
   }
 
   connectedCallback() {
+    // A narrow window stacks the menu above the screen (and the web page closes it to a row): it
+    // never folds there.
+    if (typeof window.matchMedia === "function") {
+      this.narrowQuery = window.matchMedia(NARROW);
+      this.narrow = !!this.narrowQuery.matches;
+      this.onNarrow = (event) => {
+        this.narrow = event.matches;
+      };
+      this.narrowQuery.addEventListener?.("change", this.onNarrow);
+    }
     // Setup tables' fields read as words at rest; without it they show as boxes, and work.
     loadStyle(this, TABLE).catch(() => {});
     // Inter and the one mono (ADR 0015); without them every word shows in the system font.
@@ -911,6 +931,12 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
     const now = this.currentScreen;
     const left = this.shownScreen;
     this.shownScreen = now;
+    // The person's fold or open was for its screen: on any other screen it is forgotten, and back on
+    // that one the menu opens as the screen opens it. A form in the screen's place (New Season,
+    // Copy) is not a screen: its Cancel comes back to the menu as it was.
+    if (this.menuFoldChoice && now && now !== this.menuFoldChoice.screen) {
+      this.menuFoldChoice = null;
+    }
     if (!left || left === now) {
       return;
     }
@@ -923,6 +949,34 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
           screen.leave();
         }
       });
+  }
+
+  /**
+   * The menu folded to its icons: on a schedule screen it opens folded, elsewhere full (Greg,
+   * 2026-12-30). The person's own fold or open holds until they go to another screen. Never on a
+   * narrow window, where the menu stacks above the screen.
+   */
+  get menuFolded() {
+    if (this.narrow) {
+      return false;
+    }
+    const screen = this.currentScreen;
+    if (this.menuFoldChoice && this.menuFoldChoice.screen === screen) {
+      return this.menuFoldChoice.folded;
+    }
+    return opensFolded(screen);
+  }
+
+  get layoutClass() {
+    return this.menuFolded ? "layout layout_folded" : "layout";
+  }
+
+  /** The menu's arrow, or a folded section's icon: folded or full, on this screen. */
+  handleMenuFold(event) {
+    this.menuFoldChoice = {
+      screen: this.currentScreen,
+      folded: event.detail.folded
+    };
   }
 
   get currentScreen() {
@@ -2967,10 +3021,11 @@ export default class CampSetup extends SaysAndHolds(LightningElement) {
 
   /**
    * A save that failed, at the window's foot: notDone only when that is known, otherwise that
-   * Shoresh can't tell whether it was done (whether names it; CORE-6.25).
+   * Shoresh can't tell whether it was done (whether names it; look says where to look first, if
+   * not "Reload the page…"; CORE-6.25).
    */
-  showSaveError(e, notDone, whether, work = notDone) {
-    this.tellUndone(work, saveFailed(notDone, e, { whether }));
+  showSaveError(e, notDone, whether, work = notDone, look = undefined) {
+    this.tellUndone(work, saveFailed(notDone, e, { whether, look }));
     if (this.mode === "loading") {
       this.mode = "screens";
     }

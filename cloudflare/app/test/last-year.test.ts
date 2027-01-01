@@ -12,6 +12,7 @@ import { picture, useChrome } from "./chrome.ts";
 import { workbook, XLSX_TYPE, type Cells } from "./files.ts";
 import { everythingOnDisk, keptIn } from "./kept-in-tab.ts";
 import { weekOn } from "./week-screens.ts";
+import { menuGo } from "./menu-go.ts";
 
 const SAMPLE = path.resolve(
   import.meta.dirname,
@@ -376,7 +377,7 @@ describe("last year's schedules in Chrome", () => {
 
         // Restored, it is what was kept, so there is nothing more to list.
         await part(page, "continue").click();
-        await page.locator('c-menu [data-screen="generatedSchedule"]').click();
+        await menuGo(page, "generatedSchedule");
         const built = page.locator('div[data-id="generated-schedule"]:visible');
         await built.locator('[data-id="versions-button"]').click();
         await shot("3-versions");
@@ -402,7 +403,7 @@ describe("last year's schedules in Chrome", () => {
       await give(page, week(cellAt, { groups: GROUPS.slice(0, 2) }));
       await save(page, "Add");
       await part(page, "continue").click();
-      await page.locator('c-menu [data-screen="generatedSchedule"]').click();
+      await menuGo(page, "generatedSchedule");
       await page.locator('[data-id="generate"]').click();
       const built = page.locator('div[data-id="generated-schedule"]:visible');
       await built.locator("c-schedule-grid [data-cell]").first().waitFor();
@@ -481,7 +482,7 @@ describe("last year's schedules in Chrome", () => {
       await field("end").fill("2031-08-15");
       await picture(page, "sample-1-season");
       await page.getByRole("button", { name: "Create Season" }).click();
-      await page.locator('c-menu [data-screen="roots"]').click();
+      await menuGo(page, "roots");
       await openLastYear(page);
       await give(page, readFileSync(SAMPLE));
       await picture(page, "sample-2-review");
@@ -525,7 +526,7 @@ describe("last year's schedules in Chrome", () => {
       await picture(page, "copy-1-form");
       await form.locator('[data-id="copy"]').click();
       await form.waitFor({ state: "hidden" });
-      await page.locator('c-menu [data-screen="roots"]').click();
+      await menuGo(page, "roots");
       const roots = page.locator("c-roots");
       await roots.getByText('Last import: the copy of "Medium Camp"').waitFor();
       await picture(page, "copy-2-roots");
@@ -553,7 +554,7 @@ describe("last year's schedules in Chrome", () => {
       await form.locator('[data-id="new-weeks"]').waitFor();
       await form.locator('[data-id="copy"]').click();
       await form.waitFor({ state: "hidden" });
-      await page.locator('c-menu [data-screen="roots"]').click();
+      await menuGo(page, "roots");
       await openLastYear(page);
       // Friday has times of its own, so it comes in as a special day.
       const friday = ["8:00-8:30", "8:40-9:10", "9:20-9:50"];

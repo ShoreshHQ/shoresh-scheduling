@@ -24,6 +24,7 @@ import {
 import { BUILT_FOR_WALKS } from "../build.ts";
 import { serveApp } from "../serve.ts";
 import { withShelves, type WithShelves } from "./kept-in-tab.ts";
+import { menuGo } from "./menu-go.ts";
 
 const { chromium } = createRequire(
   path.resolve(import.meta.dirname, "../../../package.json")
@@ -63,7 +64,7 @@ export const up = (page: Page): Promise<void> =>
 /** Renames the first bunk, and waits until it is saved. */
 export async function rename(page: Page, name: string): Promise<void> {
   await page.bringToFront();
-  await page.locator('c-menu [data-screen="groups"]').click();
+  await menuGo(page, "groups");
   const field = page
     .locator('[data-screen="groups"] lightning-input input')
     .first();
@@ -82,7 +83,7 @@ export async function firstBunk(page: Page): Promise<string> {
     .first();
   await page.locator('c-menu [data-screen="groups"]').waitFor();
   if (!(await field.isVisible())) {
-    await page.locator('c-menu [data-screen="groups"]').click();
+    await menuGo(page, "groups");
   }
   await field.waitFor();
   return field.inputValue();
