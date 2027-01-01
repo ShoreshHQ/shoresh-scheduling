@@ -32,7 +32,7 @@ import {
   whole,
   type Shape
 } from "../../../../screens/records/shape.ts";
-import { refusalFromServer, type FromServer } from "./errors.ts";
+import { NO_REPLY, refusalFromServer, type FromServer } from "./errors.ts";
 import { isInRuns, shapeOf, type KeptKind } from "./kept-kinds.ts";
 import type { Shelf } from "./shelf.ts";
 
@@ -210,8 +210,8 @@ export class KeptInTab {
   /** How many writes failed: what was to be written after one goes with it. */
   #failed = 0;
   /**
-   * The answers being worked on, each with why it can't stand once a write failed under it, and
-   * whether anything was written while it was worked on.
+   * The answers being worked on, each with why it can't stand once a write failed under it, and whether
+   * anything was written that was kept while it was worked on, so may be its own.
    */
   readonly #under = new Set<{ why: FromServer | null; hasWritten: boolean }>();
   #howLost: HowLost | null = null;
@@ -347,7 +347,10 @@ export class KeptInTab {
         const why = notKept(error);
         if (why.kind === "changedSince") {
           for (const one of this.#under) {
-            one.why ??= why;
+            // What is written stays so: only what it keeps after this is refused, as it is written.
+            if (!one.hasWritten) {
+              one.why ??= why;
+            }
           }
         }
         throw why;
@@ -424,8 +427,9 @@ export class KeptInTab {
     this.#now = next;
     this.#saves += 1;
     const failed = this.#failed;
+    const by = [...this.#under];
     this.#writing = this.#writing.then(() =>
-      failed === this.#failed ? this.#write(next, given) : undefined
+      failed === this.#failed ? this.#write(next, given, by) : undefined
     );
   }
 
@@ -523,7 +527,12 @@ export class KeptInTab {
     }
   }
 
-  async #write(next: Held, rows: readonly KeptRow[]): Promise<void> {
+  /** `by`: the answers being worked on as it was kept, one of which keeps it. */
+  async #write(
+    next: Held,
+    rows: readonly KeptRow[],
+    by: readonly { hasWritten: boolean }[]
+  ): Promise<void> {
     try {
       await this.#shelf.keep({
         camp: next.camp,
@@ -533,13 +542,14 @@ export class KeptInTab {
         file: this.#file
       });
       this.#written = next;
-      for (const one of this.#under) {
+      for (const one of by) {
         one.hasWritten = true;
       }
     } catch (error) {
       const why = notKept(error);
       for (const one of this.#under) {
-        one.why = why;
+        // Something of it may be written and this may be its own too: neither done nor not done is true.
+        one.why = one.hasWritten ? NO_REPLY : why;
       }
       this.#now = this.#written;
       this.#rows = this.#withStart(this.#now);

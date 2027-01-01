@@ -279,6 +279,36 @@ describe("what a tab keeps", () => {
     assert.equal(shelf.asked.length, 1);
   });
 
+  it("never says of a change already written that it wasn't, when one after it can't be", async () => {
+    await camp.weeks();
+    let go: () => void = () => undefined;
+    const waits = new Promise<void>((resolve) => {
+      go = resolve;
+    });
+    const mine = camp.whole(async () => {
+      camp.keep([gone("t1")]);
+      await waits;
+    });
+    await shelf.ends(1);
+    // Whose the second is can't be told apart from here, so what is said is that it can't be known.
+    const isUnsure = assert.rejects(
+      mine,
+      ({ kind }: { kind: string }) => kind === "noAnswer"
+    );
+    const next = camp.whole(() => {
+      camp.keep([gone("t2")]);
+      return Promise.resolve();
+    });
+    const isToldWhy = assert.rejects(next, refused(NO_ROOM));
+    await shelf.ends(2, FULL);
+    go();
+    await Promise.all([isUnsure, isToldWhy]);
+    assert.deepEqual(
+      camp.kept("goneHolders").map(({ id }) => id),
+      ["t1"]
+    );
+  });
+
   it("is written one save after another, each with only what it changed", async () => {
     await camp.weeks();
     const work = ["t1", "t2", "t3"].map((id) =>

@@ -5,6 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
 import { gzipSync } from "node:zlib";
 import {
   MOST_SAVE_BYTES,
@@ -19,11 +20,14 @@ import { atTheSet } from "../bench/lines.ts";
 import type { LocalCamp } from "../local/camp.ts";
 // First of the app's: it says where the app's `c/` names are.
 import { doorOver, hereIn, ownCampOver, rootsSeats } from "./app-doors.ts";
+import { inNode } from "./kept-in-tab.ts";
 import { startPlace, type Place } from "./place.ts";
 
 const { CHANGED_MEANWHILE, openWebShelf, PUT_BACK, UNREACHED } =
   await import("../app/door/web-shelf.ts");
 const { KeptInTab } = await import("../app/door/shared/kept.ts");
+const { campInMemory } = await import("../app/ai/in-memory.ts");
+const { answer } = await import("../app/ai/answer.ts");
 
 let place: Place;
 before(async () => {
@@ -153,6 +157,39 @@ const isSaid = (words: string) => (error: unknown) => {
   return true;
 };
 
+const named = (name: string, revision: number): string =>
+  JSON.stringify({
+    from: revision,
+    saveId: `named-${name}`,
+    camp: null,
+    rows: [
+      {
+        format: 1,
+        kind: "campNamed",
+        id: "camp",
+        bundle: null,
+        row: { id: "camp", name }
+      }
+    ]
+  });
+const revisionOf = async (local: LocalCamp): Promise<number> =>
+  (await post(local, "read", JSON.stringify({ what: "camp", apart: true })))
+    .answer?.revision ?? 0;
+/** Someone else saves the camp's name, and nothing more. */
+const theySave = async (local: LocalCamp, name: string): Promise<void> => {
+  const { answer } = await post(
+    local,
+    "save",
+    named(name, await revisionOf(local))
+  );
+  assert.ok(answer);
+};
+const myName = (name: string): KeptRow => ({
+  kind: "campNamed",
+  id: "camp",
+  row: { id: "camp", name }
+});
+
 const WEEK = "week-1";
 const RUN = `run-${WEEK}-s1`;
 const firstSetup = SUMMERS[0]?.season.setup as Record<
@@ -275,29 +312,153 @@ describe("a camp opened without its runs' seats", () => {
     assert.ok(left.length > 500);
   });
 
-  it("a season's setup saved without asking for its seats never deletes a row they go with", async () => {
+  it("a week, a group or an elective set deleted in setup takes the same seats along as with all of them here", async () => {
+    for (const [kind, id] of [
+      ["weeks", "week-8"],
+      ["groups", firstSetup.groups[0]?.id ?? ""],
+      ["electiveSets", firstSetup.electiveSets[0]?.id ?? ""]
+    ] as const) {
+      const leftAfter = async (brought: readonly string[]) => {
+        const local = await campOfTwo();
+        const { camp } = await opened(local.send);
+        await camp.bring(brought);
+        const was = (await rowsThere(local)).filter(inRun);
+        await camp.changeSetup(() => ({ rows: [{ do: "delete", kind, id }] }), {
+          of: seasonOf(1)
+        });
+        const left = (await rowsThere(local)).filter(inRun);
+        assert.ok(left.length < was.length, kind);
+        return left;
+      };
+      assert.deepEqual(await leftAfter([]), await leftAfter(RUNS), kind);
+    }
+  });
+
+  it("a delete said yes to after someone else saved has the seats again, and takes them all", async () => {
     const local = await campOfTwo();
-    const { camp, shelf } = await opened(local.send);
-    let brought = 0;
-    const quiet: Shelf = {
-      ...shelf,
-      bring: (runs) => {
-        brought += runs.length;
-        return shelf.bring?.(runs) ?? Promise.resolve([]);
-      }
-    };
-    const own = ownCampOver(quiet);
-    await own.changeSetup(
-      () => ({
-        rows: [{ do: "delete", kind: "weeks", id: "week-8" }]
-      }),
-      { of: seasonOf(1) }
-    );
-    assert.equal(brought, 8);
+    const { ask, camp, shelf } = await opened(local.send);
+    const sent = { recordId: seasonOf(2) };
+    await ask("SeasonSetupController.deletePreview", sent);
+    await theySave(local, "Theirs");
+    assert.equal(await shelf.look?.(), true);
+    await ask("SeasonSetupController.deleteRecord", sent);
+    assert.equal(camp.kept("campNamed")[0]?.name, "Theirs");
     const left = (await rowsThere(local)).filter(inRun);
-    assert.ok(!left.some(({ bundle }) => bundle === "run-week-8-s1"));
-    assert.ok(left.some(({ bundle }) => bundle === "run-week-8-s2"));
-    assert.ok(camp);
+    assert.ok(left.length > 500 && left.every(({ id }) => id.endsWith("-s1")));
+  });
+
+  it("Undo of an import keeps what the seats use, from a page that had opened none of them", async () => {
+    const local = await campOfTwo();
+    const seasonId = seasonOf(1);
+    const first = await opened(local.send);
+    const { seen } = await first.ask<{ seen: string }>(
+      "ImportController.getLastYearToReview",
+      { seasonId, campId: null }
+    );
+    const { importId } = await first.ask<{ importId: string }>(
+      "ImportController.saveSetup",
+      {
+        plan: JSON.stringify({
+          seasonId,
+          seen,
+          files: "last year.xlsx",
+          locations: [
+            { key: "L|Yard", id: null, name: "Yak Yard", groupsThatFit: 2 }
+          ]
+        })
+      }
+    );
+    const { ask } = await opened(local.send);
+    const undone = await ask<{ removed: number }>(
+      "ImportController.undoImport",
+      { importId }
+    );
+    assert.equal(undone.removed, 1);
+  });
+
+  /** The first week's run as it was before its seats were final, so a sheet can still be brought in. */
+  const notFinal = ({ camp }: Opened): Promise<void> =>
+    camp.whole(() => {
+      const run = SUMMERS[0]?.imported.find(({ id }) => id === RUN);
+      assert.ok(run);
+      camp.keep([{ kind: "electiveRuns", id: RUN, row: run.row }]);
+      return Promise.resolve();
+    });
+  /** A sheet of the first week's choices, for the run that is there. */
+  const sheetOf = (campers: readonly object[]): { request: string } => ({
+    request: JSON.stringify({
+      seasonId: seasonOf(1),
+      electiveSetId: firstSetup.electiveSets[0]?.id,
+      weekId: WEEK,
+      scheduleId: `generated-program-${WEEK}`,
+      runRevision: 1,
+      fileName: "choices.xlsx",
+      fingerprint: "a1b2c3",
+      campers: campers.map((one, i) => ({
+        row: i + 2,
+        groupId: firstSetup.groups[0]?.id,
+        choices: [{ n: "Cooking", a: "activity-cooking", r: 1, k: "ranked" }],
+        ...one
+      }))
+    })
+  });
+
+  it("choices brought into a run that isn't here change a camper's own, never add a second", async () => {
+    const local = await campOfTwo();
+    const page = await opened(local.send);
+    const { camp, ask } = page;
+    await notFinal(page);
+    const [camper] = camp.kept("campers");
+    assert.ok(camper);
+    const { name, camperNumber } = camper;
+    const ofTheirs = async (): Promise<KeptCampRow[]> =>
+      (await rowsThere(local)).filter(
+        ({ kind, bundle, row }) =>
+          kind === "camperChoices" &&
+          bundle === RUN &&
+          row?.["camper"] === camper.id
+      );
+    const was = await ofTheirs();
+    await ask(
+      "ChoicesImportController.bringInChoices",
+      sheetOf([{ name, camperNumber }])
+    );
+    const now = await ofTheirs();
+    assert.deepEqual([was.length, now.length], [1, 1]);
+    assert.equal(now[0]?.id, was[0]?.id);
+    assert.equal((now[0]?.row?.["choices"] as unknown[]).length, 1);
+  });
+
+  it("two campers of one name are asked about by the groups they chose from, in runs that aren't here", async () => {
+    const local = await campOfTwo();
+    const first = await opened(local.send);
+    await notFinal(first);
+    const [one, other] = first.camp.kept("campers");
+    assert.ok(one && other);
+    await first.camp.whole(() => {
+      // With no number, a camper is known by name alone.
+      first.camp.keep(
+        [one, other].map((camper) => ({
+          kind: "campers",
+          id: camper.id,
+          row: { ...camper, name: one.name, camperNumber: null }
+        }))
+      );
+      return Promise.resolve();
+    });
+    const asked = async ({ ask }: Opened) =>
+      (
+        await ask<{ whichCamper: { choices: { label: string }[] }[] }>(
+          "ChoicesImportController.checkChoices",
+          sheetOf([{ name: one.name, camperNumber: null }])
+        )
+      ).whichCamper;
+    const whole = await opened(local.send);
+    await whole.camp.bring(RUNS);
+    const which = await asked(await opened(local.send));
+    assert.deepEqual(which, await asked(whole));
+    assert.equal(which[0]?.choices.length, 2);
+    assert.ok(which[0].choices.every(({ label }) => label.includes(", ")));
   });
 
   it("Clear takes a whole season's away, from a page that had opened none of them", async () => {
@@ -352,58 +513,41 @@ describe("a camp opened without its runs' seats", () => {
 
   it("a copy of the camp an AI works on has them too, and what it keeps is the camp's", async () => {
     const local = await campOfTwo();
-    const { camp } = await opened(local.send);
-    const { had, bring } = camp.copied();
-    const copy = ownCampOver({
-      had,
-      bring,
-      isLost: false,
-      isForgetful: false,
-      started: 0,
-      keep: () => Promise.resolve(),
-      clear: () => Promise.resolve()
-    });
+    const { camp, copy: another } = campInMemory(
+      { kind: "own" },
+      inNode,
+      await openWebShelf(place.server().url, local.send)
+    );
+    const { camp: copy, keep } = await another();
     assert.throws(() => copy.inRuns("seats", [RUN]), /here/);
     await copy.bring([RUN]);
     assert.ok(copy.inRuns("seats", [RUN]).length > 50);
     assert.deepEqual(copy.inRuns("seats", [RUN]), camp.inRuns("seats", [RUN]));
+    await copy.whole(() => {
+      copy.keep([myName("Theirs, by an AI")]);
+      return Promise.resolve();
+    });
+    assert.equal(await keep(), true);
+    assert.ok(
+      (await rowsThere(local)).some(
+        ({ row }) => row?.["name"] === "Theirs, by an AI"
+      )
+    );
   });
 });
 
 describe("a run's seats asked for", () => {
-  const named = (name: string, revision: number): string =>
-    JSON.stringify({
-      from: revision,
-      saveId: `named-${name}`,
-      camp: null,
-      rows: [
-        {
-          format: 1,
-          kind: "campNamed",
-          id: "camp",
-          bundle: null,
-          row: { id: "camp", name }
-        }
-      ]
-    });
-  const revisionOf = async (local: LocalCamp): Promise<number> =>
-    (await post(local, "read", JSON.stringify({ what: "camp", apart: true })))
-      .answer?.revision ?? 0;
-
   it("after someone else saved: a read takes theirs in first, and never mixes the two", async () => {
     const local = await campOfTwo();
     const mine = await opened(local.send);
-    assert.ok(
-      (await post(local, "save", named("Theirs", await revisionOf(local))))
-        .answer
-    );
+    await theySave(local, "Theirs");
     await assert.rejects(
       mine.camp.whole(() => mine.camp.bring([RUN])),
       isSaid(CHANGED_MEANWHILE)
     );
     assert.throws(() => mine.camp.inRuns("seats", [RUN]), /here/);
     const other = await opened(local.send);
-    await post(local, "save", named("Again", await revisionOf(local)));
+    await theySave(local, "Again");
     const run = await other.ask<{ seats: object[] }>(
       "ElectiveSeatsController.openRun",
       { runId: RUN }
@@ -445,13 +589,15 @@ describe("a run's seats asked for", () => {
     assert.ok((await open()).seats.length > 50);
   });
 
-  it("when the sign-in has ended, ask for it, and come", async () => {
-    const local = await campOfTwo();
+  /** A page whose sign-in ends when `end` is called, and is asked for once it has; `says`: what they answer. */
+  async function signedOutOf(local: LocalCamp, says: boolean) {
     let isOut = false;
-    const asked: string[] = [];
-    const { camp } = await opened(
-      (address, init) =>
-        isOut
+    const seen = { asked: [] as string[], atOnce: 0, reads: 0 };
+    let open = 0;
+    const page = await opened(
+      (address, init) => {
+        seen.reads += 1;
+        return isOut
           ? Promise.resolve(
               Response.json(
                 {
@@ -463,17 +609,146 @@ describe("a run's seats asked for", () => {
                 { status: 403 }
               )
             )
-          : local.send(address, init),
-      (_, of) => {
-        asked.push(of);
-        isOut = false;
-        return Promise.resolve(true);
+          : local.send(address, init);
+      },
+      async (_, of) => {
+        seen.asked.push(of);
+        open += 1;
+        seen.atOnce = Math.max(seen.atOnce, open);
+        await wait(20);
+        isOut = !says;
+        open -= 1;
+        return says;
       }
     );
-    isOut = true;
-    await camp.bring([RUN]);
-    assert.deepEqual(asked, ["read"]);
-    assert.ok(camp.inRuns("seats", [RUN]).length > 50);
+    return {
+      ...page,
+      seen,
+      end: () => {
+        isOut = true;
+        seen.reads = 0;
+      }
+    };
+  }
+
+  it("when the sign-in has ended, ask for it once for them all, and come", async () => {
+    const { camp, seen, end } = await signedOutOf(await campOfTwo(), true);
+    end();
+    await camp.bring(RUNS);
+    assert.deepEqual([seen.asked, seen.atOnce], [["read"], 1]);
+    assert.ok(camp.inRuns("seats", RUNS).length > 500);
+  });
+
+  it("ask for no sign-in again once it is declined, and none that is left is sent for", async () => {
+    const { camp, seen, end } = await signedOutOf(await campOfTwo(), false);
+    end();
+    await assert.rejects(camp.bring(RUNS));
+    const { reads } = seen;
+    await wait(100);
+    assert.deepEqual([seen.asked, seen.reads], [["read"], reads]);
+    assert.ok(reads <= 4 && RUNS.length > 4, String(reads));
+    assert.throws(() => camp.inRuns("seats", [RUN]), /here/);
+  });
+
+  it("stop being sent for at the first that doesn't come, or can't be read", async () => {
+    const local = await campOfTwo();
+    const noes = [
+      () => Promise.reject(new TypeError("Failed to fetch")),
+      () => Promise.resolve(Response.json({ answer: {} }))
+    ];
+    for (const no of noes) {
+      let sent = 0;
+      const { camp } = await opened(async (address, init) => {
+        if (!(init.body as string).includes('"run"')) {
+          return local.send(address, init);
+        }
+        sent += 1;
+        if (sent === 1) {
+          return no();
+        }
+        await wait(50);
+        return local.send(address, init);
+      });
+      await assert.rejects(camp.bring(RUNS), isSaid(UNREACHED));
+      await wait(300);
+      assert.ok(sent <= 4, String(sent));
+    }
+  });
+
+  it("after someone else saved, never say of a change already saved that it wasn't", async () => {
+    const local = await campOfTwo();
+    const { camp } = await opened(local.send);
+    let go = (): void => undefined;
+    const gate = new Promise<void>((resolve) => {
+      go = resolve;
+    });
+    const mine = camp.whole(async () => {
+      camp.keep([myName("Mine")]);
+      await gate;
+      return "saved";
+    });
+    const isThere = async () =>
+      (await rowsThere(local)).some(({ row }) => row?.["name"] === "Mine");
+    for (let n = 0; !(await isThere()); n += 1) {
+      assert.ok(n < 100, "it was never saved");
+      await wait(20);
+    }
+    await theySave(local, "Theirs");
+    await assert.rejects(
+      camp.whole(() => camp.bring([RUN])),
+      isSaid(CHANGED_MEANWHILE)
+    );
+    go();
+    assert.equal(await mine, "saved");
+  });
+
+  it("by an AI's action just after someone else saved: it starts again from theirs, once", async () => {
+    const local = await campOfTwo();
+    let theirs = 0;
+    for (const does of ["read", "change"] as const) {
+      let tries = 0;
+      let isAlways = false;
+      const work = async ({
+        here: { camp }
+      }: {
+        here: { camp: CampInTab };
+      }) => {
+        tries += 1;
+        if (tries === 1 || isAlways) {
+          theirs += 1;
+          await theySave(local, `Theirs ${String(theirs)}`);
+        }
+        await camp.bring([RUN]);
+        return {
+          message: `${camp.kept("campNamed")[0]?.name ?? ""}: ${String(
+            camp.inRuns("seats", [RUN]).length > 50
+          )}`
+        };
+      };
+      const asked = () =>
+        answer(
+          async () =>
+            campInMemory(
+              { kind: "own" },
+              inNode,
+              await openWebShelf(place.server().url, local.send)
+            ),
+          "POST try",
+          does === "read"
+            ? { fields: [], read: work }
+            : { fields: [], run: work },
+          {}
+        );
+      assert.deepEqual(await asked(), {
+        status: 200,
+        body: { message: `Theirs ${String(theirs)}: true` }
+      });
+      assert.equal(tries, 2);
+      tries = 0;
+      isAlways = true;
+      assert.equal((await asked())?.status, 409);
+      assert.equal(tries, 2);
+    }
   });
 
   it("wait for a save under way, whose own new revision is no one else's", async () => {
@@ -481,9 +756,7 @@ describe("a run's seats asked for", () => {
     const { camp } = await opened(local.send);
     await Promise.all([
       camp.whole(() => {
-        camp.keep([
-          { kind: "campNamed", id: "camp", row: { id: "camp", name: "Mine" } }
-        ]);
+        camp.keep([myName("Mine")]);
         return Promise.resolve();
       }),
       camp.whole(() => camp.bring([RUN, "run-week-2-s1"]))
@@ -510,18 +783,13 @@ describe("a run's seats asked for", () => {
       () => [],
       () => undefined
     );
-    const named = (name: string): KeptRow => ({
-      kind: "campNamed",
-      id: "camp",
-      row: { id: "camp", name }
-    });
     const coming = kept.bring([RUN]);
-    kept.keep(null, [named("Made while they came")]);
+    kept.keep(null, [myName("Made while they came")]);
     await coming;
     await kept.whole(() => Promise.resolve());
     await assert.rejects(
       kept.whole(() => {
-        kept.keep(null, [named("Not written")]);
+        kept.keep(null, [myName("Not written")]);
         return Promise.resolve();
       })
     );
@@ -561,6 +829,34 @@ describe("a large save packed", () => {
       all: () => rows
     });
     assert.ok(sizes.length === 1 && (sizes[0] ?? text) < text / 4);
+    assert.deepEqual(
+      (await rowsThere(local)).map(({ kind, id, row }) => ({ kind, id, row })),
+      rows
+    );
+  });
+
+  it("is sent as it is by a browser that can't pack, and read back as it was", async (t) => {
+    const local = place.camp();
+    const bodies: unknown[] = [];
+    const shelf = await openWebShelf(place.server().url, (address, init) => {
+      bodies.push(init.body);
+      return local.send(address, init);
+    });
+    const rows = (SUMMERS[0]?.imported ?? []).map(
+      ({ kind, id, row }): KeptRow => ({ kind, id, row })
+    );
+    const { CompressionStream } = globalThis;
+    t.after(() => Object.assign(globalThis, { CompressionStream }));
+    Reflect.deleteProperty(globalThis, "CompressionStream");
+    await shelf.keep({
+      camp: null,
+      isCampNew: false,
+      rows,
+      file: null,
+      all: () => rows
+    });
+    const sent = bodies.at(-1);
+    assert.ok(typeof sent === "string" && sent.length > 20_000);
     assert.deepEqual(
       (await rowsThere(local)).map(({ kind, id, row }) => ({ kind, id, row })),
       rows
