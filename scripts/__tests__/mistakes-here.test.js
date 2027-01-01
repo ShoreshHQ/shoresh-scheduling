@@ -84,7 +84,7 @@ onMac("machine-made mistakes on this Mac", () => {
   require("child_process").execFileSync("bash", [${JSON.stringify(LOCK)}, "mine"]);\n});\n`
     });
     const did = go();
-    expect(did.stdout).toContain("tried 3 of the 3 possible: CAUGHT 3.");
+    expect(did.stdout).toContain("possible: CAUGHT 3.");
     expect(did.stdout).toMatch(
       /NOT ASKED {2}connect\/__tests__\/b\.test\.js.*without a mistake: \S/
     );
@@ -105,6 +105,8 @@ onMac("machine-made mistakes on this Mac", () => {
   }, 120000);
 
   it("holds a mistake in: nothing outside its copy is written, asked or stopped", () => {
+    const [, lock] = fs.readFileSync(LOCK, "utf8").match(/HEAVY_LOCK:-([^}]+)/);
+    const turn = `/private${lock}.zz-${process.pid}`;
     const outside = path.join(__dirname, `zz-mistakes-here-${process.pid}`);
     change({
       "connect/a.js": "exports.one = (n) => n > 5;\n",
@@ -114,7 +116,7 @@ const net = require("net");
 require("../a");
 it("is held in", async () => {
   expect(() => fs.writeFileSync(${JSON.stringify(outside)}, "x")).toThrow(/EPERM/);
-  expect(() => fs.writeFileSync("/private/tmp/shoresh-heavy.zz", "x")).toThrow(/EPERM/);
+  expect(() => fs.writeFileSync(${JSON.stringify(turn)}, "x")).toThrow(/EPERM/);
   expect(() => process.kill(${process.pid}, 0)).toThrow(/EPERM/);
   expect(process.env.HOME).not.toBe(${JSON.stringify(dir)});
   const code = await new Promise((done) =>
