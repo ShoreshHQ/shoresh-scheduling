@@ -227,24 +227,32 @@ describe("CI-13: what runs again after a fix", () => {
 
 describe("CI-13: which files of a failed Jest run passed", () => {
   it("only those its report says passed, and none without a report", () => {
+    const ran = 'it("ran", () => {});';
+    const skipped = 'it.skip("left out", () => {});';
     const root = made_({
-      "report.json": "{}",
-      "a.test.js": "",
-      "b.test.js": ""
+      "package.json": "{}",
+      "a.test.js": ran,
+      "b.test.js": `${ran} it("fails", () => { throw new Error("no"); });`,
+      "c.test.js": skipped,
+      "d.test.js": `${ran} ${skipped}`,
+      "e.test.js": 'throw new Error("never loads");'
     });
     const report = path.join(root, "report.json");
-    const real = fs.realpathSync(root);
-    fs.writeFileSync(
-      report,
-      JSON.stringify({
-        testResults: [
-          { name: path.join(real, "a.test.js"), status: "passed" },
-          { name: path.join(real, "b.test.js"), status: "failed" }
-        ]
-      })
+    // Jest's own report: one made up here once hid what it calls a file with a skipped test.
+    spawnSync(
+      process.execPath,
+      [
+        require.resolve("jest/bin/jest"),
+        ...["--rootDir", root, "--maxWorkers=1"],
+        ...["--json", `--outputFile=${report}`]
+      ],
+      { cwd: root, stdio: "ignore" }
     );
-    const units = ["a.test.js", "b.test.js"];
-    expect(ready.jestPassed(report, units, root)).toEqual(["a.test.js"]);
+    const units = ["a", "b", "c", "d", "e"].map((name) => `${name}.test.js`);
+    expect(ready.jestPassed(report, units, root)).toEqual([
+      "a.test.js",
+      "d.test.js"
+    ]);
     expect(ready.jestPassed(path.join(root, "no"), units, root)).toEqual([]);
   });
 });
@@ -321,7 +329,13 @@ describe("CI-13: a piece's commands", () => {
     const test = "scripts/__tests__/ready.test.js";
     const tmp = made_({
       "jest.json": JSON.stringify({
-        testResults: [{ status: "passed", name: path.join(ROOT, test) }]
+        testResults: [
+          {
+            status: "passed",
+            name: path.join(ROOT, test),
+            assertionResults: [{ status: "passed" }]
+          }
+        ]
       })
     });
     const jest = ready
@@ -381,7 +395,8 @@ describe("CI-13: a piece's commands", () => {
         JSON.stringify({
           testResults: units.map((u, i) => ({
             name: path.join(fs.realpathSync(ROOT), u),
-            status: i ? "failed" : "passed"
+            status: i ? "failed" : "passed",
+            assertionResults: [{ status: "passed" }]
           }))
         })
       );
@@ -779,6 +794,7 @@ describe("CI-13: when a pass is recorded", () => {
       piece("files", { steps: () => [say("files")] })
     ];
     const work = () => mode === "none-passed" ? nonePassed() : mode === "tests" ? tests() : mode === "floors" ? real("coverage floors only go up")
+      : mode === "mistakes" ? real("machine-made mistakes")
       : mode.startsWith("parts") ? standIns() : [
       piece("first", { steps: () => [say("first")] }),
       piece("second", {
@@ -946,6 +962,23 @@ describe("CI-13: when a pass is recorded", () => {
     );
     expect([saved.parts, saved.notChecked]).toEqual([[], ["w2"]]);
   });
+
+  const onMac = process.platform === "darwin" ? it : it.skip;
+  onMac(
+    "tries machine-made mistakes on all a piece changed, and not on a batch",
+    () => {
+      const base = git("rev-parse", "HEAD");
+      fs.mkdirSync(path.join(work, "scripts"));
+      fs.writeFileSync(
+        path.join(work, "scripts/mistakes-here.mjs"),
+        'console.log("SINCE " + process.argv[2]);'
+      );
+      change("one.js");
+      change("two");
+      expect(drive("mistakes", "--piece").stdout).toContain(`SINCE ${base}`);
+      expect(drive("mistakes").stdout).not.toContain("SINCE");
+    }
+  );
 
   it("says which parts passed whole here, and no part that only partly did", () => {
     const parts = (mode, more, ...argv) => {

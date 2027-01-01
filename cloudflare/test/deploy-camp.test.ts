@@ -169,12 +169,12 @@ beforeEach(() => {
   // dig: NXDOMAIN, or what a test put in `dns`.
   standIn(
     path.join(bin, "dig"),
-    `[ -e "${dir}/dig-fails" ] && exit 9; if [ -e "${dir}/dns" ]; then cat "${dir}/dns"; else echo ";; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 1"; fi`
+    `${note("dig")}; [ -e "${dir}/dig-fails" ] && exit 9; if [ -e "${dir}/dns" ]; then cat "${dir}/dns"; else echo ";; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 1"; fi`
   );
   // curl: nothing answers, unless a test put an answer in `answer` ("<code> <redirect>").
   standIn(
     path.join(bin, "curl"),
-    `${note("curl")}; [ -e "${dir}/answer" ] || exit 6; cat "${dir}/answer"`
+    `${note("curl")}; case "$*" in *https://one.one.one.one/) [ ! -e "${dir}/doh-fails" ] || exit 6; exit 0 ;; esac; [ -e "${dir}/answer" ] || exit 6; cat "${dir}/answer"`
   );
   symlinkSync(process.execPath, path.join(bin, "node"));
   put(
@@ -643,8 +643,55 @@ describe("the deploy script stops", () => {
     says("answer", "200 ");
     stopped(/something already answers/, HOST);
     unsay("answer");
-    standIn(path.join(dir, "bin/curl"), "exit 35");
+    standIn(
+      path.join(dir, "bin/curl"),
+      `case "$*" in *https://one.one.one.one/) exit 0 ;; esac; exit 35`
+    );
     stopped(/doesn't say nothing is there/, HOST);
+  });
+
+  // This computer's resolver would remember "not there" for a name that is about to exist.
+  it("having asked about a new name only of an outside resolver, and stops when that can't be asked", () => {
+    assert.equal(go("deploy-camp.sh", HOST).code, 0);
+    const asked = calls().filter((call) => /^(dig|curl) /.test(call));
+    const digs = asked.filter((call) => call.startsWith("dig "));
+    assert.equal(digs.length, 9);
+    for (const call of digs) {
+      assert.match(call, /^dig @1\.1\.1\.1 /);
+    }
+    const curls = asked.filter((call) => call.endsWith(`https://${HOST}/`));
+    assert.equal(curls.length, 3);
+    for (const call of curls) {
+      assert.match(call, / --doh-url https:\/\/1\.1\.1\.1\/dns-query /);
+    }
+    // The probe that the outside resolver can be reached goes the same way.
+    const probes = (): string[] =>
+      calls().filter((call) => call.endsWith("https://one.one.one.one/"));
+    assert.equal(probes().length, 3);
+    for (const call of probes()) {
+      assert.match(call, / --doh-url https:\/\/1\.1\.1\.1\/dns-query /);
+    }
+    // Without this, curl says "no such name" for a resolver it can't reach.
+    unsay("worker.json");
+    unsay("calls.log");
+    says("doh-fails");
+    const { code, out } = run("deploy-camp.sh", HOST);
+    assert.equal(code, 1, out);
+    assert.equal(probes().length, 1);
+    assert.deepEqual(
+      calls().filter((call) => call.startsWith("dig ")),
+      []
+    );
+    assert.deepEqual(changes(), [], out);
+  });
+
+  it("without asking whether the address is free, on an update", () => {
+    installed();
+    assert.equal(go("deploy-camp.sh", "update").code, 0);
+    assert.deepEqual(
+      calls().filter((call) => /^(dig|curl) /.test(call)),
+      []
+    );
   });
 
   it("when the account can't be asked, nobody is signed in, or an update has nothing to go over", () => {
@@ -819,6 +866,12 @@ describe("after an upload", () => {
   });
 });
 
+const namesTheUnlooked = (out: string): void => {
+  for (const item of [/Durable Objects/, /\bDNS\b/, /sign-in/]) {
+    assert.match(out, item);
+  }
+};
+
 describe("taking it down", () => {
   it("deletes nothing without the Worker's name and the code from the look", () => {
     installed();
@@ -861,6 +914,8 @@ describe("taking it down", () => {
     const done = go("take-down.sh", "camp-scheduling");
     assert.equal(done.code, 0, done.out);
     assert.match(done.out, /^DONE: deleted\./m);
+    // The Worker is all it looked at: what is left to look at is named.
+    namesTheUnlooked(done.out);
     assert.deepEqual(changes(), [
       "wrangler delete --name camp-scheduling --config wrangler.jsonc"
     ]);
@@ -909,7 +964,7 @@ describe("taking it down", () => {
   it("leaves alone what it didn't put there, and is done when there is nothing", () => {
     const none = run("take-down.sh", "camp-scheduling");
     assert.equal(none.code, 0, none.out);
-    assert.match(none.out, /nothing to take down/);
+    namesTheUnlooked(none.out);
     somebodys();
     assert.match(
       run("take-down.sh", "camp-scheduling").out,
@@ -963,6 +1018,10 @@ describe("checking it from outside", () => {
     answers(SIGN_IN);
     const { code, out } = check();
     assert.equal(code, 0, out);
+    // Access in front says nothing about what is behind it.
+    for (const item of [/settings/, new RegExp(`https://${HOST}/`)]) {
+      assert.match(out, item);
+    }
     assert.ok(
       calls().some((call) => call.endsWith(`https://${HOST}/`)),
       out

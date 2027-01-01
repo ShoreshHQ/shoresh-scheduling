@@ -7,6 +7,9 @@
  *   node scripts/plant.mjs --in <file> --old <text> --new <text> --expect <words> <test files...>
  *                          [--name <pattern>]
  *
+ *   node scripts/plant.mjs --list <plants.json>   several, one after another, and how many were
+ *                          caught: [{ "in", "old", "new", "expect", "name", "tests": [...] }, ...]
+ *
  *   --old     the text to replace; it must be in the file exactly once
  *   --expect  words a failed test itself must say (its name or its assertion's message, without
  *             the quoted source): a build error, or a test that failed for another reason, isn't
@@ -41,8 +44,18 @@ import { fileURLToPath } from "node:url";
 import counts from "./run-tests-counts.js";
 import rules from "./plant-rules.js";
 
-const { readPlant, planted, verdict, holdIndex, restorePlant } = rules;
+const {
+  readPlant,
+  readList,
+  lastVerdict,
+  tally,
+  planted,
+  verdict,
+  holdIndex,
+  restorePlant
+} = rules;
 
+const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const RUN_TESTS = path.join(ROOT, "scripts", "run-tests.mjs");
 // What the walks load (cloudflare/app/build.ts: BUILT, BUILT_FOR_WALKS).
@@ -108,7 +121,32 @@ const lastLines = (output) =>
     )
     .join("\n");
 
+/** Plants a whole list, each in a run of its own, and says the count: nobody adds it up by hand. */
+function plantAll(file) {
+  let list;
+  try {
+    list = readList(readFileSync(file ?? "", "utf8"));
+  } catch (e) {
+    console.error(`Not planted: ${e.message}`);
+    process.exit(2);
+  }
+  const verdicts = list.map((argv, i) => {
+    console.log(`\n${i + 1} of ${list.length}: ${argv[1]}`);
+    const ran = spawnSync(process.execPath, [SELF, ...argv], {
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024
+    });
+    console.log(`${ran.stdout}${ran.stderr}`.trim());
+    const last = lastVerdict(ran.stdout);
+    // Its own word and its exit code must agree.
+    return ran.status === 0 && !last.startsWith("CAUGHT") ? "" : last;
+  });
+  console.log(`\n${tally(verdicts)}`);
+  process.exit(verdicts.every((v) => v.startsWith("CAUGHT")) ? 0 : 1);
+}
+
 function main() {
+  if (process.argv[2] === "--list") plantAll(process.argv[3]);
   if (process.argv[2] === "--restore") {
     try {
       console.log(restorePlant(process.cwd()));

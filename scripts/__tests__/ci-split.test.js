@@ -511,6 +511,28 @@ describe("a splitter that loses files cannot agree with itself", () => {
     expect(disagreements(["a"], [])).toHaveLength(1);
   });
 
+  it("fails a file whose tests are all skipped: it proved nothing", () => {
+    const files = parseResults(
+      "jest",
+      {
+        testResults: ["pending", "passed"].map((status, i) => ({
+          name: `/r/${i}.test.js`,
+          status: "passed",
+          startTime: 0,
+          endTime: 0,
+          assertionResults: [{ status }]
+        }))
+      },
+      "/r"
+    );
+    const all = Object.keys(files);
+    expect(
+      problems("jest", all, [
+        { suite: "jest", part: 1, of: 1, assigned: all, files }
+      ])
+    ).toEqual([expect.stringContaining("0.test.js ran no test")]);
+  });
+
   it("fails when the reporter says nothing ran", () => {
     const all = ["a", "b"];
     const found = problems("jest", all, [
