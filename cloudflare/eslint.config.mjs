@@ -205,6 +205,14 @@ const ZOOM = {
   message: "Only last-year.test.ts holds the 400% zoom proof (WCAG 1.4.10)."
 };
 
+// A test belongs to the file that defines it, and only a *.test.ts file is counted as having run.
+const TEST_ELSEWHERE = {
+  selector:
+    "ImportDeclaration[source.value='node:test'] > :matches(ImportDefaultSpecifier, ImportNamespaceSpecifier, ImportSpecifier[imported.name=/^(describe|it|test|suite)$/])",
+  message:
+    "Define tests in a *.test.ts file: give it a list of checks to define (test/ai-shared.ts)."
+};
+
 const startsNothing = (but = [], folderRules = []) => ({
   "no-restricted-imports": [
     "error",
@@ -315,6 +323,19 @@ export default defineConfig([
     files: ["test/**"],
     rules: {
       "no-restricted-syntax": ["error", LATE_START, ...PHONE_WAYS, ZOOM]
+    }
+  },
+  {
+    files: ["test/**"],
+    ignores: ["test/**/*.test.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        LATE_START,
+        ...PHONE_WAYS,
+        ZOOM,
+        TEST_ELSEWHERE
+      ]
     }
   },
   {

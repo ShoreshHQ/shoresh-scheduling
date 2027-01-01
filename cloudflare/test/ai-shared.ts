@@ -9,7 +9,6 @@
  * - every action answered has a case, and every change one that is done and one the camp itself refuses.
  */
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
 import { CAMPS, GIVEN, openedCamp, theyPut } from "./ai-camps.ts";
 import type { Case } from "./ai-cases.ts";
 import { CAPABILITIES, type Ai } from "./ai-door.ts";
@@ -233,39 +232,40 @@ async function withOthersSaving(one: Case, isEachTime: boolean): Promise<void> {
   undoIsThere(ai);
 }
 
-export function shared(cases: readonly Case[]): void {
-  describe("what an AI asks of a camp kept online", () => {
-    for (const one of cases) {
-      it(`${one.tool}: ${one.name}`, () => run(one));
-    }
+/** One test: its name, and what it does. */
+type Check = readonly [name: string, run: () => Promise<void>];
 
-    for (const one of cases) {
-      if (one.isRefused !== true && one.changed !== undefined) {
-        it(`${one.tool}, others saving meanwhile: ${one.name}`, async () => {
-          await withOthersSaving(one, false);
-          await withOthersSaving(one, true);
-        });
+/**
+ * Every case as a test for the test file itself to define: a test defined here would be counted as this
+ * file's, which is no test file (scripts/ci-split.js, "prove").
+ */
+export const checks = (cases: readonly Case[]): readonly Check[] => [
+  ...cases.map((one): Check => [`${one.tool}: ${one.name}`, () => run(one)]),
+  ...cases
+    .filter((one) => one.isRefused !== true && one.changed !== undefined)
+    .map((one): Check => [
+      `${one.tool}, others saving meanwhile: ${one.name}`,
+      async () => {
+        await withOthersSaving(one, false);
+        await withOthersSaving(one, true);
       }
-    }
+    ])
+];
 
-    it("every action answered has a case, and every change one done and one the camp refuses", () => {
-      const answered = CAPABILITIES.filter(({ api, method }) =>
-        Object.hasOwn(ADDRESSES, `${method} ${api}`)
-      );
-      assert.deepEqual(
-        new Set(answered.map(({ api, method }) => `${method} ${api}`)),
-        new Set(Object.keys(ADDRESSES)),
-        "every address is some action's"
-      );
-      const missing = answered.flatMap(({ name, method }) =>
-        (method === "POST"
-          ? (["done", "refused"] as const)
-          : (["done"] as const)
-        )
-          .filter((way) => shown.get(name)?.has(way) !== true)
-          .map((way) => `${name}: no case is ${way}`)
-      );
-      assert.deepEqual(missing, []);
-    });
-  });
+/** After every case has run: no action is left without one. */
+export function everyActionHasACase(): void {
+  const answered = CAPABILITIES.filter(({ api, method }) =>
+    Object.hasOwn(ADDRESSES, `${method} ${api}`)
+  );
+  assert.deepEqual(
+    new Set(answered.map(({ api, method }) => `${method} ${api}`)),
+    new Set(Object.keys(ADDRESSES)),
+    "every address is some action's"
+  );
+  const missing = answered.flatMap(({ name, method }) =>
+    (method === "POST" ? (["done", "refused"] as const) : (["done"] as const))
+      .filter((way) => shown.get(name)?.has(way) !== true)
+      .map((way) => `${name}: no case is ${way}`)
+  );
+  assert.deepEqual(missing, []);
 }

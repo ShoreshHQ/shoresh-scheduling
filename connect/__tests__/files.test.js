@@ -57,6 +57,27 @@ const files = async () =>
     printPage: () => PAGE
   });
 
+/** What an AI is told of a saved file, its folder written as this or any other system writes it. */
+const savedAs = (name) => ({
+  asymmetricMatch(text) {
+    let told;
+    try {
+      told = JSON.parse(text);
+    } catch {
+      return false;
+    }
+    const folders = String(told.path).split(/[\\/]/);
+    return (
+      Object.keys(told).join() === "saved,file_name,path" &&
+      told.saved.includes(name) &&
+      told.file_name === name &&
+      folders.at(-1) === name &&
+      folders.at(-2).startsWith("connector-files-")
+    );
+  },
+  toString: () => `savedAs ${name}`
+});
+
 /** One action against a stand-in sf answering the read; what was asked and what was saved. */
 async function make(name, input, read, status = 200) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "connector-files-"));
@@ -376,9 +397,7 @@ describe("the screens' files, made on this computer", () => {
       sent: [["GET", "/services/apexrest/v1/schedule_file?week=Week+1"]],
       told: [
         "The file was made on this computer exactly as the Schedules screen makes it and saved in its Downloads folder; nothing else was changed or sent.",
-        expect.stringMatching(
-          /^\{\n {2}"saved": "Saved Week 1 - Imported from sample-week\.xlsx\.xlsx in the Downloads folder on this computer\.",\n {2}"file_name": "Week 1 - Imported from sample-week\.xlsx\.xlsx",\n {2}"path": ".+connector-files-\w+\/Week 1 - Imported from sample-week\.xlsx\.xlsx"\n\}$/
-        )
+        savedAs("Week 1 - Imported from sample-week.xlsx.xlsx")
       ]
     });
   });
@@ -488,9 +507,7 @@ describe("the screens' files, made on this computer", () => {
       ],
       told: [
         "The file was made on this computer exactly as its page makes it and saved in its Downloads folder; nothing else was changed or sent.",
-        expect.stringMatching(
-          /^\{\n {2}"saved": "Saved Color War\.xlsx in the Downloads folder on this computer\.",\n {2}"file_name": "Color War\.xlsx",\n {2}"path": ".+connector-files-\w+\/Color War\.xlsx"\n\}$/
-        )
+        savedAs("Color War.xlsx")
       ]
     });
   });
@@ -551,9 +568,7 @@ describe("the screens' files, made on this computer", () => {
       ],
       told: [
         "The file was made on this computer exactly as the Elective Seats screen makes it and saved in its Downloads folder; nothing else was changed or sent.",
-        expect.stringMatching(
-          /^\{\n {2}"saved": "Saved Chugim Week 1 campers\.xlsx in the Downloads folder on this computer\.",\n {2}"file_name": "Chugim Week 1 campers\.xlsx",\n {2}"path": ".+connector-files-\w+\/Chugim Week 1 campers\.xlsx"\n\}$/
-        )
+        savedAs("Chugim Week 1 campers.xlsx")
       ]
     });
   });
@@ -634,11 +649,26 @@ describe("the screens' files, made on this computer", () => {
       sent: [["GET", "/services/apexrest/v1/setup_file"]],
       told: [
         "The file was made on this computer exactly as Camp Setup or Roots makes it and saved in its Downloads folder; nothing else was changed or sent.",
-        expect.stringMatching(
-          /^\{\n {2}"saved": "Saved Bunks - Summer 2026\.xlsx in the Downloads folder on this computer\.",\n {2}"file_name": "Bunks - Summer 2026\.xlsx",\n {2}"path": ".+connector-files-\w+\/Bunks - Summer 2026\.xlsx"\n\}$/
-        )
+        savedAs("Bunks - Summer 2026.xlsx")
       ]
     });
+  });
+
+  it("a saved file's answer is known by its name, whichever way a system writes its folder", () => {
+    const told = (at) =>
+      JSON.stringify(
+        {
+          saved: "Saved A (1).xlsx.",
+          file_name: "A (1).xlsx",
+          path: at.join("x", "connector-files-Ab1", "A (1).xlsx")
+        },
+        null,
+        2
+      );
+    for (const at of [path.posix, path.win32]) {
+      expect(told(at)).toEqual(savedAs("A (1).xlsx"));
+      expect(told(at)).not.toEqual(savedAs("B.xlsx"));
+    }
   });
 
   // API-1.90

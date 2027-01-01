@@ -15,7 +15,7 @@ const FILE = path.join(FOLDER, "src/worker.ts");
 /** One file in each folder that holds code. */
 const ONE_EACH = [
   "src/worker.ts",
-  "test/strict.test.ts",
+  "test/ai-shared.ts",
   "local/camp.ts",
   "bench/measure.ts",
   "build/page.ts",
@@ -201,6 +201,21 @@ describe("each lint rule catches its mistake", () => {
     const own = path.join(FOLDER, "local/server.ts");
     const [spawns = ""] = starts;
     assert.ok((await rulesFor(spawns, own)).includes("no-restricted-imports"));
+  });
+
+  it("a test is defined only in a test file, where it is counted", async () => {
+    for (const names of ["{ it }", "{ describe as d }", "test", "* as t"]) {
+      const code = `import ${names} from "node:test";\nexport {};`;
+      const rules = (file: string) => rulesFor(code, path.join(FOLDER, file));
+      assert.ok(
+        (await rules("test/place.ts")).includes("no-restricted-syntax"),
+        names
+      );
+      assert.ok(
+        !(await rules("test/strict.test.ts")).includes("no-restricted-syntax"),
+        names
+      );
+    }
   });
 
   it("the same rules hold in ../screens/", async () => {

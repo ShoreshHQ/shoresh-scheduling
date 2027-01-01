@@ -18,7 +18,7 @@ import { openedCamp, theyPut } from "./ai-camps.ts";
 import { CASES } from "./ai-cases.ts";
 import { aiOn, type Ai } from "./ai-door.ts";
 import { different, heldIn } from "./ai-kept.ts";
-import { jsonIn, shared } from "./ai-shared.ts";
+import { checks, everyActionHasACase, jsonIn } from "./ai-shared.ts";
 import { ask, fileOf } from "./app-doors.ts";
 
 const { NO_REPLY, thrown } = await import("../app/door/shared/errors.ts");
@@ -41,7 +41,13 @@ const ABOUT = { week: "Week 1", program: "Day Camp", screen: MANUAL };
 const CLEARED = `${PUT_ARCHERY.group} · ${PUT_ARCHERY.day} · ${PUT_ARCHERY.time}: ${PUT_ARCHERY.activity} → Open`;
 const ITS_VERSION = `Version "Before Clear ${PUT_ARCHERY.day}"`;
 
-shared(CASES);
+describe("what an AI asks of a camp kept online", () => {
+  for (const [name, run] of checks(CASES)) it(name, run);
+  it(
+    "every action answered has a case, and every change one done and one the camp refuses",
+    everyActionHasACase
+  );
+});
 
 async function readDraft(ai: Ai) {
   const { said } = await ai.does("read_week_draft", {
