@@ -145,18 +145,8 @@ function copyOf(root, folder) {
   return copy;
 }
 
-/** Runs one test file in the sandbox: "passed", "failed" or "timed out". */
-function runTest(copy, home, { runner, file }, limit) {
-  const [cwd, command] =
-    runner === "jest"
-      ? [
-          copy,
-          ["node_modules/.bin/jest", "--maxWorkers=1", "--runTestsByPath", file]
-        ]
-      : [
-          path.join(copy, "cloudflare"),
-          ["--test", "--test-concurrency=1", file]
-        ];
+/** Runs one command in the sandbox, and stops all it started: { code, late, said }. */
+function sealedRun(cwd, folder, command, limit) {
   return new Promise((resolve, reject) => {
     const child = spawn(
       "/usr/bin/sandbox-exec",
@@ -169,7 +159,7 @@ function runTest(copy, home, { runner, file }, limit) {
         env: {
           PATH: process.env.PATH,
           TMPDIR: process.env.TMPDIR ?? "/tmp",
-          HOME: home,
+          HOME: path.join(folder, "home"),
           TZ: "UTC",
           LANG: "en_US.UTF-8"
         }
@@ -183,12 +173,9 @@ function runTest(copy, home, { runner, file }, limit) {
       }
     };
     running = stop;
-    lastSaid = "";
+    let said = "";
     for (const stream of [child.stdout, child.stderr])
-      stream.on(
-        "data",
-        (text) => (lastSaid = (lastSaid + text).slice(-20_000))
-      );
+      stream.on("data", (text) => (said = (said + text).slice(-20_000)));
     let late = false;
     const timer = setTimeout(() => {
       late = true;
@@ -198,13 +185,59 @@ function runTest(copy, home, { runner, file }, limit) {
     child.once("exit", (code) => {
       clearTimeout(timer);
       stop();
-      resolve(late ? "timed out" : code === 0 ? "passed" : "failed");
+      resolve({ code, late, said });
     });
   });
 }
 let running = () => {};
-/** What the last test run said, for one that should have passed. */
-let lastSaid = "";
+
+/**
+ * Asks these test files, Jest's all in one run: { late, failed: Map of file to what it said }.
+ * `first` stops at the first failure.
+ */
+async function askAll(folder, { runner, files }, limit, first) {
+  const copy = path.join(folder, "copy");
+  const failed = new Map();
+  if (runner === "node") {
+    const until = Date.now() + limit;
+    for (const file of files) {
+      const ran = await sealedRun(
+        path.join(copy, "cloudflare"),
+        folder,
+        ["--test", "--test-concurrency=1", file],
+        Math.max(1, until - Date.now())
+      );
+      if (ran.late) return { late: true, failed };
+      if (ran.code !== 0) failed.set(file, whyIn(ran.said));
+      if (first && failed.size) break;
+    }
+    return { late: false, failed };
+  }
+  const report = path.join(folder, "jest.json");
+  rmSync(report, { force: true });
+  const ran = await sealedRun(
+    copy,
+    folder,
+    [
+      "node_modules/.bin/jest",
+      "--maxWorkers=2",
+      ...(first ? ["--bail"] : []),
+      ...["--json", `--outputFile=${report}`, "--runTestsByPath", ...files]
+    ],
+    limit
+  );
+  if (ran.late) return { late: true, failed };
+  const results = existsSync(report)
+    ? JSON.parse(readFileSync(report, "utf8")).testResults
+    : [];
+  for (const one of results)
+    if (one.status === "failed")
+      failed.set(path.relative(copy, one.name), whyIn(one.message));
+  // It ended badly with no file to blame: none of them answered.
+  if (ran.code !== 0 && !failed.size)
+    for (const file of files) failed.set(file, whyIn(ran.said));
+  return { late: false, failed };
+}
 
 /** What a failure said, as either runner writes it, on one line. */
 const whyIn = (said) =>
@@ -258,10 +291,7 @@ async function main(argv, root = process.cwd()) {
       untried.push([file, "no quick test reaches it: only a walk might"]);
       continue;
     }
-    tests.set(
-      file,
-      files.map((f) => ({ runner, file: f }))
-    );
+    tests.set(file, { runner, files });
     all.push(...found.map((mistake) => ({ file, ...mistake })));
   }
   const mine = share(all, 0, 1).slice(0, most);
@@ -281,41 +311,34 @@ async function main(argv, root = process.cwd()) {
     });
   }
   try {
-    const home = path.join(folder, "home");
-    mkdirSync(home);
+    mkdirSync(path.join(folder, "home"));
     const copy = mine.length ? copyOf(root, folder) : "";
     const stopAt = Date.now() + minutes * 60_000;
-    const ask = (test) =>
-      runTest(
-        copy,
-        home,
-        test,
-        Math.max(1, Math.min(stopAt - Date.now(), 180_000))
-      );
-    /** How long each test took without a mistake; one that doesn't pass then is never asked. */
-    const took = new Map();
-    const ready = async (test) => {
-      if (took.has(test.file)) return true;
-      if (broken.has(test.file)) return false;
-      const began = Date.now();
-      if ((await ask(test)) === "passed") {
-        took.set(test.file, Date.now() - began);
-        return true;
-      }
-      if (Date.now() < stopAt) broken.set(test.file, whyIn(lastSaid));
-      return false;
-    };
+    const limit = () => Math.max(1, Math.min(stopAt - Date.now(), 180_000));
+    const clean = new Set();
     for (const mistake of mine) {
-      const asked = [];
-      for (const test of tests.get(mistake.file))
-        if (await ready(test)) asked.push(test);
-      if (Date.now() >= stopAt) break;
+      const { runner, files } = tests.get(mistake.file);
+      // Asked once without any mistake: a test that fails then is never asked with one.
+      const fresh = files.filter((f) => !clean.has(f) && !broken.has(f));
+      if (fresh.length) {
+        const { late, failed } = await askAll(
+          folder,
+          { runner, files: fresh },
+          limit(),
+          false
+        );
+        if (late && Date.now() >= stopAt) break;
+        for (const f of fresh)
+          if (late) broken.set(f, "its tests together take over 3 minutes");
+          else if (failed.has(f)) broken.set(f, failed.get(f));
+          else clean.add(f);
+      }
+      const asked = files.filter((f) => clean.has(f));
       if (!asked.length) {
         tried += 1;
         count("NO VERDICT");
         continue;
       }
-      asked.sort((a, b) => took.get(a.file) - took.get(b.file));
       const where = path.join(copy, mistake.file);
       const text = readFileSync(where, "utf8");
       let verdict = "SURVIVED";
@@ -325,18 +348,23 @@ async function main(argv, root = process.cwd()) {
         text.slice(0, mistake.start) + mistake.to + text.slice(mistake.end)
       );
       try {
-        for (const test of asked) {
-          const now = await ask(test);
-          if (now === "passed") continue;
-          const again = now === "failed" ? await ask(test) : now;
-          verdict =
-            again === "failed"
+        const now = await askAll(
+          folder,
+          { runner, files: asked },
+          limit(),
+          true
+        );
+        [by = ""] = now.failed.keys();
+        if (now.late) verdict = "TIMED OUT";
+        else if (by) {
+          // Asked again: one chance failure must not count.
+          const one = { runner, files: [by] };
+          const again = await askAll(folder, one, limit(), true);
+          verdict = again.late
+            ? "TIMED OUT"
+            : again.failed.size
               ? "CAUGHT"
-              : again === "timed out"
-                ? "TIMED OUT"
-                : "NO VERDICT";
-          by = test.file;
-          break;
+              : "NO VERDICT";
         }
       } finally {
         writeFileSync(where, text);
