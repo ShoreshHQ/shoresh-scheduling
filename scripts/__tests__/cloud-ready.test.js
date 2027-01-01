@@ -30,6 +30,8 @@ const chrome = (at, script = "exit 0") => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `#!/bin/bash\n${script}\n`, { mode: 0o755 });
 };
+const java = (says, status = 0) =>
+  seal.replace("java", `#!/bin/bash\necho '${says}' >&2\nexit ${status}\n`);
 const envFor = (STATE) => seal.env({ STATE, STANDIN_ROOT: sys });
 
 const run = (cmd, args, cwd = work) =>
@@ -67,7 +69,14 @@ if (args[0] !== "run" || args[1] !== "ready") process.exit(0);
 const body = args[args.indexOf("--pr-body") + 1];
 if (args.includes("--pr-body")) fs.writeFileSync(${JSON.stringify(calls + ".body")}, fs.readFileSync(body));
 const git = (...a) => execFileSync("git", a, { encoding: "utf8" }).trim();
-if (mode === "hang") setInterval(() => {}, 1000);
+if (mode === "hang") {
+  // Asked to stop, it says so; killed outright, it can't.
+  process.on("SIGTERM", () => {
+    fs.writeFileSync(${JSON.stringify(calls + ".asked")}, "");
+    process.exit(0);
+  });
+  setInterval(() => {}, 1000);
+}
 else {
   const tree = git("rev-parse", "HEAD^{tree}");
   if (mode !== "no-record") {
@@ -115,6 +124,8 @@ beforeEach(() => {
   seal.expect("npm", NPM());
   seal.expect("sf", NOTED("sf"));
   seal.expect("rustup", NOTED("rustup"));
+  seal.replace("rustc", NOTED("rustc"));
+  java('openjdk version "21.0.1"');
   run("git", ["init", "-q", "--bare", "-b", "main", bare], root);
   run("git", ["init", "-q", "-b", "main", "work"], root);
   git("config", "user.name", "t");
@@ -159,9 +170,10 @@ describe("CI-15: the cloud machine's run", () => {
     ]);
     expect(git("rev-parse", "HEAD")).toBe(sha);
     expect(called()).toEqual([
+      "rustup toolchain install",
+      expect.stringMatching(/^rustc --target wasm32-unknown-unknown /),
       "npm ci @work",
       "npm ci @cloudflare",
-      "rustup toolchain install",
       "npm install --global @salesforce/cli@1.2.3 @work",
       "sf plugins install code-analyzer@4.5.6",
       "npm run ready @work",
@@ -292,6 +304,7 @@ describe("CI-15: the cloud machine's run", () => {
     const until = Date.now() + 10000;
     while (lives(-pid) && Date.now() < until);
     expect(lives(-pid)).toBe(false);
+    expect(fs.existsSync(`${calls}.asked`)).toBe(true);
     expect(cloud("status").status).toBe(1);
     expect(remote()).not.toContain("wip/pass-");
   });
@@ -312,6 +325,65 @@ describe("CI-15: the cloud machine's run", () => {
         expect(called()).toEqual([]);
         chrome(at);
       }
+    }
+  );
+
+  const refused = () => {
+    const out = cloud("start", branch());
+    expect(out.status).toBe(2);
+    expect(out.stdout.trim().split("\n")).toHaveLength(1);
+    expect(fs.existsSync(state())).toBe(false);
+    expect(called().join()).not.toContain("npm");
+    return out.stdout;
+  };
+
+  it.each([
+    ["missing", "java: command not found", 127],
+    ["8, too old for Code Analyzer", 'openjdk version "1.8.0_392"', 0],
+    ["10, too old too", 'openjdk version "10.0.2"', 0]
+  ])("starts nothing when Java is %s", (_, says, status) => {
+    java(says, status);
+    expect(refused()).toContain("Java");
+  });
+
+  it.each([
+    ["the toolchain can't be fetched", "rustup"],
+    ["nothing can be compiled for the web", "rustc"]
+  ])("starts nothing when %s", (_, tool) => {
+    seal[tool === "rustc" ? "replace" : "expect"](
+      tool,
+      "#!/bin/bash\necho no-such-target >&2\nexit 1\n"
+    );
+    expect(refused()).toContain("no-such-target");
+  });
+
+  it.each([
+    ["darwin", 0, false],
+    ["linux", 1001, false],
+    ["linux", 0, true]
+  ])(
+    "on %s as user %i, starts the page tests' Chrome as they do",
+    (platform, uid, isBare) => {
+      const got = path.join(root, "chrome-args");
+      chrome(CHROMES[1], `echo "$*" > ${JSON.stringify(got)}`);
+      const pretend = path.join(root, "pretend.js");
+      fs.writeFileSync(
+        pretend,
+        `Object.defineProperty(process, "platform", { value: "${platform}" });
+         process.getuid = () => ${uid};`
+      );
+      const out = run(process.execPath, [
+        "-r",
+        pretend,
+        SCRIPT,
+        "start",
+        branch()
+      ]);
+      expect(out.status).toBe(0);
+      cloud("status", "--wait", "1");
+      expect(fs.readFileSync(got, "utf8").includes("--no-sandbox")).toBe(
+        isBare
+      );
     }
   );
 

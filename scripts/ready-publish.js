@@ -257,8 +257,18 @@ function main(flag, root, options) {
     } catch {
       // nothing sent from it yet
     }
+    // A new branch first sends its parent's commit: that run is the parent's to clear.
+    let others = [];
+    try {
+      others = git("config", "--get-regexp", "\\.readysent$")
+        .split("\n")
+        .filter((line) => !line.startsWith(`${key} `));
+    } catch {
+      // no branch has sent anything
+    }
     for (const commit of sent) {
       if (!/^[0-9a-f]{40}$/.test(commit) || commit === sha) continue;
+      if (others.some((line) => line.endsWith(` ${commit}`))) continue;
       for (const kind of [CLOUD.check, CLOUD.pass, CLOUD.text]) {
         const its = kind + commit.slice(0, 12);
         if (there.has(its)) drop(its);

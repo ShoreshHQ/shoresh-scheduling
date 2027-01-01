@@ -375,6 +375,16 @@ describe("CI-15: sending a commit to the cloud machine", () => {
     expect(wips().join()).not.toContain(earlier);
   });
 
+  it("a new branch sent with its parent's commit leaves that run when it moves on", () => {
+    const parents = HEX();
+    expect(tool("--to-cloud").status).toBe(0);
+    git("switch", "-qc", "child");
+    expect(tool("--to-cloud").status).toBe(0);
+    commit("c");
+    expect(tool("--to-cloud").status).toBe(0);
+    expect(wips()).toContain(`refs/heads/wip/check-${parents}`);
+  });
+
   it.each([
     [
       "files that aren't committed",

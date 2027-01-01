@@ -22,6 +22,10 @@ const { CLOUD, holding } = require("./ready-publish");
 const MOST_HOURS = 3;
 
 const root = process.cwd();
+const env = {
+  ...process.env,
+  PATH: `${process.env.PATH}:${path.join(os.homedir(), ".cargo/bin")}`
+};
 const git = (args) =>
   execFileSync("git", args, {
     cwd: root,
@@ -60,9 +64,13 @@ function born(pid) {
  */
 function chromeMissing() {
   const under = process.env.STANDIN_ROOT || "";
+  const isRoot = process.platform === "linux" && process.getuid() === 0;
   const ways = [
     [`${under}/opt/google/chrome/chrome`, ["--no-sandbox"]],
-    [process.env.CHROME_PATH || `${under}/usr/bin/google-chrome`, []]
+    [
+      process.env.CHROME_PATH || `${under}/usr/bin/google-chrome`,
+      isRoot ? ["--no-sandbox"] : []
+    ]
   ];
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "cloud-chrome-"));
   try {
@@ -79,13 +87,74 @@ function chromeMissing() {
         ],
         { encoding: "utf8", timeout: 60000, killSignal: "SIGKILL" }
       );
-      if (ran.status === 0) continue;
-      const said = (ran.error?.message || ran.stderr || "").trim();
-      return `Chrome can't launch at ${chrome} (${said.split("\n").at(-1).slice(0, 200) || "it said nothing"})`;
+      const why = whyNot(ran);
+      if (why) return `Chrome can't launch at ${chrome} (${why})`;
     }
     return "";
   } finally {
     fs.rmSync(profile, { recursive: true, force: true });
+  }
+}
+
+/** The last thing a program that failed said, or "" when it ran well. */
+function whyNot(ran) {
+  if (ran.status === 0) return "";
+  const said = (ran.error?.message || ran.stderr || "").trim();
+  return said.split("\n").at(-1).slice(0, 200) || "it said nothing";
+}
+
+/** Why Code Analyzer's Java can't run here, or "". */
+function javaMissing() {
+  const ran = spawnSync("java", ["-version"], { encoding: "utf8", env });
+  const why = whyNot(ran);
+  if (why) return `Java, which Code Analyzer needs, can't run (${why})`;
+  const [, first, second] = /version "(\d+)(?:\.(\d+))?/.exec(ran.stderr) ?? [];
+  const version = first === "1" ? second : first;
+  return Number(version) >= 11
+    ? ""
+    : `Code Analyzer needs Java 11 or newer, and this is ${version || "unknown"}`;
+}
+
+/**
+ * Why the Rust pinned in core can't build for here and for the web, or "": fetched and tried on an
+ * empty library now, not when ready gets to it.
+ */
+function rustMissing() {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "cloud-rust-"));
+  const empty = path.join(folder, "probe.rs");
+  fs.writeFileSync(empty, "");
+  try {
+    for (const [cmd, args] of [
+      ["rustup", ["toolchain", "install"]],
+      [
+        "rustc",
+        [
+          "--target",
+          "wasm32-unknown-unknown",
+          "--crate-type",
+          "cdylib",
+          "--crate-name",
+          "probe",
+          "-o",
+          path.join(folder, "probe.wasm"),
+          empty
+        ]
+      ]
+    ]) {
+      const why = whyNot(
+        spawnSync(cmd, args, {
+          cwd: path.join(root, "core"),
+          env,
+          encoding: "utf8",
+          timeout: 480000
+        })
+      );
+      if (why)
+        return `Rust can't be used (${cmd} ${args[0]} ${args[1]}: ${why})`;
+    }
+    return "";
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
   }
 }
 
@@ -145,8 +214,8 @@ function start(branch) {
   if (now()?.running) return refuse("a run is still going: ask for its status");
   if (git(["status", "--porcelain"]) !== "")
     return refuse("this clone has changes of its own");
-  const noChrome = chromeMissing();
-  if (noChrome) return refuse(noChrome);
+  const missing = chromeMissing() || javaMissing();
+  if (missing) return refuse(missing);
   git(["fetch", "--quiet", "origin", `refs/heads/${branch}`]);
   const sha = git(["rev-parse", "FETCH_HEAD"]);
   if (!sha.startsWith(name[1]))
@@ -169,6 +238,8 @@ function start(branch) {
     }
   }
   git(["checkout", "--quiet", "--detach", sha]);
+  const noRust = rustMissing();
+  if (noRust) return refuse(noRust);
   fs.rmSync(home(), { recursive: true, force: true });
   fs.mkdirSync(home(), { recursive: true });
   const text = `refs/heads/${CLOUD.text}${name[1]}`;
@@ -207,10 +278,6 @@ function work(sha) {
     if (!found) throw new Error(`ci.yml names no version of ${name}`);
     return `${name}@${found[1]}`;
   };
-  const env = {
-    ...process.env,
-    PATH: `${process.env.PATH}:${path.join(os.homedir(), ".cargo/bin")}`
-  };
   const step = (cmd, args, dir = "") => {
     console.log(`\n$ ${cmd} ${args.join(" ")}`);
     const ran = spawnSync(cmd, args, {
@@ -231,7 +298,6 @@ function work(sha) {
   ]);
   step("npm", ["ci"]);
   step("npm", ["ci"], "cloudflare");
-  step("rustup", ["toolchain", "install"], "core");
   step("npm", ["install", "--global", pin("@salesforce/cli")]);
   step("sf", ["plugins", "install", pin("code-analyzer")]);
 

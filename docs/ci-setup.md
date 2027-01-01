@@ -243,7 +243,8 @@ Linux can't claim. The checks that read the pull request's text run on the Mac, 
 `--to-cloud` and `--push` (give `--pr-body <file>` when one asks); `--to-cloud` sends it along, and it
 is public from that moment. The machine needs Node 22, rustup, Java (for Code Analyzer), Google Chrome
 at `/opt/google/chrome/chrome` and `/usr/bin/google-chrome`, and leave to push `wip/` branches;
-`start` refuses without a Chrome that launches, and a run is ended after 3 hours. Anyone who can write here could forge that branch, as they could set the status.
+`start` refuses unless both Chromes launch, Java 11 or newer answers and the pinned Rust builds for
+the web, and a run is ended after 3 hours. As root on Linux, Chrome runs without its sandbox. Anyone who can write here could forge that branch, as they could set the status.
 
 **A new commit on a batch (CI-14).** The test org run takes over an hour, so `ci-org.yml` doesn't
 repeat it when it couldn't say anything new: an earlier run of the same pull request deployed and
