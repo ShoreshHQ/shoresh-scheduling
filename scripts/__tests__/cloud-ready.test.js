@@ -1,7 +1,7 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { spawnSync } = require("child_process");
+const { spawn, spawnSync } = require("child_process");
 const { createSeal } = require("./data/sealed-run");
 const ready = require("../ready");
 
@@ -21,6 +21,16 @@ let work;
 let bare;
 let env;
 let calls;
+/** Where this machine's two Chromes are, for the script under test. */
+let sys;
+
+const CHROMES = ["opt/google/chrome/chrome", "usr/bin/google-chrome"];
+const chrome = (at, script = "exit 0") => {
+  const file = path.join(sys, at);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `#!/bin/bash\n${script}\n`, { mode: 0o755 });
+};
+const envFor = (STATE) => seal.env({ STATE, STANDIN_ROOT: sys });
 
 const run = (cmd, args, cwd = work) =>
   spawnSync(cmd, args, { cwd, env, encoding: "utf8", timeout: 60000 });
@@ -79,7 +89,7 @@ const NOTED = (name) =>
 
 /** A new run of HEAD, waited for. */
 const ran = (STATE = "pass") => {
-  env = seal.env({ STATE });
+  env = envFor(STATE);
   const started = cloud("start", branch());
   expect([started.status, started.stdout + started.stderr]).toEqual([
     0,
@@ -95,8 +105,10 @@ beforeEach(() => {
     "git",
     `#!/bin/bash\nexport GIT_ALLOW_PROTOCOL=file GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1\nexec ${JSON.stringify(realGit)} "$@"\n`
   );
-  env = seal.env();
   root = fs.mkdtempSync(path.join(os.tmpdir(), "cloud-ready-"));
+  sys = path.join(root, "sys");
+  env = envFor("pass");
+  for (const at of CHROMES) chrome(at);
   work = path.join(root, "work");
   bare = path.join(root, "o", "r.git");
   calls = path.join(root, "calls");
@@ -138,7 +150,7 @@ describe("CI-15: the cloud machine's run", () => {
     const sha = git("rev-parse", "HEAD");
     const wip = branch();
     git("switch", "-q", "main");
-    env = seal.env({ STATE: "pass" });
+    env = envFor("pass");
     expect(cloud("start", wip).status).toBe(0);
     const out = cloud("status", "--wait", "1");
     expect([out.status, out.stdout]).toEqual([
@@ -220,7 +232,7 @@ describe("CI-15: the cloud machine's run", () => {
   });
 
   it("says still running, won't start twice, and says so when the run died", () => {
-    env = seal.env({ STATE: "hang" });
+    env = envFor("hang");
     expect(cloud("start", branch()).status).toBe(0);
     const out = cloud("status");
     expect([out.status, out.stdout]).toEqual([
@@ -236,15 +248,131 @@ describe("CI-15: the cloud machine's run", () => {
     ]);
   });
 
-  it("another program under the run's old number is not the run", () => {
-    env = seal.env({ STATE: "hang" });
+  const saved = () => JSON.parse(fs.readFileSync(state(), "utf8"));
+  const save = (more) =>
+    fs.writeFileSync(state(), JSON.stringify({ ...saved(), ...more }));
+  const HOUR = 3600000;
+  const lives = (pid) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  it("another program under the run's old number is not the run, nor ended for it", () => {
+    env = envFor("hang");
     expect(cloud("start", branch()).status).toBe(0);
     const pid = worker();
-    const saved = JSON.parse(fs.readFileSync(state(), "utf8"));
-    fs.writeFileSync(state(), JSON.stringify({ ...saved, pid: process.pid }));
-    const out = cloud("status");
-    fs.writeFileSync(state(), JSON.stringify({ ...saved, pid }));
-    expect(out.status).toBe(1);
+    const other = spawn("sleep", ["60"], { detached: true, stdio: "ignore" });
+    try {
+      // Start times are told to the second, so the stranger's is given as another's here.
+      save({ pid: other.pid, born: "earlier", began: Date.now() - 9 * HOUR });
+      expect(cloud("status").status).toBe(1);
+      expect(lives(other.pid)).toBe(true);
+    } finally {
+      process.kill(-other.pid, "SIGKILL");
+      end(pid);
+    }
+  });
+
+  it("ends a run past its time, everything it started too, and says failed from then on", () => {
+    env = envFor("hang");
+    expect(cloud("start", branch()).status).toBe(0);
+    const pid = worker();
+    save({ began: Date.now() - 2 * HOUR });
+    expect(cloud("status").status).toBe(3);
+    save({ began: Date.now() - 4 * HOUR });
+    expect(cloud("status").status).toBe(1);
+    const until = Date.now() + 10000;
+    while (lives(-pid) && Date.now() < until);
+    expect(lives(-pid)).toBe(false);
+    expect(cloud("status").status).toBe(1);
+    expect(remote()).not.toContain("wip/pass-");
+  });
+
+  it.each(CHROMES)(
+    "starts nothing when the Chrome at %s is missing or won't launch",
+    (at) => {
+      for (const spoil of [
+        () => fs.rmSync(path.join(sys, at)),
+        () => chrome(at, "echo no-display >&2; exit 1")
+      ]) {
+        spoil();
+        const out = cloud("start", branch());
+        expect(out.status).toBe(2);
+        expect(out.stdout.trim().split("\n")).toHaveLength(1);
+        expect(out.stdout).toContain(path.join(sys, at));
+        expect(fs.existsSync(state())).toBe(false);
+        expect(called()).toEqual([]);
+        chrome(at);
+      }
+    }
+  );
+
+  it("starts nothing in a clone with changes of its own", () => {
+    fs.writeFileSync(path.join(work, "loose"), "");
+    expect(cloud("start", branch()).status).toBe(2);
+    expect(called()).toEqual([]);
+    expect(fs.existsSync(state())).toBe(false);
+  });
+
+  it("fetches the whole history into a shallow clone", () => {
+    const wip = branch();
+    const shallow = path.join(root, "shallow");
+    run(
+      "git",
+      ["clone", "-q", "--depth", "1", `file://${bare}`, shallow],
+      root
+    );
+    work = shallow;
+    expect(git("rev-parse", "--is-shallow-repository")).toBe("true");
+    expect(cloud("start", wip).status).toBe(0);
+    expect(cloud("status", "--wait", "1").status).toBe(0);
+    expect(git("rev-parse", "--is-shallow-repository")).toBe("false");
+  });
+
+  it("fetches main, which ready measures from", () => {
+    git("update-ref", "-d", "refs/remotes/origin/main");
+    expect(ran().status).toBe(0);
+    expect(git("rev-parse", "origin/main")).toBe(git("rev-parse", "main"));
+  });
+
+  const refusePasses = () =>
+    fs.writeFileSync(
+      path.join(bare, "hooks/pre-receive"),
+      "#!/bin/sh\nwhile read -r _ _ ref; do case $ref in *wip/pass-*) exit 1 ;; esac; done\n",
+      { mode: 0o755 }
+    );
+
+  it("says failed when the pass can't be pushed", () => {
+    refusePasses();
+    expect(ran().status).toBe(1);
+    expect(remote()).not.toContain("wip/pass-");
+  });
+
+  it("a later run of the same commit that fails leaves no pass to take", () => {
+    const record = () => {
+      const name = `wip/pass-${git("rev-parse", "HEAD").slice(0, 12)}`;
+      git("fetch", "-q", "origin", name);
+      return git("show", "FETCH_HEAD:pass.json");
+    };
+    expect(ran().status).toBe(0);
+    expect(ran("fail").status).toBe(1);
+    const ready = path.join(__dirname, "..", "ready.js");
+    const taken = run(process.execPath, [ready, "--from-cloud"]);
+    expect(taken.status).toBe(2);
+    // And a run that passes after that can be taken again.
+    expect(ran().status).toBe(0);
+    expect(JSON.parse(record()).commit).toBe(git("rev-parse", "HEAD"));
+  });
+
+  it("starts nothing when an older pass can't be put out of use", () => {
+    expect(ran().status).toBe(0);
+    refusePasses();
+    env = envFor("fail");
+    expect(cloud("start", branch()).status).toBe(2);
   });
 
   it("only a wip/check- branch whose name is its commit", () => {

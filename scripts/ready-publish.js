@@ -13,11 +13,12 @@
  *
  *   npm run ready -- --to-cloud    pushes HEAD to wip/check-<12>, for the cloud to check
  *   npm run ready -- --from-cloud  takes its pass from wip/pass-<12>, keeps it where a local pass
- *                                  is kept, and deletes both branches
+ *                                  is kept, and deletes all three branches
  *
  * Some checks read the pull request's text (--pr-body <file>). --to-cloud, --push and --publish
  * run them here first, in seconds, and refuse if one fails; --from-cloud does when given the text.
- * --to-cloud sends it on wip/text-<12>, for the cloud's ready.
+ * --to-cloud sends it on wip/text-<12>, for the cloud's ready: public from that moment. Which
+ * commits each branch sent is kept in this clone's git config, so only those are cleared away.
  *
  * Anyone who can write here could make that pass by hand, as they could set the status. It is read
  * as data: nothing in it is run, or becomes a path or a git argument.
@@ -36,8 +37,8 @@ const CLOUD = {
   body: "pr-body.md"
 };
 
-/** A commit, with no parent, holding only `file` as `name`. */
-function holding(root, file, name, message) {
+/** A commit holding only `file` as `name`, on top of `parent` when there is one. */
+function holding(root, file, name, message, parent = "") {
   const who = { NAME: "Cloud ready", EMAIL: "noreply@anthropic.com" };
   const env = {
     ...process.env,
@@ -56,7 +57,13 @@ function holding(root, file, name, message) {
     }).trim();
   const blob = git(["hash-object", "-w", file]);
   const tree = git(["mktree"], `100644 blob ${blob}\t${name}\n`);
-  return git(["commit-tree", tree, "-m", message]);
+  return git([
+    "commit-tree",
+    tree,
+    "-m",
+    message,
+    ...(parent ? ["-p", parent] : [])
+  ]);
 }
 
 /**
@@ -238,19 +245,27 @@ function main(flag, root, options) {
       return refuse("main isn't merged in: git merge origin/main");
     const unsaid = readText(main);
     if (unsaid) return refuse(unsaid);
-    // Left by this branch's earlier tries: a failed run's, or a pass main has moved past. An old
-    // pass of this very commit goes too, so --from-cloud can't take it for the new run's.
+    // What this branch sent before goes: a failed run's, or a pass main has moved past. Only
+    // that: another branch's commit under this one may be running now. An old pass of this very
+    // commit goes too, so --from-cloud can't take it for the new run's.
     const there = cloudBranches();
-    for (const [name, commit] of there) {
-      if (!name.startsWith(CLOUD.check) || commit === sha) continue;
-      if (!isAncestor(commit)) continue;
-      drop(name);
-      for (const kind of [CLOUD.pass, CLOUD.text]) {
-        const its = kind + name.slice(CLOUD.check.length);
+    const branch = git("rev-parse", "--abbrev-ref", "HEAD");
+    const key = branch === "HEAD" ? "" : `branch.${branch}.readysent`;
+    let sent = [];
+    try {
+      if (key) sent = git("config", "--get-all", key).split("\n");
+    } catch {
+      // nothing sent from it yet
+    }
+    for (const commit of sent) {
+      if (!/^[0-9a-f]{40}$/.test(commit) || commit === sha) continue;
+      for (const kind of [CLOUD.check, CLOUD.pass, CLOUD.text]) {
+        const its = kind + commit.slice(0, 12);
         if (there.has(its)) drop(its);
       }
     }
     for (const name of [passName, textName]) if (there.has(name)) drop(name);
+    if (key) git("config", "--replace-all", key, sha);
     // Before the commit, so the cloud never finds the one without the other.
     if (bodyFile) {
       const made = holding(root, bodyFile, CLOUD.body, `text for ${sha}`);

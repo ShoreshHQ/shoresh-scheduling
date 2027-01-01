@@ -6,16 +6,20 @@
  *   node scripts/cloud-ready.js start wip/check-<12 of the sha>   checks that commit out, sets the
  *                                      machine up and runs ready, in the background
  *   node scripts/cloud-ready.js status [--wait <minutes>]         exit 3 still running, 0 passed,
- *                                      1 failed, 2 nothing was started
+ *                                      1 failed, 2 nothing was started. A run past its time
+ *                                      (MOST_HOURS) is ended by this call
  *
- * Only a full pass pushes anything: wip/pass-<12>, one commit holding the record ready wrote, for
- * `npm run ready -- --from-cloud` on the Mac.
+ * Only a full pass puts a record on wip/pass-<12>, for `npm run ready -- --from-cloud` on the Mac.
+ * A later run of the same commit first puts an empty one over it (the machine may not delete).
  */
 const { execFileSync, spawn, spawnSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { CLOUD, holding } = require("./ready-publish");
+
+/** Over twice the first full cloud run, 79 min 11 s (2026-12-31, commit b92b17dc6). */
+const MOST_HOURS = 3;
 
 const root = process.cwd();
 const git = (args) =>
@@ -47,6 +51,50 @@ function born(pid) {
   });
   const [stat = "", ...started] = (ps.stdout || "").trim().split(/\s+/);
   return stat.startsWith("Z") ? "" : started.join(" ");
+}
+
+/**
+ * Why Chrome can't run the tests here, or "": found now, not an hour in. Both ways they start it:
+ * the walks by Playwright's "chrome" (its own path, without the sandbox), the Worker's page tests
+ * by cloudflare/local/browser.ts.
+ */
+function chromeMissing() {
+  const under = process.env.STANDIN_ROOT || "";
+  const ways = [
+    [`${under}/opt/google/chrome/chrome`, ["--no-sandbox"]],
+    [process.env.CHROME_PATH || `${under}/usr/bin/google-chrome`, []]
+  ];
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), "cloud-chrome-"));
+  try {
+    for (const [chrome, more] of ways) {
+      const ran = spawnSync(
+        chrome,
+        [
+          ...more,
+          "--headless=new",
+          "--no-first-run",
+          `--user-data-dir=${profile}`,
+          "--dump-dom",
+          "about:blank"
+        ],
+        { encoding: "utf8", timeout: 60000, killSignal: "SIGKILL" }
+      );
+      if (ran.status === 0) continue;
+      const said = (ran.error?.message || ran.stderr || "").trim();
+      return `Chrome can't launch at ${chrome} (${said.split("\n").at(-1).slice(0, 200) || "it said nothing"})`;
+    }
+    return "";
+  } finally {
+    fs.rmSync(profile, { recursive: true, force: true });
+  }
+}
+
+/** The remote's pass branch for this commit: the commit on it, or "". */
+function passThere(name) {
+  const found = git(["ls-remote", "origin", `refs/heads/${name}`]);
+  if (!found) return "";
+  git(["fetch", "--quiet", "origin", `refs/heads/${name}`]);
+  return git(["rev-parse", "FETCH_HEAD"]);
 }
 
 /** What the run started last says now; null when none was started. */
@@ -97,10 +145,29 @@ function start(branch) {
   if (now()?.running) return refuse("a run is still going: ask for its status");
   if (git(["status", "--porcelain"]) !== "")
     return refuse("this clone has changes of its own");
+  const noChrome = chromeMissing();
+  if (noChrome) return refuse(noChrome);
   git(["fetch", "--quiet", "origin", `refs/heads/${branch}`]);
   const sha = git(["rev-parse", "FETCH_HEAD"]);
   if (!sha.startsWith(name[1]))
     return refuse(`${branch} holds ${sha}, not the commit it is named for`);
+  // An earlier run's pass of this commit must not be taken while, or after, this one fails.
+  const passName = CLOUD.pass + name[1];
+  const old = passThere(passName);
+  if (old) {
+    const none = holding(
+      root,
+      os.devNull,
+      CLOUD.file,
+      `run again: ${sha}`,
+      old
+    );
+    try {
+      git(["push", "origin", `${none}:refs/heads/${passName}`]);
+    } catch {
+      return refuse(`an older pass on ${passName} couldn't be put out of use`);
+    }
+  }
   git(["checkout", "--quiet", "--detach", sha]);
   fs.rmSync(home(), { recursive: true, force: true });
   fs.mkdirSync(home(), { recursive: true });
@@ -184,16 +251,18 @@ function work(sha) {
       ? ["--", "--pr-body", at(CLOUD.body)]
       : [])
   ]);
-  const pass = readJson(record);
-  if (pass?.commit !== sha || !pass.finished)
-    throw new Error("ready ended well but wrote no record of this commit");
+  if (!fs.existsSync(record))
+    throw new Error("ready ended well but wrote no record");
 
-  const made = holding(root, record, CLOUD.file, `ready passed on ${sha}`);
-  step("git", [
-    "push",
-    "origin",
-    `+${made}:refs/heads/${CLOUD.pass}${sha.slice(0, 12)}`
-  ]);
+  const passName = CLOUD.pass + sha.slice(0, 12);
+  const made = holding(
+    root,
+    record,
+    CLOUD.file,
+    `ready passed on ${sha}`,
+    passThere(passName)
+  );
+  step("git", ["push", "origin", `${made}:refs/heads/${passName}`]);
 }
 
 function run(sha) {
@@ -208,12 +277,28 @@ function run(sha) {
   }
 }
 
+/** Ends the run's own process group, by number, once it is past its time. */
+function endIfLate(state) {
+  if (!state?.running || Date.now() - state.began < MOST_HOURS * 3600000)
+    return state;
+  try {
+    process.kill(-state.pid, "SIGTERM");
+  } catch {
+    // it ended just now
+  }
+  writeJson(at("result.json"), {
+    why: `it ran out of time (${MOST_HOURS} hours) and was ended`,
+    ended: Date.now()
+  });
+  return now();
+}
+
 async function status(minutes) {
-  const until = Date.now() + Math.min(minutes, 9) * 60000;
-  let state = now();
+  const until = Date.now() + minutes * 60000;
+  let state = endIfLate(now());
   while (state?.running && Date.now() < until) {
     await new Promise((done) => setTimeout(done, 500));
-    state = now();
+    state = endIfLate(now());
   }
   if (!state) {
     console.log("NOT STARTED: no run here.");

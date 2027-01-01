@@ -358,6 +358,23 @@ describe("CI-15: sending a commit to the cloud machine", () => {
     expect(wips().join()).not.toContain(old);
   });
 
+  it("a branch on top of another leaves the run of the one below", () => {
+    const below = HEX();
+    expect(tool("--to-cloud").status).toBe(0);
+    git("switch", "-qc", "stacked");
+    commit("c");
+    expect(tool("--to-cloud").status).toBe(0);
+    const earlier = HEX();
+    expect(wips()).toContain(`refs/heads/wip/check-${below}`);
+    // Its own earlier try goes, even rewritten so it is no ancestor any more.
+    git("commit", "-q", "--amend", "-m", "again");
+    expect(tool("--to-cloud").status).toBe(0);
+    expect(wips().sort()).toEqual(
+      [`refs/heads/wip/check-${below}`, `refs/heads/wip/check-${HEX()}`].sort()
+    );
+    expect(wips().join()).not.toContain(earlier);
+  });
+
   it.each([
     [
       "files that aren't committed",
@@ -484,14 +501,12 @@ describe("CI-15: taking the cloud machine's pass", () => {
 // guard; here one stand-in guard wants a line whenever the tree holds `needs-text`.
 describe("CI-15: the pull request's text", () => {
   const GUARD = "scripts/old-name-allowlist-guard.js";
-  const needsText = () => {
+  const WANTS = `const fs = require("fs");
+    if (fs.existsSync("needs-text") && !/SAID/.test(process.env.PR_BODY)) process.exit(1);`;
+  const needsText = (guard = WANTS) => {
     git("switch", "-q", "main");
     fs.mkdirSync(path.join(work, "scripts"), { recursive: true });
-    fs.writeFileSync(
-      path.join(work, GUARD),
-      `const fs = require("fs");
-       if (fs.existsSync("needs-text") && !/SAID/.test(process.env.PR_BODY)) process.exit(1);`
-    );
+    fs.writeFileSync(path.join(work, GUARD), guard);
     git("add", "-A");
     git("commit", "-qm", "guard");
     git("push", "-q", "origin", "main");
@@ -517,6 +532,12 @@ describe("CI-15: the pull request's text", () => {
       expect(wips()).toEqual([]);
     }
   );
+
+  it("a check that is ended before it answers is no pass", () => {
+    needsText(`process.kill(process.pid, "SIGKILL");`);
+    expect(tool("--to-cloud").status).toBe(2);
+    expect(wips()).toEqual([]);
+  });
 
   it("travels on a branch of its own, the tested commit unchanged", () => {
     needsText();
