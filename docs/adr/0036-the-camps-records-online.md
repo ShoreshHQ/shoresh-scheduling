@@ -56,7 +56,8 @@ internet most of a save was the sending.
 2. **What isn't here is never taken as none.** Reading or keeping to a run that wasn't brought fails out loud
    (`cloudflare/app/door/shared/camp.ts`, `inRuns`; lint refuses the old way in the app), and the page refuses a
    save that touches one before it is sent. A run is brought at the page's own revision: saved since by someone
-   else, and theirs is taken in first; put back since, and the page must be reloaded.
+   else, and theirs is taken in first (an AI's request starts again from theirs, once); put back since, and the page must
+   be reloaded. The first run that doesn't come stops the rest, and an ended sign-in is asked for once for them all.
 3. **A save over 20 KB is sent packed (gzip).** The browser packs it and the camp's object unpacks it, not the
    Worker in front, whose 10 ms is the hard limit. The 16 MB a save may be is counted as it unpacks. The object
    already spent far longer than unpacking takes on reading and checking a save; whether the free plan allows it
@@ -67,11 +68,14 @@ internet most of a save was the sending.
 
 Measured on one Mac, 2027-01-01, five runs each, the middle one, with five summers of 616 campers and 8 weeks. The
 line is a stand-in: 10 megabits down and 3 up, or 100 and 20; replies compressed as Cloudflare's page says.
+"Roots ready" is its weeks card on the screen; its last words are the shown week's seats, which are asked for after it.
 
 |                                             | Before, 10/3 | After, 10/3 | Before, 100/20 | After, 100/20 |
 | ------------------------------------------- | ------------ | ----------- | -------------- | ------------- |
 | Open in Chrome, coming back, to Roots ready | 3.60 s       | 1.10 s      | 2.10 s         | 0.95 s        |
-| The same, with one summer                   | 1.44 s       | 0.96 s      | 1.12 s         | 0.94 s        |
+| The same, to Roots' last words              | 3.91 s       | 1.52 s      | 2.42 s         | 1.32 s        |
+| To Roots ready, with one summer             | 1.44 s       | 0.96 s      | 1.12 s         | 0.94 s        |
+| To its last words, with one summer          | 1.76 s       | 1.39 s      | 1.45 s         | 1.31 s        |
 | Lock a cell                                 | 0.27 s       | 0.10 s      | 0.17 s         | 0.07 s        |
 | Assign a week                               | 1.70 s       | 0.21 s      | 0.35 s         | 0.09 s        |
 | Finalize a week                             | 1.84 s       | 0.23 s      | 0.38 s         | 0.09 s        |

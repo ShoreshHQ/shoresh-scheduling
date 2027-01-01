@@ -497,12 +497,8 @@ export async function openWebShelf(
     return take(read);
   };
 
-  /** One run's seats and choices, of the camp at this page's own revision. */
-  const bringOne = async (name: string) => {
-    const reply = await signedIn(
-      () => readPieces({ run: { revision, name } }),
-      () => "read"
-    );
+  /** A run's seats and choices, as they came. */
+  const seatsIn = (reply: Reply) => {
     if ("failure" in reply && reply.failure.kind === "changedSince") {
       isBehind = true;
       throw changedFromServer(CHANGED_MEANWHILE);
@@ -524,15 +520,36 @@ export async function openWebShelf(
   };
   const bring = async (wanted: readonly string[]) => {
     // Each that is asked for, even one read before: what it was asked for again for isn't this page's to say.
-    const left = [...wanted];
-    const came = new Map<string, Awaited<ReturnType<typeof bringOne>>>();
-    await Promise.all(
-      Array.from({ length: AT_ONCE }, async () => {
-        for (let run = left.shift(); run !== undefined; run = left.shift()) {
-          came.set(run, await bringOne(run));
-        }
-      })
-    );
+    const came = new Map<string, ReturnType<typeof seatsIn>>();
+    /** Those still to come, at this page's own revision. The first no stops the rest, and is the answer. */
+    const theRest = async (): Promise<Reply> => {
+      const left = wanted.filter((run) => !came.has(run));
+      const noes: Reply[] = [];
+      await Promise.all(
+        Array.from({ length: AT_ONCE }, async () => {
+          for (let run = left.shift(); run !== undefined; run = left.shift()) {
+            const reply = await readPieces({ run: { revision, name: run } });
+            try {
+              if ("failure" in reply) {
+                noes.push(reply);
+                left.length = 0;
+              } else {
+                came.set(run, seatsIn(reply));
+              }
+            } catch (error) {
+              left.length = 0;
+              throw error;
+            }
+          }
+        })
+      );
+      return noes[0] ?? { answered: null };
+    };
+    // One sign-in is asked for, whichever of them it had ended for.
+    const reply = await signedIn(theRest, () => "read");
+    if ("failure" in reply) {
+      seatsIn(reply);
+    }
     const all = wanted.flatMap((run) => came.get(run) ?? []);
     for (const { kind, id, bundle } of all) {
       rows.set(keyOf(kind, id), bundle);
