@@ -12,8 +12,8 @@
  * ignored.
  * It says `all` whenever in doubt: a test data builder (*TestData), a trigger, a class a trigger
  * calls or one such a class reaches (CI-1: tests reach a trigger through saves, which names can't
- * follow), an object or field, a permission set, project or CI files, any other path, or an
- * empty file list.
+ * follow), an object or field, a permission set, project or CI files, any other path, more than
+ * MAX_SELECTED classes, or an empty file list.
  *
  * Usage: node scripts/ci-apex-tests.js <base-ref>
  * Prints `apex_tests=<all|none|Class1,Class2,...>` and `apex_reason=<...>` lines (for $GITHUB_OUTPUT).

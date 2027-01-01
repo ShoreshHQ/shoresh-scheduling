@@ -17,7 +17,7 @@ deploys to the existing test org instead of creating one.
 The "Scratch org deploy and Apex tests" check logs in to the test org with the encrypted secret
 `SFDX_AUTH_URL_CI`, deploys, and runs the Apex tests needed, but only for a `batch/` pull request,
 the nightly run on main and a run started by hand (all below). One check at a time, so two
-pull requests never deploy over each other. Tests run one class at a time (see below). Because
+pull requests never deploy over each other. The tests run in the org's own queue (see below). Because
 the test org is also used by hand, the
 deploy ignores change-tracking conflicts: the repository is always what should end up in the org.
 
@@ -466,11 +466,11 @@ adds a program card and deletes it again. Each run first deletes what an earlier
 deleted after, and Import choices from Elective seats' Build menu; `--only electives` runs just that step, `--only lists` just Import a list on Groups, Programs and Electives, `--only seats` just Elective Seats, `--only roots` just Roots' axe check and the season form with its date pickers, and `--only publish` just Manual Build opened and started, then Publish and Unpublish. `--headed` shows the browser; screenshots of failures go to a temporary folder
 (`--shots <dir>` to choose).
 
-## Running Apex tests: each class on its own
+## Running Apex tests: the org's queue
 
 Run Apex tests with `npm run test:apex` (`node scripts/run-apex-tests.mjs`; add
-`-- --target-org shoresh-test` when the test org is not your default org). It runs each test
-class on its own, directly (synchronously), and prints one line per class, a summary, and the
+`-- --target-org shoresh-test` when the test org is not your default org). It runs the
+classes through the org's own queue, about ten side by side, and prints one line per class, a summary, and the
 coverage of each of this repository's classes and triggers, lowest first, and of all of them.
 The check fails below 75% in all, or below 90% in any one class. The classes that were under 90%
 when that check came in (2026-11-25) are pinned at their coverage then in
@@ -480,13 +480,16 @@ be raised, and a pull request that lowers a floor or adds a class fails (rule CI
 uses the same script. Add `--class-names A,B` to run only those classes (coverage is
 then shown, not required).
 
-Why: a queued run (`sf apex run test --test-level RunLocalTests`) counts every test class
-against the test org's **daily allowance of 500 queued test classes** (a rolling 24 hours).
-CI and every working session share the one test org, so on 2026-10-16 a busy day used it up,
-and every queued run then failed at once with "UNKNOWN_EXCEPTION" before any test started.
-Direct single-class runs do not count against that allowance. **Never queue a full
-`RunLocalTests` run in the test org.** To see what is left:
-`sf org list limits --target-org shoresh-test` (`DailyAsyncApexTests`).
+Run one at a time, the 261 classes took 62 minutes; in the queue, 8 (2027-01-01). Queued classes count
+against a rolling 24 hours' allowance, 20 times the org's test classes and never under 500 (6,060 on
+2027-01-01, about 23 whole runs; `sf org list limits --target-org shoresh-test`, `DailyAsyncApexTests`).
+The script reads it first; with too little left it runs each class directly, one at a time, which
+doesn't count. Two direct runs can't go side by side: the org refuses the second (`ORG_ADMIN_LOCKED`).
+
+A class with a failed test is run once more, alone: two classes at once can meet each other's locked
+rows. That result counts, and the summary names the class ("Failed beside others, passed alone"). With
+more than 10 such classes none is run again. A queue where nothing finishes for 5 minutes is
+stopped, and an org that stays busy for 3 minutes ends the run: it could no longer pass.
 
 A run of every class first clears the org's running coverage totals
 (`ApexCodeCoverageAggregate`), then reads them once, after the last class, for this repository's
@@ -500,9 +503,9 @@ accumulated totals: that is the stricter figure, as intended, and the fix is tes
 loosened check: it needs Greg's say first. A class with only fields (no statement
 inside a method or block, as `IncomingResult`) has nothing to run and counts nothing, unless a
 class-level field is given a value (`global Boolean sent = false;`, a constant map): Salesforce
-counts that as a line, so with no row such a class counts as not run. The script starts the Salesforce CLI only twice (to read the login; twice more if the session expires mid-run) and sends each
-class's run itself, with the same call the CLI's `--synchronous` run makes; each class's line
-shows how many seconds it took.
+counts that as a line, so with no row such a class counts as not run. The script starts the Salesforce CLI only twice (to read the login; twice more if the session expires mid-run) and asks
+the org itself for the rest (the CLI took longer to gather a queued run's results than the org took to run
+it); each class's line shows how many seconds it took.
 
 A failed run's last lines name every reason, one short line each (classes with failed tests, with
 no answer or not run; files under their coverage floor), and say when running it again won't help a floor (every class passed, and nothing was deployed to
@@ -515,7 +518,7 @@ the first try and two runs at once can meet each other's locked rows; for the sa
 a pause before the next class. Its line says "ran again after no answer" and the summary names it.
 A class that never answers fails the run, and with more than 5 unanswered classes none
 is run again (three passes with the network down would outlast the job). A query with no answer is asked again the same way. Only a run that got nothing back at all is repeated: an answer cut off part
-way means the class ran, so it fails. A test that ran and failed is never run again, nor is a class that ran past the 5 minutes (the limit for a
+way means the class ran, so it fails, as does one that ran past the 5 minutes (the limit for a
 class: Node gives up on an answer after that).
 
 ## Dependency updates (Dependabot)

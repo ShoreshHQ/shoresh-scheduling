@@ -61,6 +61,9 @@ beforeAll((done) => {
       if (behave.drops?.(url)) {
         return req.socket.destroy(); // the connection drops: no answer at all
       }
+      if (behave.queue?.answer(req.method, url, body, res)) {
+        return undefined;
+      }
       if (url.includes("SELECT NamespacePrefix FROM Organization")) {
         if (behave.namespaceFails) {
           return reply(res, 500, [
@@ -485,8 +488,10 @@ describe("run-apex-tests.mjs", () => {
     const { code, out } = await run({ WAIT_BUSY_MS: "5" });
     expect(code).toBe(1);
     expect(out).toContain("could not run");
-    // Each class is asked once, then six times more.
-    expect(runCalls().length).toBe(14);
+    // Asked once, then six times more; then nothing else is tried, since the run can't pass now.
+    expect(runCalls().length).toBe(7);
+    expect(out).toContain("the run stops here, 1 classes not run");
+    expect(out).toContain("2 classes could not run: AlphaTest, BetaTest");
   });
 
   it("does not ask again for a real failure that mentions maintenance", async () => {
@@ -526,6 +531,197 @@ describe("run-apex-tests.mjs", () => {
     expect(out).toContain("2/2 classes passed, 4 tests ran, 0 failed.");
     expect(out).toContain("Ran again after no answer: AlphaTest.");
     expect(code).toBe(0);
+  });
+
+  describe("in the org's queue", () => {
+    /**
+     * A pretend queue with room. `fails`: class name -> true when its test fails beside others.
+     * Each look finds one more class finished, unless `stuck`.
+     */
+    const queue = (own = {}) => {
+      const q = {
+        room: 6060,
+        fails: () => false,
+        sent: [],
+        aborted: 0,
+        looks: 0,
+        ...own
+      };
+      const finished = (i) => !q.stuck && q.looks > i;
+      const items = () =>
+        q.sent.map((name, i) => ({
+          Id: `item-${name}`,
+          ParentJobId: "707run",
+          ApexClassId: `id-${name}`,
+          ApexClass: { Name: name },
+          ...(finished(i)
+            ? {
+                Status: "Completed",
+                ExtendedStatus: "(1/1)",
+                ...q.item?.(name)
+              }
+            : { Status: q.aborted ? "Aborted" : "Queued" })
+        }));
+      q.answer = (method, url, body, res) => {
+        const rows = (records) => {
+          reply(res, 200, { done: true, records });
+          return true;
+        };
+        if (url.endsWith("/limits")) {
+          reply(res, 200, { DailyAsyncApexTests: { Remaining: q.room } });
+          return true;
+        }
+        if (url.includes("runTestsAsynchronous")) {
+          if (q.busy) {
+            reply(res, 400, [
+              {
+                errorCode: "ORG_ADMIN_LOCKED",
+                message: "admin operation already in progress"
+              }
+            ]);
+            return true;
+          }
+          q.sent = JSON.parse(body).tests.map((t) => t.className);
+          if (q.drops) res.socket.destroy();
+          else reply(res, 200, "707run");
+          return true;
+        }
+        if (url.includes("composite/sobjects")) {
+          q.aborted += JSON.parse(body).records.length;
+          reply(res, 200, []);
+          return true;
+        }
+        if (url.includes("SELECT ParentJobId FROM ApexTestQueueItem")) {
+          return rows(items().filter((i) => i.Status === "Queued"));
+        }
+        if (url.includes("SELECT Status FROM ApexTestQueueItem")) {
+          q.looks += 1;
+          return rows(items());
+        }
+        if (url.includes("FROM ApexTestQueueItem")) return rows(items());
+        if (url.includes("FROM ApexTestResult")) {
+          return rows(
+            q.sent
+              .filter((name, i) => finished(i) && !q.item?.(name)?.noResult)
+              .flatMap((name) => [
+                {
+                  ApexClassId: `id-${name}`,
+                  MethodName: "setup",
+                  Outcome: "Pass",
+                  IsTestSetup: true,
+                  RunTime: 500
+                },
+                {
+                  ApexClassId: `id-${name}`,
+                  MethodName: "works",
+                  Outcome: q.fails(name) ? "Fail" : "Pass",
+                  Message: q.fails(name) ? "row locked" : null,
+                  IsTestSetup: false,
+                  RunTime: 1000
+                }
+              ])
+          );
+        }
+        return false;
+      };
+      behave.queue = q;
+      return q;
+    };
+    const quick = { WAIT_BUSY_MS: "5" };
+
+    it("sends every class at once, and runs none directly", async () => {
+      const q = queue();
+      const { code, out } = await run(quick);
+      expect(q.sent).toEqual(["AlphaTest", "BetaTest"]);
+      expect(runCalls()).toEqual([]);
+      expect(out).toMatch(/PASS {2}AlphaTest +1 tests, 0 failed +1\.5 s/);
+      expect(out).toContain("2/2 classes passed, 2 tests ran, 0 failed.");
+      expect(code).toBe(0);
+    });
+
+    it("runs them one at a time when the org has too little room left today", async () => {
+      const q = queue({ room: 1 });
+      const { code, out } = await run(quick);
+      expect(q.sent).toEqual([]);
+      expect(out).toContain("one at a time (the org says 1 more can be queued");
+      expect([code, runCalls().length]).toEqual([0, 2]);
+    });
+
+    it("runs a class that failed beside others again alone, and counts that result", async () => {
+      queue({ fails: (name) => name === "AlphaTest" });
+      const passes = await run(quick);
+      expect(asked()).toEqual(["AlphaTest"]);
+      expect(passes.out).toMatch(
+        /ALONE AlphaTest[^]*row locked[^]*PASS {2}AlphaTest/
+      );
+      expect(passes.out).toContain(
+        "Failed beside others, passed alone: AlphaTest."
+      );
+      expect(passes.code).toBe(0);
+
+      queue({ fails: (name) => name === "AlphaTest" });
+      behave.run = (name, res) =>
+        reply(res, 200, {
+          numTestsRun: 1,
+          numFailures: 1,
+          successes: [],
+          failures: [{ id: "x", methodName: "works", message: "wrong" }]
+        });
+      const fails = await run(quick);
+      expect(fails.out).toMatch(/FAIL {2}AlphaTest/);
+      expect(fails.out).toContain("1/2 classes passed");
+      expect(fails.code).toBe(1);
+    });
+
+    it("gives no second try when more than 10 failed", async () => {
+      addClasses(...[..."CDEFGHIJK"].map((letter) => `${letter}Test`));
+      queue({ fails: () => true });
+      const { code, out } = await run(quick);
+      expect(runCalls()).toEqual([]);
+      expect(out).toContain("11 classes with failed tests");
+      expect(code).toBe(1);
+    });
+
+    it.each([
+      ["stopped part way", { Status: "Failed", ExtendedStatus: null }],
+      ["missing a result", { ExtendedStatus: "(2/2)" }],
+      ["with no result", { noResult: true }]
+    ])("fails a class %s", async (_, item) => {
+      queue({ item: (name) => (name === "BetaTest" ? item : {}) });
+      const { code, out } = await run(quick);
+      expect(out).toMatch(/FAIL {2}BetaTest +could not run/);
+      expect(out).toContain("1/2 classes passed");
+      expect(code).toBe(1);
+    });
+
+    it("stops a queue where nothing finishes, and takes it out of the org", async () => {
+      const q = queue({ stuck: true });
+      const { code, out } = await run(quick);
+      expect(out).toContain("so the run was stopped");
+      expect(out).toContain("2 classes could not run");
+      expect(q.aborted).toBe(2);
+      expect(code).toBe(1);
+    });
+
+    it("stops when the org never gets free", async () => {
+      queue({ busy: true });
+      const { code, out } = await run(quick);
+      expect(out).toContain("2 classes could not run");
+      expect(
+        calls.filter((c) => c.url.includes("runTestsAsynchronous")).length
+      ).toBe(7);
+      expect(runCalls()).toEqual([]);
+      expect(code).toBe(1);
+    });
+
+    it("finds the run it started when the answer was lost, and doesn't start a second", async () => {
+      queue({ drops: true });
+      const { code } = await run(quick);
+      expect(
+        calls.filter((c) => c.url.includes("runTestsAsynchronous")).length
+      ).toBe(1);
+      expect(code).toBe(0);
+    });
   });
 
   it("fails a class that never answers, after asking three times", async () => {

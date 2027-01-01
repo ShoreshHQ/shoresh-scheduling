@@ -1,21 +1,22 @@
 #!/usr/bin/env node
 /**
- * Runs every Apex test class in force-app, one class at a time and directly (synchronously),
- * then prints one line per class (with its seconds), a summary, and the code coverage of the
- * classes and triggers in force-app, read from the org's running totals after the last class.
- * Running every class, it first clears those totals (ApexCodeCoverageAggregate), so lines only an
+ * Runs every Apex test class in force-app through the org's own queue, which runs about ten side by
+ * side (2027-01-01: 261 classes in 8 minutes; one at a time they took 62), then prints one line per
+ * class (with its seconds), a summary, and the code coverage of the classes and triggers in
+ * force-app, read from the org's running totals after the last class. A class with a failed test is
+ * run once more, alone, since two classes at once can meet each other's locked rows, unless more than
+ * 10 failed; that result counts, and the summary names it. A queue where nothing finishes for 5
+ * minutes is stopped, and the run fails.
+ * Queued classes count against the org's daily allowance, read first (6,060 on 2027-01-01). With too
+ * little left, or for one class, each runs directly (synchronously), one at a time: the org refuses a
+ * second direct run beside the first.
+ * Running every class, it first clears the coverage totals (ApexCodeCoverageAggregate), so lines only an
  * earlier run covered don't count: the figure is this run's, as a package version build would
  * measure it. Run by hand (outside CI), it first checks with `gh` that no CI job is using the test
  * org, and stops if one is or if it can't tell: the two runs would wipe each other's totals.
  * It starts the Salesforce CLI twice, to read its login (twice more if the session expires
- * mid-run), and runs each class through the same
- * Tooling API call `sf apex run test --synchronous --code-coverage` makes: starting the CLI and
- * reading coverage for every class cost about as much as the quickest classes take to run.
- *
- * Why: queued test runs (the usual `sf apex run test --test-level RunLocalTests`) count against
- * the test org's daily allowance of 500 queued test classes. CI and working sessions share one
- * test org, so a busy day used it up and every queued run failed. Direct single-class runs do
- * not count against it. See docs/ci-setup.md.
+ * mid-run), and asks the org itself for the rest: the CLI took longer to gather a queued run's results
+ * than the org took to run it. See docs/ci-setup.md.
  *
  * Usage: node scripts/run-apex-tests.mjs [--target-org <alias>] [--class-names <A,B,...>]
  * --class-names runs only those classes (a pull request's pick, scripts/ci-apex-tests.js); then
@@ -24,12 +25,13 @@
  * minutes, or (running every class) coverage is below 75% in all or below 90% in any one class
  * (a class pinned lower in scripts/apex-coverage-floors.json: below its floor). Every class's
  * coverage is printed, lowest first. While the shared org is busy (another run or deploy) or
- * Salesforce answers with its maintenance page, a class waits and tries again, for up to 3 minutes.
+ * Salesforce answers with its maintenance page, it waits and tries again, for up to 3 minutes; then
+ * the whole run stops, since it can no longer pass (2027-01-01: one went on for 50 minutes more).
  * A class whose request got no answer (a dropped connection) is run again after the others, up to
  * twice, with a pause before each round; only then has it not run. With more than 5 such classes
  * none is run again. A query with no answer is asked
- * again the same way. Anything the org did answer, a failed test above all, is never run again for
- * this, and nor is a class that ran past the 5 minutes.
+ * again the same way. Anything the org did answer is never run again for this, and nor is a class
+ * that ran past the 5 minutes.
  */
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -264,18 +266,29 @@ async function readNamespace() {
   session.namespace = records[0].NamespacePrefix || "";
 }
 
-/** Runs one class, waiting (up to 3 minutes) while the shared org is busy. */
-async function runClass(name) {
-  let out = await runOnce(name);
+/** Asks for a test run, waiting (up to 3 minutes) while the shared org is busy. */
+async function whenFree(what, start) {
+  let out = await start();
   for (let attempt = 1; attempt <= BUSY_RETRIES && orgBusy(out); attempt++) {
     console.log(
-      `      (test org busy or down for maintenance; trying ${name} again in ${BUSY_WAIT_MS / 1000} seconds)`
+      `      (test org busy or down for maintenance; trying ${what} again in ${BUSY_WAIT_MS / 1000} seconds)`
     );
     await pause(BUSY_WAIT_MS);
-    out = await runOnce(name);
+    out = await start();
   }
-  return summarize(out);
+  return out;
 }
+
+/** Runs one class directly. `stillBusy`: the org never got free, so no other class would run. */
+async function runClass(name) {
+  const out = await whenFree(name, () => runOnce(name));
+  return { ...summarize(out), stillBusy: orgBusy(out) };
+}
+
+// In an org made with the package's namespace, its classes are named with it
+// (HereComesThe.AlphaTest), as the CLI names them.
+const named = (name) =>
+  session.namespace ? `${session.namespace}.${name}` : name;
 
 /**
  * One class, run directly (synchronously), as `sf apex run test --synchronous --class-names
@@ -285,15 +298,166 @@ function runOnce(name) {
   return tooling("runTestsSynchronous/", {
     method: "POST",
     body: JSON.stringify({
-      // In an org made with the package's namespace, its classes are named with it
-      // (HereComesThe.AlphaTest), as the CLI names them.
-      tests: [
-        { className: session.namespace ? `${session.namespace}.${name}` : name }
-      ],
+      tests: [{ className: named(name) }],
       testLevel: "RunSpecifiedTests",
       skipCodeCoverage: false
     })
   });
+}
+
+const POLL_MS = Math.min(10 * 1000, BUSY_WAIT_MS);
+const STALL_MS = 10 * BUSY_WAIT_MS; // 5 minutes
+const UNFINISHED = "('Holding','Queued','Preparing','Processing')";
+
+/** How many more test classes the org lets us queue today; 0 when it doesn't say. */
+async function queueRoom() {
+  const out = await tooling("limits", {}, false, "data");
+  return (out.ok && out.body.DailyAsyncApexTests?.Remaining) || 0;
+}
+
+/** The queued run still going in the org, if any (CI takes turns, so one at most). */
+async function queuedRunGoing() {
+  const [item] = await queryAll(
+    `SELECT ParentJobId FROM ApexTestQueueItem WHERE Status IN ${UNFINISHED} LIMIT 1`,
+    "Could not read the test org's queue"
+  );
+  return item && item.ParentJobId;
+}
+
+/** Waits until a queued run ends, or nothing in it has finished for 5 minutes. Returns whether it ended. */
+async function queueEnds(job) {
+  let last = null;
+  let since = Date.now();
+  for (let asked = 0; ; asked++) {
+    const items = await queryAll(
+      `SELECT Status FROM ApexTestQueueItem WHERE ParentJobId = '${job}'`,
+      "Could not read the test org's queue"
+    );
+    const left = items.filter((i) => UNFINISHED.includes(`'${i.Status}'`));
+    if (items.length > 0 && left.length === 0) {
+      return true;
+    }
+    if (left.length !== last) {
+      last = left.length;
+      since = Date.now();
+    } else if (Date.now() - since > STALL_MS) {
+      return false;
+    }
+    if (asked % 6 === 0) {
+      console.log(
+        `      ${items.length - left.length} of ${items.length} classes finished`
+      );
+    }
+    await pause(POLL_MS);
+  }
+}
+
+/** Takes what hasn't finished out of the org's queue, so it isn't in the next run's way. */
+async function stopQueue(job) {
+  const items = await queryAll(
+    `SELECT Id FROM ApexTestQueueItem WHERE ParentJobId = '${job}' AND Status IN ${UNFINISHED}`,
+    "Could not read the test org's queue"
+  );
+  for (let i = 0; i < items.length; i += 200) {
+    await tooling(
+      "composite/sobjects",
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          allOrNone: false,
+          records: items.slice(i, i + 200).map((item) => ({
+            attributes: { type: "ApexTestQueueItem" },
+            id: item.Id,
+            Status: "Aborted"
+          }))
+        })
+      },
+      false,
+      "data"
+    );
+  }
+}
+
+/** Runs the classes through the org's queue. Class name -> what runOnce would have answered. */
+async function runQueued(names) {
+  const all = (message) =>
+    new Map(names.map((name) => [name, { ok: false, body: { message } }]));
+  // One a stopped CI job left behind.
+  const before = await queuedRunGoing();
+  if (before) {
+    console.log("      (another queued run is still going; waiting for it)");
+    if (!(await queueEnds(before))) {
+      return all("another queued test run in the org is stuck");
+    }
+  }
+  const out = await whenFree("the queue", async () => {
+    const asked = await tooling("runTestsAsynchronous/", {
+      method: "POST",
+      body: JSON.stringify({
+        tests: names.map((name) => ({ className: named(name) })),
+        testLevel: "RunSpecifiedTests",
+        skipCodeCoverage: false
+      })
+    });
+    if (!asked.noAnswer) return asked;
+    // It may have started all the same: nothing else was in the queue.
+    await pause(BUSY_WAIT_MS);
+    const started = await queuedRunGoing();
+    return started ? { ok: true, body: started } : asked;
+  });
+  if (!out.ok || typeof out.body !== "string") {
+    return all(out.body.message || "the org gave no run");
+  }
+  const job = out.body;
+  const ended = await queueEnds(job);
+  if (!ended) {
+    console.log(
+      `\nNothing finished for ${STALL_MS / 60000} minutes, so the run was stopped.`
+    );
+    await stopQueue(job);
+  }
+  const items = await queryAll(
+    `SELECT ApexClassId, ApexClass.Name, Status, ExtendedStatus FROM ApexTestQueueItem WHERE ParentJobId = '${job}'`,
+    "Could not read the run's classes"
+  );
+  const results = await queryAll(
+    `SELECT ApexClassId, MethodName, Outcome, Message, RunTime, IsTestSetup FROM ApexTestResult WHERE AsyncApexJobId = '${job}'`,
+    "Could not read the run's results"
+  );
+  const outs = all("the org didn't run it");
+  for (const item of items) {
+    const own = results.filter((t) => t.ApexClassId === item.ApexClassId);
+    const tests = own.filter((t) => !t.IsTestSetup);
+    const failures = own
+      .filter((t) => t.Outcome !== "Pass")
+      .map((t) => ({
+        id: t.ApexClassId,
+        methodName: t.MethodName,
+        message: t.Message || t.Outcome
+      }));
+    // "(5/5)": how many of its tests passed. One whose result is missing is not a pass.
+    const said = /\((\d+)\/(\d+)\)/.exec(item.ExtendedStatus || "");
+    const whole =
+      item.Status === "Completed" && said && Number(said[2]) === tests.length;
+    outs.set(item.ApexClass.Name, {
+      seconds: own.reduce((sum, t) => sum + (t.RunTime || 0), 0) / 1000,
+      ok: whole || failures.length > 0,
+      body:
+        whole || failures.length > 0
+          ? {
+              numTestsRun: tests.length,
+              numFailures: failures.length,
+              successes: tests
+                .filter((t) => t.Outcome === "Pass")
+                .map((t) => ({ id: t.ApexClassId })),
+              failures
+            }
+          : {
+              message: `${item.Status}${item.ExtendedStatus ? ` ${item.ExtendedStatus}` : ""}, ${tests.length} results`
+            }
+    });
+  }
+  return outs;
 }
 
 const REPO = "ShoreshHQ/shoresh-scheduling";
@@ -669,7 +833,11 @@ await readNamespace();
 if (!only) {
   await clearCoverageTotals();
 }
-console.log(`Running ${classes.length} Apex test classes, one at a time:\n`);
+const room = classes.length > 1 ? await queueRoom() : 0;
+const queued = room >= classes.length;
+console.log(
+  `Running ${classes.length} Apex test classes, ${queued ? "side by side in the org's queue" : `one at a time${classes.length > 1 ? ` (the org says ${room} more can be queued today)` : ""}`}:\n`
+);
 let ran = 0;
 let failedTests = 0;
 let failedClasses = 0;
@@ -728,9 +896,44 @@ async function timed(name) {
   return { r, seconds: ((Date.now() - started) / 1000).toFixed(1) };
 }
 
+// Classes with a failed test beside others. More than these and it is the change, not the company.
+const MOST_ALONE = 10;
+let direct = classes;
+const passedAlone = [];
+if (queued) {
+  const outs = await runQueued(classes);
+  const done = classes.map((name) => {
+    const out = outs.get(name);
+    return { name, r: summarize(out), seconds: (out.seconds || 0).toFixed(1) };
+  });
+  const failed = done.filter((d) => d.r.failures.length > 0);
+  const again = failed.length > MOST_ALONE ? [] : failed;
+  done
+    .filter((d) => !again.includes(d))
+    .forEach((d) => record(d.name, d.r, d.seconds));
+  again.forEach(({ name, r, seconds }) => {
+    console.log(
+      `ALONE ${name.padEnd(36)} ${r.line.padEnd(22)} ${seconds.padStart(6)} s, beside others: to be run again alone`
+    );
+    r.failures.forEach((f) => console.log(f));
+  });
+  direct = again.map((d) => d.name);
+}
+
 let unanswered = [];
-for (const name of classes) {
+for (const [i, name] of direct.entries()) {
   const { r, seconds } = await timed(name);
+  if (queued && r.ok) passedAlone.push(name);
+  if (r.stillBusy) {
+    record(name, r, seconds);
+    const rest = direct.slice(i + 1);
+    console.log(
+      `\nThe test org never got free, so the run stops here, ${rest.length} classes not run.`
+    );
+    reasons.notRun.push(...rest);
+    failedClasses += rest.length;
+    break;
+  }
   if (r.noAnswer) {
     console.log(`WAIT  ${name.padEnd(36)} no answer after ${seconds} s`);
     unanswered.push({ name, r, seconds });
@@ -788,6 +991,9 @@ console.log(
   `\nSummary: ${classes.length - failedClasses}/${classes.length} classes passed, ` +
     `${ran} tests ran, ${failedTests} failed.`
 );
+if (passedAlone.length > 0) {
+  console.log(`Failed beside others, passed alone: ${passedAlone.join(", ")}.`);
+}
 if (ranAgain.length > 0) {
   console.log(`Ran again after no answer: ${ranAgain.join(", ")}.`);
 }

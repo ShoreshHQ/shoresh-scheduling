@@ -123,8 +123,8 @@ jobs:
   scratch-org:
     name: Scratch org deploy and Apex tests
     runs-on: ubuntu-24.04
-    # A hung run would hold the shared-test-org line for GitHub's 6-hour default. A full run
-    # (every class) takes 45 to 65 minutes, so 90 leaves room without holding the line for long.
+    # A hung run would hold the shared-test-org line for GitHub's 6-hour default. A full run takes
+    # about 15 minutes, or 70 one class at a time when the org's daily allowance is used up.
     timeout-minutes: 90
     needs: pr-category
     # Pushes to main don't run this file; main's full Apex run is the nightly one.
@@ -270,11 +270,7 @@ jobs:
       - name: Apex tests
         # Skipped only for docs and screen-only pull requests; anything unrecognised runs them.
         if: env.ORG == 'yes' && env.CATEGORY != 'screen' && env.APEX_TESTS != 'none'
-        # Each class on its own, run directly: queued runs (RunLocalTests) count against the test
-        # org's daily allowance of 500 queued test classes, which CI and sessions share, and a
-        # busy day used it up (2026-10-16). See docs/ci-setup.md.
-        # One class at a time: the org refuses a second run beside the first (ORG_ADMIN_LOCKED,
-        # tried with four on 2027-01-01).
+        # Through the org's own queue, about ten classes side by side (docs/ci-setup.md).
         # A pull request runs only the classes its change can affect (APEX_TESTS); nightly and
         # by-hand runs, and any pull request in doubt, run all of them.
         run: |

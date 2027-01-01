@@ -17,7 +17,7 @@ metadata:
 
 Where this skill disagrees with these lines, these lines win.
 
-- Run tests only as `sf apex run test --synchronous --class-names <Class> --target-org shoresh-test` or `node scripts/run-apex-tests.mjs`. Never `RunLocalTests`, `RunAllTestsInOrg`, `--test-level` on deploy, or any run without `--synchronous` (queued runs spend the org's 500-a-day limit).
+- Run tests only as `node scripts/run-apex-tests.mjs --target-org shoresh-test --class-names <A,B>`, and never with a deploy (`--test-level`).
 - Test data lives in `TestData`; extend it, don't create a `TestDataFactory`.
 - Never `@IsTest(SeeAllData=true)`. Test data is synthetic, never real campers, families or staff.
 - Data access is user mode: SOQL `WITH USER_MODE`, DML `insert as user` / `Database.*(…, AccessLevel.USER_MODE)`, dynamic SOQL `Database.queryWithBinds(…, AccessLevel.USER_MODE)`. `WITH SYSTEM_MODE` / `without sharing` only for the trigger integrity checks described in `docs/adr/0001-calendar-and-structure-build-choices.md` (point 6); anything else needs an ADR line.
