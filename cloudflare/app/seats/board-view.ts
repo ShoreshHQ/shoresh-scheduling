@@ -23,13 +23,29 @@ import type { Room } from "./heading.ts";
 /** Which run is open (which-run.ts). */
 interface Screen extends LightningElement {
   readonly openNow: SeatsState<unknown, unknown>;
+  readonly open: { readonly state: SeatsState<unknown, unknown> };
+  reading: boolean;
+  loadSituation(): Promise<void>;
+  openVersion(version: string): Promise<void>;
   whereShown(): string;
 }
 /** The same things again: what was made of them is the same too. */
 const isSame = (a: readonly unknown[], b: readonly unknown[]): boolean =>
   a.length === b.length && a.every((one, i) => one === b[i]);
 
+/** Being read with nothing to show yet, or not read at all. */
+function comingOf(state: SeatsState<unknown, unknown>): {
+  readonly isWaiting: boolean;
+  readonly isLost: boolean;
+} {
+  const run = state.is === "open" ? state.run.is : state.is;
+  return { isWaiting: run === "reading", isLost: run === "notRead" };
+}
+
 const NOTHING_YET: Now = {
+  isWaiting: false,
+  isLost: false,
+  waiting: "",
   isReading: false,
   canUnlock: false,
   isBusy: false,
@@ -43,12 +59,13 @@ const Drawn = (Base: new () => Screen) =>
     declare readonly board: Board | null;
     declare readonly viewMode: By;
     declare readonly openAsked: string | null;
-    declare readonly reading: boolean;
+    declare reading: boolean;
     declare readonly busy: boolean;
     declare readonly editable: boolean;
     declare readonly isCommitted: boolean;
     declare readonly hasNoTimes: boolean;
     declare readonly template: Room;
+    declare readonly _setup: { readonly season?: object | null } | null;
     declare openTime: (cell: string) => void;
     declare toggleAsked: (camperId: string) => void;
     declare closeAsked: (camperId: string, isBack: boolean) => void;
@@ -62,7 +79,31 @@ const Drawn = (Base: new () => Screen) =>
     #isByCamper = false;
     /** What was last drawn, and where. */
     #drawn: readonly unknown[] = [];
+    /** Asked again by hand: the place waits until it is answered. */
+    #isAsking = false;
     readonly #presses: Presses = {
+      again: () => {
+        const { state } = this.open;
+        const asked =
+          state.is === "notRead"
+            ? this.loadSituation()
+            : state.is === "open" && state.run.is === "notRead"
+              ? this.openVersion(state.run.id)
+              : null;
+        if (asked === null) {
+          return;
+        }
+        this.#isAsking = true;
+        this.reading = true;
+        const board = this.template.querySelector('[data-id="board"]');
+        (
+          board?.querySelector('[data-id="work"]') as HTMLElement | null
+        )?.focus();
+        void asked.finally(() => {
+          this.#isAsking = false;
+          this.reading = comingOf(this.open.state).isWaiting;
+        });
+      },
       cell: (key) => {
         this.openTime(key);
       },
@@ -81,6 +122,12 @@ const Drawn = (Base: new () => Screen) =>
     override render(): unknown {
       const { board, run, viewMode, isCommitted, openAsked } = this;
       const none = whyNone(this.openNow, this.hasNoTimes);
+      // Before there is a season there is nothing to wait for.
+      const coming = this._setup?.season
+        ? comingOf(this.open.state)
+        : { isWaiting: false, isLost: false };
+      const isWaiting = coming.isWaiting || this.#isAsking;
+      const isLost = coming.isLost && !this.#isAsking;
       const of = [none?.words, board, viewMode, isCommitted, openAsked];
       if (!isSame(of, this.#of)) {
         this.#of = of;
@@ -102,6 +149,9 @@ const Drawn = (Base: new () => Screen) =>
       }
       this.#isByCamper = viewMode === "camper";
       this.#now = {
+        isWaiting,
+        isLost,
+        waiting: `Loading ${this.t.pIn("Seats")}`,
         isReading: this.reading,
         canUnlock: this.editable,
         isBusy: this.busy,
@@ -117,8 +167,10 @@ const Drawn = (Base: new () => Screen) =>
         this.#now,
         this.#isByCamper
       ];
-      const { isReading, canUnlock, isBusy, asked } = now;
+      const { isWaiting, isLost, isReading, canUnlock, isBusy, asked } = now;
       const drawn = [
+        isWaiting,
+        isLost,
         at,
         shown,
         isByCamper,

@@ -115,6 +115,11 @@ export const Clearing = (Base: new () => Screen) =>
       }
     );
     readonly #presses: Presses = {
+      again: () => {
+        // The cursor goes with the button that was pressed.
+        this.focusAfter = '[data-id="clear-heading"]';
+        void this.#clear.readAgain();
+      },
       scope: this.#clear.pick,
       cancel: () => {
         this.handleClearCancel();
@@ -147,7 +152,10 @@ export const Clearing = (Base: new () => Screen) =>
       const is = JSON.stringify([shown, isBusy]);
       if (this.#drawn?.bar !== bar || this.#drawn.is !== is) {
         redraw(bar, barParts(shown, isBusy, this.#presses));
-        redraw(body, bodyParts(shown));
+        redraw(
+          body,
+          bodyParts(shown, this.#presses, `Loading ${this.t.pIn("Seats")}`)
+        );
         // What is new there has its looks a moment later, still before anything is seen.
         void Promise.resolve().then(() => {
           this.barFit.fit();

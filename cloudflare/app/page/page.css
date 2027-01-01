@@ -758,3 +758,128 @@ body:has(.slds-modal) .toasts {
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
+
+/* ---------- a save on its way (page/saving.ts): the button says what it is doing ---------- */
+[data-saying] {
+  overflow: hidden;
+  cursor: progress;
+  color: transparent !important;
+  font-size: 0 !important;
+  opacity: 1 !important;
+}
+
+[data-saying] > * {
+  display: none !important;
+}
+
+[data-saying]::after {
+  content: attr(data-saying);
+  color: var(--saying-color);
+  font-size: var(--saying-size);
+}
+
+/* Along its bottom edge, what has gone. */
+[data-saying]::before,
+.saving-bar::before {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: calc(var(--sent, 0) * 100%);
+  height: 4px;
+  background: var(--saying-color, #1f6651);
+}
+
+/* All sent, or an amount that can't be told: a short piece goes to and fro and claims none. */
+:is([data-saying], .saving-bar):is([data-sent="all"], [data-sent="some"])::before {
+  width: 30%;
+  animation: saving-waits 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes saving-waits {
+  from {
+    left: 0;
+  }
+  to {
+    left: 70%;
+  }
+}
+
+/* Where the button has gone, along the top of the window. */
+.saving-bar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 10001;
+  height: 4px;
+  pointer-events: none;
+}
+
+/* ---------- seats still coming (seats/part.ts) ---------- */
+.seats-waiting {
+  display: grid;
+  gap: var(--scheduler-space-cell-gap, 4px);
+  animation: waits-a-moment 0s 250ms both;
+}
+
+/* A quick read shows nothing of it. */
+@keyframes waits-a-moment {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+
+.seats-waiting_board {
+  grid-template-columns: minmax(6rem, 1fr) repeat(2, minmax(0, 2fr));
+}
+
+.seats-waiting_grid {
+  grid-template-columns: minmax(6rem, 1fr) repeat(5, minmax(0, 1fr));
+}
+
+.seats-waiting-block {
+  min-height: 56px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: #e5e7e2;
+}
+
+.seats-not-read {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  padding: 32px 16px;
+}
+
+/* Roots' elective card, before any seats of this season were read: its picture is grey, not empty. */
+body[data-seats="coming"] c-roots [data-card="electiveSeats"] svg {
+  opacity: 0.25;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is([data-saying], .saving-bar):is([data-sent="all"], [data-sent="some"])::before {
+    width: 100%;
+    animation: none;
+    background: repeating-linear-gradient(
+      90deg,
+      var(--saying-color, #1f6651) 0 8px,
+      transparent 8px 16px
+    );
+  }
+}
+
+@media (forced-colors: active) {
+  [data-saying]::before,
+  .saving-bar::before {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
+  .seats-waiting-block {
+    border-color: CanvasText;
+  }
+}

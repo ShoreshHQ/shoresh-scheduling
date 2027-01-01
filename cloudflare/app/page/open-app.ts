@@ -87,6 +87,8 @@ export function openApp(
   core.warm();
   let shelf: Shelf | undefined;
   let camp: CampInTab | undefined;
+  // Said to the page's own small script (opening.ts): the app's file came and runs.
+  document.documentElement.dataset["app"] = "started";
   const opening = shelving.then(async (kept) => {
     shelf = kept;
     camp = campInThisTab(keeping, shelf, core.forSaves);

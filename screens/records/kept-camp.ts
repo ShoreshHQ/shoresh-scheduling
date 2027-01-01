@@ -227,6 +227,12 @@ export interface WholeCamp {
    */
   readonly places?: readonly number[];
   readonly next?: NextPiece;
+  /**
+   * Of a camp in pieces, how much of the families' rows is in this piece and, said with the first, in
+   * all of them: by the characters stored, so a page can show how far it has come.
+   */
+  readonly has?: number;
+  readonly of?: number;
   /** When it was asked for so: every run whose seats and choices there are, which are not in `rows`. */
   readonly apart?: readonly string[];
 }

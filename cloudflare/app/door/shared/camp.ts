@@ -26,6 +26,7 @@ import {
   type SetupSaved
 } from "../../../../screens/records/setup.ts";
 import { keyOf } from "../../../../screens/records/setup-plan.ts";
+import { fileAsItComes } from "../../../../screens/records/web.ts";
 import { list, readAs } from "../../../../screens/records/shape.ts";
 import {
   archivedRefusal,
@@ -490,12 +491,12 @@ export function campInThisTab(
   let there: Promise<KeptCamp> | undefined;
   const got = async (file: string): Promise<KeptCamp> => {
     // Too long is a refusal like any other: the screen says so, with its own Try again.
-    const reply = await fetch(file, {
-      credentials: "omit",
-      signal: AbortSignal.timeout(LONGEST_WAIT)
-    });
-    const text = await reply.text();
-    const read = reply.ok ? readAs(campFile, JSON.parse(text)) : null;
+    const { ok, text } = await fileAsItComes(
+      file,
+      { credentials: "omit" },
+      LONGEST_WAIT
+    );
+    const read = ok ? readAs(campFile, JSON.parse(text)) : null;
     if (read === null || "failure" in read) {
       throw new Error("the camp didn't come");
     }

@@ -363,6 +363,8 @@ export interface SeatClear {
   readonly open: () => Promise<void>;
   /** `SEASON`, or the week. */
   readonly pick: (scope: string) => void;
+  /** The season again, when it couldn't be read. */
+  readonly readAgain: () => Promise<void>;
   /** Whatever was sent still goes on. */
   readonly leave: () => void;
   /** Ends once all of it is said. */
@@ -525,6 +527,12 @@ export function seatClear(
     },
     pick(scope) {
       change({ isOneWeek: scope !== SEASON, problem: null });
+    },
+    async readAgain() {
+      if (panel?.picture === null) {
+        change({ problem: null });
+        await read(panel.season);
+      }
     },
     leave: close,
     clear
