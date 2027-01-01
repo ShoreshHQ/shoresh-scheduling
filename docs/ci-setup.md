@@ -17,8 +17,7 @@ deploys to the existing test org instead of creating one.
 The "Scratch org deploy and Apex tests" check logs in to the test org with the encrypted secret
 `SFDX_AUTH_URL_CI`, deploys, and runs the Apex tests needed, but only for a `batch/` pull request,
 the nightly run on main and a run started by hand (all below). One check at a time, so two
-pull requests never deploy over each other. Inside it four test classes run side by side; one that doesn't
-pass so is run again alone, and that result counts. Because
+pull requests never deploy over each other. Tests run one class at a time (see below). Because
 the test org is also used by hand, the
 deploy ignores change-tracking conflicts: the repository is always what should end up in the org.
 
@@ -478,7 +477,7 @@ when that check came in (2026-11-25) are pinned at their coverage then in
 `scripts/apex-coverage-floors.json` (rounded down): each must stay at or above its floor. A floor
 may only go up and a class leaves the file once it reaches 90%; the run names any floor that can
 be raised, and a pull request that lowers a floor or adds a class fails (rule CI-2 below). CI
-uses the same script with `--lanes 4`: four classes side by side, and one that fails so is run again alone. Add `--class-names A,B` to run only those classes (coverage is
+uses the same script. Add `--class-names A,B` to run only those classes (coverage is
 then shown, not required).
 
 Why: a queued run (`sf apex run test --test-level RunLocalTests`) counts every test class

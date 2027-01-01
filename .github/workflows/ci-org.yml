@@ -273,14 +273,15 @@ jobs:
         # Each class on its own, run directly: queued runs (RunLocalTests) count against the test
         # org's daily allowance of 500 queued test classes, which CI and sessions share, and a
         # busy day used it up (2026-10-16). See docs/ci-setup.md.
-        # Four classes side by side; one that doesn't pass so is run again alone.
+        # One class at a time: the org refuses a second run beside the first (ORG_ADMIN_LOCKED,
+        # tried with four on 2027-01-01).
         # A pull request runs only the classes its change can affect (APEX_TESTS); nightly and
         # by-hand runs, and any pull request in doubt, run all of them.
         run: |
           if [ "$APEX_TESTS" = "all" ]; then
-            node scripts/run-apex-tests.mjs --lanes 4
+            node scripts/run-apex-tests.mjs
           else
-            node scripts/run-apex-tests.mjs --lanes 4 --class-names "$APEX_TESTS"
+            node scripts/run-apex-tests.mjs --class-names "$APEX_TESTS"
           fi
       - name: Every Apex test ran
         # A later commit on this pull request looks for this step (scripts/ci-once.js, CI-14):
