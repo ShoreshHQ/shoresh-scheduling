@@ -13,7 +13,8 @@
  *
  *   npm run ready -- --to-cloud    pushes HEAD to wip/check-<12>, for the cloud to check
  *   npm run ready -- --from-cloud  takes its pass from wip/pass-<12>, keeps it where a local pass
- *                                  is kept, and deletes all three branches
+ *                                  is kept, and deletes the check's branches (a failed run's too,
+ *                                  wip/fail-<12>)
  *
  * Some checks read the pull request's text (--pr-body <file>). --to-cloud, --push and --publish
  * run them here first, in seconds, and refuse if one fails; --from-cloud does when given the text.
@@ -34,7 +35,9 @@ const CLOUD = {
   pass: "wip/pass-",
   file: "pass.json",
   text: "wip/text-",
-  body: "pr-body.md"
+  body: "pr-body.md",
+  fail: "wip/fail-",
+  report: "failed.txt"
 };
 
 /** A commit holding only `file` as `name`, on top of `parent` when there is one. */
@@ -212,7 +215,8 @@ function main(flag, root, options) {
         "origin",
         `refs/heads/${CLOUD.check}*`,
         `refs/heads/${CLOUD.pass}*`,
-        `refs/heads/${CLOUD.text}*`
+        `refs/heads/${CLOUD.text}*`,
+        `refs/heads/${CLOUD.fail}*`
       )
         .split("\n")
         .filter(Boolean)
@@ -233,6 +237,7 @@ function main(flag, root, options) {
   const check = CLOUD.check + short;
   const passName = CLOUD.pass + short;
   const textName = CLOUD.text + short;
+  const failName = CLOUD.fail + short;
 
   if (flag === "--to-cloud") {
     if (git("status", "--porcelain") !== "")
@@ -269,12 +274,14 @@ function main(flag, root, options) {
     for (const commit of sent) {
       if (!/^[0-9a-f]{40}$/.test(commit) || commit === sha) continue;
       if (others.some((line) => line.endsWith(` ${commit}`))) continue;
-      for (const kind of [CLOUD.check, CLOUD.pass, CLOUD.text]) {
+      const { check: c, pass: p, text: t, fail: f } = CLOUD;
+      for (const kind of [c, p, t, f]) {
         const its = kind + commit.slice(0, 12);
         if (there.has(its)) drop(its);
       }
     }
-    for (const name of [passName, textName]) if (there.has(name)) drop(name);
+    for (const name of [passName, textName, failName])
+      if (there.has(name)) drop(name);
     if (key) git("config", "--replace-all", key, sha);
     // Before the commit, so the cloud never finds the one without the other.
     if (bodyFile) {
@@ -319,7 +326,7 @@ function main(flag, root, options) {
       JSON.stringify({ ...pass, version, from: "cloud" }, null, 1)
     );
     fs.renameSync(`${to}.new`, to);
-    for (const name of [check, passName, textName])
+    for (const name of [check, passName, textName, failName])
       if (there.has(name)) drop(name);
     console.log(
       `The cloud's pass of ${sha} is recorded (${pass.parts.join(", ") || "no part whole"}). Push it with: npm run ready -- --push`
