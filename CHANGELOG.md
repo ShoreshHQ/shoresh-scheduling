@@ -9,6 +9,9 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Added
 
+- Online, a camp that is opening shows the page's outline and a bar that fills, and says when the
+  connection is slow or Shoresh didn't open. Elective Seats and a slow save show the same way that
+  something is on its way (2027-01-01).
 - Setup's Needs a Look names a fixed or recurring activity whose time block belongs to another program or is
   blank, and a new special day lists it among what it did not copy, instead of leaving it out
   without a word (2026-12-28).

@@ -20,6 +20,17 @@ export interface Coming {
 }
 export const ALL_READ: Coming = { isReading: false, isLost: false };
 
+/** The text drawn in something, however deep. */
+function wordsIn(drawn: unknown): string {
+  if (Array.isArray(drawn)) {
+    return drawn.map(wordsIn).join(" ");
+  }
+  if (typeof drawn === "object" && drawn !== null) {
+    return wordsIn((drawn as Element).holds);
+  }
+  return typeof drawn === "string" ? drawn : "";
+}
+
 /** What of it this is, and whether it may be there now; null: no part of it. */
 function ofComing(
   one: unknown,
@@ -34,7 +45,7 @@ function ofComing(
   }
   // Silent, it is only the place the words come to.
   if (tag === "p" && is["role"] === "status") {
-    const isSilent = !JSON.stringify(holds ?? []).includes("Loading");
+    const isSilent = wordsIn(holds).trim() === "";
     return { what: "Loading, said", may: isSilent || due.isReading };
   }
   return null;

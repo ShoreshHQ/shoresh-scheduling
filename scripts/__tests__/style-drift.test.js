@@ -29,13 +29,22 @@ describe("style-drift: what is refused", () => {
       ":is(body):has(#bar)",
       ":root:has(#bar)",
       ":has(#bar)",
-      "*:has(#bar)"
+      "*:has(#bar)",
+      "html body:has(#bar)",
+      "html > body:has(#bar)",
+      ".js body:has(#bar)",
+      "body :has(#bar)",
+      "body *:has(#bar)",
+      "[data-terms]:has(#bar)",
+      "body.open:has(#bar) .x"
     ]) {
       expect([sel, has(sel)]).toEqual([sel, ["page-has"]]);
     }
     expect(has("c-app:has(.y)")).toEqual([]);
     expect(has(".body:has(.y)")).toEqual([]);
     expect(has("body c-app:has(.y)")).toEqual([]);
+    expect(has("body > .x:has(.y)")).toEqual([]);
+    expect(has("[data-x].x:has(body)")).toEqual([]);
   });
 
   it("a raw text size", () => {

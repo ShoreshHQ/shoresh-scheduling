@@ -335,7 +335,11 @@ async function waitForLeftover() {
     console.log(
       "Another queued run is still going in the org; waiting for it."
     );
-    if (!(await queueEnds(job)) && !(await stopQueue(job))) {
+    // Once stopped, it gets as long again to leave the queue.
+    const gone =
+      (await queueEnds(job)) ||
+      ((await stopQueue(job)) && (await queueEnds(job)));
+    if (!gone) {
       console.log("It is stuck and could not be stopped, so nothing was run.");
       process.exit(1);
     }
