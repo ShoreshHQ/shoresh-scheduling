@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 import { asSent } from "../../screens/records/sent.ts";
-import { LIST_KINDS } from "../../screens/records/setup.ts";
 import { changeOf, put } from "../../screens/records/test/setup-cases.ts";
 import type { LocalCamp } from "../local/camp.ts";
 import { benchCamp } from "../local/made-up.ts";
@@ -505,116 +504,22 @@ describe("putting a camp back to how it was", () => {
     assert.ok(now.revision > loaded);
   });
 
-  it("numbers every count in the camp's own records anew, so one seen before is never one again", async () => {
-    const local = place.camp();
-    await local.put(camp);
-    const ids = {
-      season: camp.season.id,
-      program: camp.program.id,
-      week: camp.week.id
-    };
-    const plan = (revision: number) => ({
-      revision,
-      blocks: [],
-      groups: [],
-      items: [],
-      rows: []
-    });
-    const special = { notes: null, sortOrder: null };
-    const row = (kind: string, id: string) => ({
-      format: 1,
-      kind,
-      id,
-      bundle: null,
-      row: { id, revision: 2 }
-    });
-    const season = {
-      setup: {
-        ...Object.fromEntries(LIST_KINDS.map((kind) => [kind, []])),
-        specialDays: [
-          { ...special, id: "day", name: "Field Day", plan: plan(2) },
-          { ...special, id: "bare", name: "Quiet Day", plan: null }
-        ],
-        specialEvents: [
-          {
-            ...special,
-            id: "fair",
-            name: "Fair",
-            location: null,
-            plan: plan(3)
-          }
-        ],
-        season: camp.season,
-        programs: [{ ...camp.program, sortOrder: null }],
-        weeks: [{ ...camp.week, sortOrder: null }]
-      },
-      revision: "r1"
-    };
-    const made = await ask(local, OWNER, "/camp/save", {
-      from: 0,
-      saveId: "whole",
-      rows: [row("schedules", "draft"), row("electiveRuns", "run")],
-      camp: {
-        format: 1,
-        campWords: [],
-        saves: [],
-        seasons: [season],
-        schedules: [{ ...ids, rev: 3, option: null, notes: null, days: [] }],
-        goneSeasons: [],
-        goneSchedules: []
-      }
-    });
-    assert.equal(made.status, 200, made.text);
-    interface Held {
-      readonly answer: {
-        readonly camp: {
-          readonly seasons: [
-            {
-              revision: string;
-              setup: Record<
-                "specialDays" | "specialEvents",
-                { plan: { revision: number } | null }[]
-              >;
-            }
-          ];
-          readonly schedules: [{ rev: number }];
-        };
-        readonly rows: { row: { revision: number } }[];
-      };
-    }
-    /** The season's own revision, and every count a page is held to. */
-    const held = async () => {
+  it("marks the camp anew each time, so a page opened before can tell", async () => {
+    const { local, then } = await made();
+    const mark = async (): Promise<string | undefined> => {
       const got = await ask(local, OWNER, "/camp/read", { what: "camp" });
-      const { answer } = JSON.parse(got.text) as Held;
-      const [{ revision, setup }] = answer.camp.seasons;
-      const plans = [...setup.specialDays, ...setup.specialEvents].flatMap(
-        ({ plan: one }) => (one === null ? [] : [one.revision])
-      );
-      return {
-        revision,
-        counts: [
-          answer.camp.schedules[0].rev,
-          ...plans,
-          ...answer.rows.map((one) => one.row.revision)
-        ]
-      };
+      return (JSON.parse(got.text) as { answer: { putBack?: string } }).answer
+        .putBack;
     };
-    const then = await keptNow(local);
+    assert.equal(await mark(), undefined);
     reverseOf(await goBack(local, { to: then }));
-    const first = await held();
-    assert.notEqual(first.revision, "r1");
-    // Past any count a page could have reached by saving on from what it saw.
-    assert.equal(first.counts.length, 5);
-    assert.ok(
-      first.counts.every((count) => count > 1_000_000),
-      String(first.counts)
-    );
-    // Twice over: the second restore never gives a number again either.
+    const first = await mark();
+    assert.ok(first);
+    // A save keeps it.
+    await save(local, "two");
+    assert.equal(await mark(), first);
     reverseOf(await goBack(local, { to: then }));
-    const second = await held();
-    assert.ok(
-      second.counts.every((count, at) => count >= (first.counts[at] ?? 0))
-    );
+    assert.notEqual(await mark(), first);
   });
 
   it("refuses a week's save made from before, though the week is as it was", async () => {

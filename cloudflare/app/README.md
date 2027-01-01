@@ -80,8 +80,8 @@ weeks and rows that changed, made from the camp's revision, so a save over anoth
 then reads the camp again and does the action again where that is safe (`door/shared/again.ts`), so the app's own
 "changed since" checks decide; any other says it wasn't saved and works the next time, with no reload. Coming back
 to the page asks too whether someone else saved. Since an old screen can then act on a newer camp, a delete
-is held to the question it showed (`door/setup/setup-deletes.ts`), a saved version's rename to the name it listed, and
-putting a camp back numbers anew every count a page is held to (`src/storage/go-back.ts`). A save that gets no answer is sent once more, the same, which the server does once; still none,
+is held to the question it showed (`door/setup/setup-deletes.ts`) and a saved version's rename to the name it listed.
+A camp put back to an earlier time is another matter: a page opened before does nothing more until it is reloaded. A save that gets no answer is sent once more, the same, which the server does once; still none,
 and the camp is read again before anything else is done. A sign-in that ended keeps the save on the page, asks for a
 sign-in in another tab, and then finishes it (`page/sign-in-again.ts`). About there
 doesn't say the camp is made up (`words/made-up.ts`). A camp saved before whose record is missing is said to be unreadable, never shown as new.

@@ -191,6 +191,7 @@ owner named in the settings**, not other admins. Everything done since the chose
   then can't. Read the list afterwards and take off again whoever had left. The owner always gets in.
 - It opens none of the camp's records first, so it works when they are newer than the code or can't be
   read, which is when a bad update has to be taken back.
+- A page opened before it does nothing more: it asks to be reloaded.
 
 1. Turn `GO_BACK` on in the Worker's settings. The owner opens Shoresh, signed in, and agrees on the
    time (say "yesterday at 2 in the afternoon"). Turn it off again afterwards.

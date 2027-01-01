@@ -10,7 +10,8 @@
  * A restored camp can't be saved over from a page that saw something later: weeks and seasons have
  * revisions never repeated, and the whole camp's is at least the time of its save (kept-camp.ts). Once
  * the camp is back it is given new ones all the same, so that a save the restore took back, sent again
- * because its reply was lost, isn't done again.
+ * because its reply was lost, isn't done again, and a new mark, so that a page opened before it is
+ * reloaded before it does anything more (kept-camp.ts, `putBack`).
  */
 import { KEPT_FORMAT } from "../../../screens/records/kept-camp.ts";
 import type { Person } from "../access/people.ts";
@@ -46,8 +47,8 @@ export interface Shelf {
   put(key: string, value: unknown): Promise<void>;
 }
 
-/** Restored counts start from here, in seconds: later than any a page reached by saving. */
-const REVISIONS_FROM = Date.UTC(2026, 0, 1);
+/** The key `WholeCamp.putBack` is kept by (kept-camp.ts). */
+export const PUT_BACK_KEY = "putBack";
 
 const REVERSES = "reverses";
 /** How many are kept: none is of use after 30 days, and nobody goes back this often. */
@@ -55,69 +56,6 @@ const MOST_KEPT = 50;
 const UNDER_WAY = "underWay";
 /** A restore takes seconds. One that died lets the next through after this. */
 const HELD_FOR = 2 * 60 * 1000;
-
-interface Counted {
-  revision: number;
-}
-/** A season as kept, as far as its special days' and events' counts go. */
-interface SeasonKept {
-  revision: string;
-  setup: Partial<
-    Record<"specialDays" | "specialEvents", { plan: Counted | null }[]>
-  >;
-}
-/** The families' rows held to a count of their own. */
-const COUNTED_KINDS = `'schedules', 'electiveRuns'`;
-
-/**
- * New numbers on the camp kept whole. A page takes the restored camp in and goes on
- * (door/web-shelf.ts), so no count it saw may come round again.
- */
-function renumber(sql: SqlStorage, since: number): void {
-  const raise = (one: Counted): void => {
-    one.revision = Math.max(one.revision + 1, since);
-  };
-  sql.exec(
-    `UPDATE "keptWeek" SET "kept" =
-       json_set("kept", '$.rev', max(json_extract("kept", '$.rev') + 1, ?))`,
-    since
-  );
-  for (const { id, kept } of sql
-    .exec<{ id: string; kept: string }>(`SELECT "id", "kept" FROM "keptSeason"`)
-    .toArray()) {
-    const season = JSON.parse(kept) as SeasonKept;
-    season.revision = crypto.randomUUID();
-    const { specialDays = [], specialEvents = [] } = season.setup;
-    for (const { plan } of [...specialDays, ...specialEvents]) {
-      if (plan !== null) {
-        raise(plan);
-      }
-    }
-    sql.exec(
-      `UPDATE "keptSeason" SET "kept" = ? WHERE "id" = ?`,
-      JSON.stringify(season),
-      id
-    );
-  }
-  for (const { kind, name, part, entries } of sql
-    .exec<{ kind: string; name: string; part: number; entries: string }>(
-      `SELECT "kind", "name", "part", "entries" FROM "keptRow"
-        WHERE "kind" IN (${COUNTED_KINDS})`
-    )
-    .toArray()) {
-    const all = JSON.parse(entries) as { row: Counted }[];
-    for (const { row } of all) {
-      raise(row);
-    }
-    sql.exec(
-      `UPDATE "keptRow" SET "entries" = ? WHERE "kind" = ? AND "name" = ? AND "part" = ?`,
-      JSON.stringify(all),
-      kind,
-      name,
-      part
-    );
-  }
-}
 
 interface Claim {
   readonly id: string;
@@ -246,7 +184,8 @@ export class WayBack {
     this.#storage.transactionSync(() => {
       sql.exec(`UPDATE "season" SET "revision" = ?`, crypto.randomUUID());
       sql.exec(`UPDATE "schedule" SET "revision" = ?`, crypto.randomUUID());
-      renumber(sql, Math.floor((now.getTime() - REVISIONS_FROM) / 1000));
+      // A page still open counts weeks and special schedules, which the restore takes back too.
+      this.#storage.kv.put(PUT_BACK_KEY, crypto.randomUUID());
       sql.exec(
         `INSERT INTO "keptCamp"
            ("one", "revision", "nextPlace", "format", "words", "done", "savedBy", "savedAt")

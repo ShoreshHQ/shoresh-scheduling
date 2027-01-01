@@ -10,6 +10,10 @@
  * Someone else's save is taken in the same way: after one of this page's is refused for it, and when
  * `look` finds one, as the person comes back to the page (two people, or two tabs, in one camp).
  *
+ * A camp put back to an earlier time isn't taken in: its weeks and special schedules count from where
+ * they were, so what an old screen saw could pass for what is there now. The page does nothing more
+ * until it is reloaded.
+ *
  * Nothing here takes a camp away: one whose record is missing is lost, never a camp not begun.
  */
 import {
@@ -40,9 +44,11 @@ import { isSaid, type KeptRow } from "./shared/kept.ts";
 import { NewerCamp, type Save, type Shelf } from "./shared/shelf.ts";
 
 const asIs = (value: unknown): unknown => value;
+const mark = text(100);
 /** What a read answers. The camp and each row are checked as the app opens them (kept.ts). */
 const wholeCamp = record({
   revision: whole(0, Number.MAX_SAFE_INTEGER),
+  putBack: (value, at) => (value === undefined ? null : mark(value, at)),
   camp: orNull(asIs),
   rows: list(
     record({
@@ -80,6 +86,9 @@ export const ARRIVED_LATE =
 /** Said of a save made over someone else's that isn't done again (shared/again.ts). */
 export const CHANGED_MEANWHILE =
   "Someone else changed your camp just now, so this wasn't saved. Try again.";
+
+export const PUT_BACK =
+  "Your camp was put back to an earlier time, so nothing was changed. Reload the page to see it.";
 
 /** A camp with nothing in it: what the first save writes when it says nothing of the camp itself. */
 const EMPTY: KeptCamp = {
@@ -237,6 +246,7 @@ export async function openWebShelf(
     return {
       camp: read.answer.camp as KeptCamp | null,
       revision: read.answer.revision,
+      putBack: read.answer.putBack,
       rows: read.answer.rows
     };
   };
@@ -269,7 +279,8 @@ export async function openWebShelf(
     };
   };
   const readWhole = (): Promise<Reply> => ask("camp/read", { what: "camp" });
-  const first = take(readCamp(await readWhole()));
+  const opening = readCamp(await readWhole());
+  const first = take(opening);
 
   /** A save got no answer, and the camp hasn't been read since. */
   let isInDoubt = false;
@@ -279,6 +290,16 @@ export async function openWebShelf(
   let isBehind = false;
   /** Their camp as `look` found it, not yet taken in. */
   let newer: ReturnType<typeof readCamp> | null = null;
+  /** The camp was put back since this page opened: it does nothing more. */
+  let isPutBack = false;
+
+  /**
+   * Whether the camp was put back before this read. A revision lower than the one here says so too,
+   * where nothing could be done to the camp after it went back; 0 is a camp whose record is missing.
+   */
+  const wentBack = (read: ReturnType<typeof readCamp>): boolean =>
+    read.putBack !== opening.putBack ||
+    (read.revision > 0 && read.revision < revision);
 
   const readAgain = async (): Promise<Pick<Shelf, "had" | "isLost">> => {
     let read: ReturnType<typeof readCamp>;
@@ -289,6 +310,10 @@ export async function openWebShelf(
         throw refusalFromServer(NEWER);
       }
       throw isSaid(error) ? error : refusalFromServer(UNREACHED);
+    }
+    if (wentBack(read)) {
+      isPutBack = true;
+      throw refusalFromServer(PUT_BACK);
     }
     isInDoubt = false;
     isBehind = false;
@@ -303,7 +328,7 @@ export async function openWebShelf(
     }
     try {
       const read = readCamp(await readWhole());
-      if (read.revision > revision) {
+      if (read.revision > revision || read.putBack !== opening.putBack) {
         newer = read;
       }
     } catch {
@@ -314,6 +339,12 @@ export async function openWebShelf(
 
   /** What is to be taken in before anything else is done, or null when this page is up to date. */
   const behind = (): ReturnType<NonNullable<Shelf["readAgain"]>> => {
+    isPutBack ||= newer !== null && newer.putBack !== opening.putBack;
+    if (isPutBack) {
+      return Promise.resolve().then(() => {
+        throw refusalFromServer(PUT_BACK);
+      });
+    }
     if (isInDoubt || isBehind) {
       return readAgain();
     }

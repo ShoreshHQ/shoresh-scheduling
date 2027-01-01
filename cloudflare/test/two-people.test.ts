@@ -6,18 +6,20 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { Send } from "../../screens/records/web.ts";
+import { setTimeout as wait } from "node:timers/promises";
 import { asFile, campWithTimes } from "../app/camps.ts";
 import type { Shelf } from "../app/door/shared/shelf.ts";
 import { doorOver, ownCampOver, OPEN_SEASON } from "./app-doors.ts";
 import { startPlace, type Place } from "./place.ts";
+import { OWNER } from "../local/server.ts";
 
-const { openWebShelf, CHANGED_MEANWHILE } =
+const { openWebShelf, CHANGED_MEANWHILE, PUT_BACK } =
   await import("../app/door/web-shelf.ts");
 const { draftOf } = await import("../app/door/shared/schedules.ts");
 
 let place: Place;
 before(async () => {
-  place = await startPlace();
+  place = await startPlace(undefined, { GO_BACK: "on" });
 });
 after(() => place.stop());
 
@@ -38,7 +40,7 @@ interface Row {
 }
 
 /** One camp, and `page()`: another tab's own camp over it. */
-async function campOn(name: string) {
+async function campOn(name: string, { isUnbuilt = false } = {}) {
   const local = place.campNamed(name);
   const sent: string[] = [];
   /** While it is, each save gets there and its answer doesn't come back. */
@@ -52,7 +54,9 @@ async function campOn(name: string) {
     return reply;
   };
   const open = (): Promise<Shelf> => openWebShelf(place.server().url, send);
-  const { camp, rows } = asFile(campWithTimes("medium"));
+  const made = asFile(campWithTimes("medium"));
+  const { rows } = made;
+  const camp = isUnbuilt ? { ...made.camp, schedules: [] } : made.camp;
   await (
     await open()
   ).keep({ camp, isCampNew: true, rows, file: null, all: () => rows });
@@ -193,7 +197,7 @@ async function campOn(name: string) {
   };
   const names = async (): Promise<string[]> =>
     (await (await page()).groups()).map(({ name: one }) => one);
-  return { page, names, sent, line };
+  return { page, names, sent, line, local };
 }
 
 /** Cells of Manual Build's first day that a blank week leaves open. */
@@ -566,6 +570,14 @@ describe("two people in one camp", () => {
     // Told theirs, they may use their own.
     await rename(two, "Second's");
     assert.equal(await named(), "Second's");
+    // The name they gave it is one they know.
+    await rename(two, "Second's again");
+    assert.equal(await named(), "Second's again");
+    // So is the one it still has when a rename wasn't saved.
+    await one.rename(0, "First's").catch(() => one.rename(0, "First's"));
+    await assert.rejects(rename(two, "Third"), isRefusedAsMeanwhile);
+    await rename(two, "Third");
+    assert.equal(await named(), "Third");
   });
 
   it("asks for no sign-in on coming back while a save of its own is in doubt", async () => {
@@ -659,5 +671,166 @@ describe("two people in one camp", () => {
         );
       }
     }
+  });
+});
+
+/** Keeps a camp as it is, and gives what later puts it back so: `cut` loses the call where it says. */
+async function markOf(local: ReturnType<Place["campNamed"]>) {
+  const kept = await local.send(`${place.server().url}/local/keep-now`, {
+    method: "POST"
+  });
+  assert.ok(kept.ok);
+  await wait(5);
+  const to = new Date().toISOString();
+  await wait(5);
+  return async (cut?: "after-arming"): Promise<void> => {
+    const got = await local.send(`${place.server().url}/camp/go-back`, {
+      method: "POST",
+      headers: {
+        "cf-access-jwt-assertion": place.server().access.signIn(OWNER),
+        ...(cut !== undefined && { "x-local-cut": cut })
+      },
+      body: JSON.stringify({ to })
+    });
+    // Cut after it was asked, the camp goes back and nothing is done to it since.
+    assert.equal(got.status === 200, cut === undefined, await got.text());
+  };
+}
+
+const isRefusedAsPutBack = (error: unknown): boolean => {
+  assert.equal((error as { body: { message: string } }).body.message, PUT_BACK);
+  return true;
+};
+
+describe("a camp put back under an open page", () => {
+  for (const comesBack of [true, false]) {
+    const how = comesBack ? "as they come back to it" : "at its next change";
+    it(`takes nothing more from a page opened before, ${how}: a week built since stays locked`, async () => {
+      const { page, local } = await campOn(`back-week-${String(comesBack)}`, {
+        isUnbuilt: true
+      });
+      const goBack = await markOf(local);
+      const old = await page();
+      assert.equal((await old.build()).conflict, false);
+      assert.equal((await old.lock(0, 1)).conflict, false);
+      const { revision } = await old.inputs();
+      await goBack();
+      const fresh = await page();
+      await fresh.build();
+      await fresh.lock(0, 1);
+      // The same count as the old page saw: it says nothing of which camp it counts.
+      const countIn = (seen: string): string | undefined =>
+        seen.split(".").at(-1);
+      assert.equal(countIn((await fresh.inputs()).revision), countIn(revision));
+      if (comesBack) {
+        assert.equal(await old.shelf.look?.(), true);
+      }
+      await assert.rejects(old.lock(0, 2, revision), isRefusedAsPutBack);
+      // And from then on, whatever is asked of it.
+      await assert.rejects(old.inputs(), isRefusedAsPutBack);
+      await assert.rejects(old.rename(0, "Late"), isRefusedAsPutBack);
+      assert.deepEqual(await (await page()).locks(), await fresh.locks());
+      // One opened since carries on, until the camp is put back again.
+      assert.equal((await fresh.lock(0, 2)).conflict, false);
+      await goBack();
+      await assert.rejects(fresh.rename(0, "Later"), isRefusedAsPutBack);
+    });
+  }
+
+  it("keeps a station added since from an old special event screen", async () => {
+    const { page, local } = await campOn("back-event");
+    const first = await page();
+    const season = (await first.setup()).season.id;
+    const { id: itemId } = await first.ask<{ id: string }>(
+      "SetupTablesController.saveRow",
+      {
+        record: {
+          sobjectType: "SpecialEvent__c",
+          Season__c: season,
+          Name: "Carnival"
+        }
+      }
+    );
+    const goBack = await markOf(local);
+    const frame = (by: typeof first, change: object, revision: number | null) =>
+      by.ask("SpecialScheduleController.changeFrame", {
+        itemId,
+        revision,
+        change
+      });
+    const stations = async (): Promise<string[]> => {
+      const plan = await (
+        await page()
+      ).ask<{ schedule: { days: { groups: Row[] }[] } }>(
+        "SpecialScheduleController.openPlan",
+        { itemId }
+      );
+      return plan.schedule.days[0]?.groups.map(({ name }) => name) ?? [];
+    };
+    const old = await page();
+    await frame(old, { action: "addStation", name: "Mine" }, null);
+    await goBack();
+    await frame(await page(), { action: "addStation", name: "Theirs" }, null);
+    await old.shelf.look?.();
+    await assert.rejects(
+      frame(old, { action: "removeStation", targetId: "s1" }, 1),
+      isRefusedAsPutBack
+    );
+    assert.deepEqual(await stations(), ["Theirs"]);
+  });
+
+  it("stops an old page even when the camp went back and nothing could be done to it after", async () => {
+    const { page, local } = await campOn("back-unfinished");
+    const goBack = await markOf(local);
+    const old = await page();
+    await old.rename(0, "Mine");
+    await goBack("after-arming");
+    await assert.rejects(old.rename(1, "Also mine"), isRefusedAsPutBack);
+    assert.notEqual((await (await page()).groups())[1]?.name, "Also mine");
+  });
+
+  it("lets Undo last import take a special day away though the camp was put back since", async () => {
+    const { page, local } = await campOn("back-undo");
+    const first = await page();
+    const season = (await first.setup()).season.id;
+    const about = { seasonId: season, campId: "camp" };
+    const { seen } = await first.ask<{ seen: string }>(
+      "ImportController.getLastYearToReview",
+      about
+    );
+    const { importId } = await first.ask<{ importId: string }>(
+      "ImportController.saveSetup",
+      {
+        plan: JSON.stringify({
+          seasonId: season,
+          seen,
+          files: "last.xlsx",
+          specialDays: [
+            {
+              key: "SpecialDay:Friday",
+              id: null,
+              name: "Week 1 Friday",
+              weekId: "w2",
+              day: "Friday",
+              grid: {
+                b: [["b1", "Short 1", "09:00", "09:45"]],
+                g: [["g00", "Theirs"]],
+                i: [["S", "", "Snack"]],
+                r: ["1"]
+              }
+            }
+          ]
+        })
+      }
+    );
+    const goBack = await markOf(local);
+    await goBack();
+    const since = await page();
+    const undone = await since.ask<{
+      removed: number;
+      keptInUse: readonly string[];
+    }>("ImportController.undoImport", { importId });
+    assert.deepEqual(undone.keptInUse, []);
+    assert.equal((await (await page()).setup()).specialDays.length, 0);
   });
 });

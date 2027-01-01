@@ -126,6 +126,10 @@ function storage(): DurableObjectStorage {
         };
       }
     },
+    // Only putting a camp back writes by key (go-back.ts), which no test here does.
+    kv: {
+      put: () => assert.fail("nothing here is kept by key")
+    },
     transactionSync: (work) => {
       db.exec("SAVEPOINT s");
       try {
