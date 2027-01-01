@@ -9,7 +9,7 @@ import { asSent } from "../../screens/records/sent.ts";
 import { localCamp, type LocalCamp } from "../local/camp.ts";
 import { benchCamp } from "../local/made-up.ts";
 import { OWNER, SCHEDULER } from "../local/server.ts";
-import type { Statement } from "../local/tables.ts";
+import { onTheList as list } from "../local/tables.ts";
 import { rightsOf, roleNamed } from "../src/access/roles.ts";
 import { generated } from "./engine.ts";
 import { startPlace, weekOf, type Place } from "./place.ts";
@@ -23,11 +23,6 @@ before(async () => {
   place = await startPlace();
 });
 after(() => place.stop());
-
-const list = (email: string, role: string): Statement => ({
-  query: `INSERT INTO "person" ("email", "role") VALUES (?, ?)`,
-  values: [email, role]
-});
 
 /** A camp with an admin and a scheduler on its list, and a week built from it, not saved yet. */
 async function made(): Promise<{ local: LocalCamp; change: object }> {
@@ -74,6 +69,35 @@ async function kept(local: LocalCamp): Promise<unknown> {
   return local.run(
     { query: `SELECT * FROM "schedule"`, values: [] },
     { query: `SELECT * FROM "scheduleDay"`, values: [] }
+  );
+}
+
+/** The whole camp's two addresses, and a save that would keep something. */
+const WHOLE = [
+  ["/camp/read", { what: "camp" }],
+  [
+    "/camp/save",
+    {
+      from: 0,
+      saveId: "one",
+      camp: null,
+      rows: [
+        {
+          format: 1,
+          kind: "campers",
+          id: "c",
+          bundle: null,
+          row: { id: "c" }
+        }
+      ]
+    }
+  ]
+] as const;
+
+async function keptWhole(local: LocalCamp): Promise<unknown> {
+  return local.run(
+    { query: `SELECT * FROM "keptCamp"`, values: [] },
+    { query: `SELECT * FROM "keptRow"`, values: [] }
   );
 }
 
@@ -130,19 +154,56 @@ describe("who may open and save the camp's records", () => {
   for (const [who, headers, says] of refused) {
     it(`${who}: neither, and nothing is written or told`, async () => {
       const { local, change } = await made();
-      const before = await kept(local);
+      const before = [await kept(local), await keptWhole(local)];
       for (const [address, body] of [
         ["/records/read", week],
-        ["/records/save", change]
+        ["/records/save", change],
+        ...WHOLE
       ] as const) {
         const got = await ask(local, address, body, headers());
         assert.equal(got.says, says, address);
         assert.equal(got.status, 403);
         assert.doesNotMatch(got.text, /answer/);
       }
-      assert.deepEqual(await kept(local), before);
+      assert.deepEqual([await kept(local), await keptWhole(local)], before);
     });
   }
+
+  it("a scheduler reads and saves the whole camp", async () => {
+    const { local } = await made();
+    for (const [address, body] of WHOLE) {
+      const got = await ask(local, address, body, as(SCHEDULER));
+      assert.equal(got.status, 200, got.text);
+    }
+  });
+
+  it("the log holds no camper and no email, whether the whole camp's save is refused or kept", async () => {
+    const { local } = await made();
+    const [read, [, save]] = WHOLE;
+    const row = {
+      id: "c",
+      season: "s",
+      name: "Zelda Quackenbush",
+      camperNumber: null,
+      comment: "Write to parent@home.example",
+      withdrawn: false
+    };
+    const body = { ...save, rows: [{ ...save.rows[0], row }] };
+    for (const [email, saveId, status] of [
+      ["stranger@camp.example", "one", 403],
+      [SCHEDULER, "one", 200],
+      // Made from before the one just kept.
+      [SCHEDULER, "two", 409]
+    ] as const) {
+      const sent = { ...body, saveId };
+      const got = await ask(local, "/camp/save", sent, as(email));
+      assert.equal(got.status, status, got.text);
+    }
+    const kept = await ask(local, ...read, as(SCHEDULER));
+    assert.match(kept.text, /Quackenbush/);
+    await wait(500);
+    assert.doesNotMatch(place.server().log(), /Zelda|Quackenbush|@home|@camp/);
+  });
 
   it("what the browser says about who is asking is never believed", async () => {
     const { local, change } = await made();
@@ -253,24 +314,26 @@ describe("every address there is", () => {
   it("takes this method and needs this", async () => {
     const local = place.camp();
     const response = await local.send(`${place.server().url}/local/routes`, {});
-    assert.deepEqual(await response.json(), [
+    const routes = (await response.json()) as [string, string, string][];
+    // The whole app's own files are in a folder named for its build, too many to list here and
+    // named anew by each change: every one is asked for, and needs only to see the camp.
+    const ofTheApp = routes.filter(([address]) =>
+      /^\/v\/[0-9a-f]{12}\//.test(address)
+    );
+    assert.ok(ofTheApp.length > 10);
+    for (const [address, method, needs] of ofTheApp) {
+      assert.deepEqual([method, needs], ["GET", "seeCamp"], address);
+    }
+    const rest = routes.filter(
+      ([address]) => !ofTheApp.some(([one]) => one === address)
+    );
+    assert.deepEqual(rest, [
       ["/", "GET", "seeCamp"],
-      ["/page.css", "GET", "seeCamp"],
-      ["/page.js", "GET", "seeCamp"],
-      ["/core-worker.js", "GET", "seeCamp"],
-      ["/engine.wasm", "GET", "seeCamp"],
-      ["/files/inter-latin-400-normal.woff2", "GET", "seeCamp"],
-      ["/files/inter-latin-ext-400-normal.woff2", "GET", "seeCamp"],
-      ["/files/inter-latin-500-normal.woff2", "GET", "seeCamp"],
-      ["/files/inter-latin-ext-500-normal.woff2", "GET", "seeCamp"],
-      ["/files/inter-latin-600-normal.woff2", "GET", "seeCamp"],
-      ["/files/inter-latin-ext-600-normal.woff2", "GET", "seeCamp"],
-      ["/files/jetbrains-mono-latin-400-normal.woff2", "GET", "seeCamp"],
-      ["/files/jetbrains-mono-latin-500-normal.woff2", "GET", "seeCamp"],
-      ["/files/OFL-Inter.txt", "GET", "seeCamp"],
-      ["/files/OFL-JetBrainsMono.txt", "GET", "seeCamp"],
       ["/records/read", "POST", "seeCamp"],
       ["/records/save", "POST", "changeCamp"],
+      ["/camp/read", "POST", "seeCamp"],
+      ["/camp/save", "POST", "changeCamp"],
+      ["/camp/go-back", "POST", "choosePeople"],
       ["/setup/read", "POST", "seeCamp"],
       ["/setup/uses", "POST", "seeCamp"],
       ["/setup/save", "POST", "changeCamp"],

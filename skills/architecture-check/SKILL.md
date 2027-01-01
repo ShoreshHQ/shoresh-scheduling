@@ -22,11 +22,7 @@ exposed data, or a hole in sign-in.
    every listed piece's commit is in `origin/main` (never while one is `null`) and its code changed
    since its last review.
 3. **Run a round** from a worktree whose module folders match `origin/main`:
-   `npm run architecture:loop -- "<module>"`. It takes several minutes (30 at most), changes no
-   product code, and prints the report's path, up to three Strong finds as pieces, and whether the
-   loop is finished. A failed round records nothing and says why.
-   It needs a signed-in `claude`. If it isn't, the command says so first, with the steps to sign in
-   (a person's steps: an agent never signs in).
+   `npm run architecture:loop -- "<module>"`. An agent never signs in for it.
 4. **Decide.** Check each Strong find against the code first. In `reviews.json`, change its `status`
    from `open` to `taken` (with `branch`, and `commit`: `null` until it is finished) or `refused`
    (with `reason`; later rounds are told not to raise it). A find that changes what a camp sees goes

@@ -33,7 +33,8 @@ Only made-up camps go on this hostname (the present trial's or part F's), never 
 1. The change is merged with every check green. Work from that commit.
 2. The trial's settings have no upload guard (the real Worker's keep theirs). Keep `workers_dev` and
    `preview_urls` false; add no `main`, bindings, `vars` or observability; write no host in the repository.
-3. Build the core with the script, never with plain `cargo build`: in `core`,
+3. Build the core with the script, never with plain `cargo build` (it takes a turn: run it through
+   `skills/helper-brief/heavy-lock.sh run`): in `core`,
    `./build-wasm.sh --features live --target-dir target/live`. Then in `cloudflare`, `npm ci` and
    `npm run trial:build`. Both builds refuse a core that names a folder of whoever built it.
 4. Greg signs in to Cloudflare. Confirm it is the right account with `npx wrangler whoami`; never paste its
@@ -68,7 +69,7 @@ and look again before taking anything down.
    site's own setting: that doesn't stop going live, and turning them off is Greg's choice.
 5. The page source has no script except ours, the browser console shows no errors, and every request
    stays under `/try/`.
-6. On a computer and a phone: choose a camp, Generate, reload, go Back.
+6. On a computer: choose a camp, Generate, reload, go Back. Desktop only, no phones (Greg, 2026-11-10, 2026-12-30); 768 is the narrowest.
 7. The other site's home page and `/tryouts` match what was saved in A6. `/try` and `/tryouts` are
    already empty 404s, so tell them apart by our strict policy header: `/try/nothing-here` has it,
    `/tryouts` doesn't.
@@ -190,8 +191,9 @@ target/live`, so a stale core can't be shipped), then `npm run app:online` in `c
      nosniff, also on a 404 and on a slash redirect, one build everywhere, `/v/` files kept a year and squeezed,
      404s, redirects, http to https, only our scripts and nothing put in by Cloudflare, no cookie). It answers
      WRONG for http that doesn't go to https and for any script that isn't ours: fix the rule, not the check.
-     Then, in a private window, on a computer and a phone, and once at 320 wide (a narrow phone; the
-     browser's responsive mode): choose a camp, Generate, reload, go
+     Desktop only, no phones (Greg, 2026-11-10, 2026-12-30); 768 is the narrowest.
+     Then, in a private window on a computer, and once at 768 wide (the browser's responsive
+     mode): choose a camp, Generate, reload, go
      Back; the console shows no errors; no request leaves `$PREVIEW_HOST`; no `Cookie` header is sent with a
      request (a cookie of the main site set for all its subdomains would be).
      After it is live: `$MAIN_HOST` itself is unchanged (its home page and other pages look and answer as
@@ -241,7 +243,7 @@ target/live`, so a stale core can't be shipped), then `npm run app:online` in `c
      asked for yet, such as the reader of imported files; after a second update it is gone, and reloading fixes it. After a reload the camp is as it was: a camp is kept in its tab by the camp's own name, not
      by a build's address, and is used again while the camp's own file is unchanged. When a new version changes a
      made-up camp's file, the page says once "This camp was updated, so it's back to how it started." (a camp whose kept changes really can't be read says "Your changes in this tab couldn't be read, so this camp is back to how it started."). A reload keeps a camp, and
-     closing the tab erases nothing sooner: a camp is erased a day after it was chosen (`door/tab.ts`), and the
+     closing the tab erases nothing sooner: a camp is erased a day after it was chosen (`door/shared/tab.ts`), and the
      first page says so once. The camp is sealed and kept on the visitor's disk, and it is erased only when the
      preview is next opened in that browser: a camp whose tab was closed and whose preview is not opened again stays on
      the disk, unreadable without its key (which went with the tab), until then.
@@ -255,7 +257,7 @@ target/live`, so a stale core can't be shipped), then `npm run app:online` in `c
      4. From then on never roll back, or deploy an earlier commit, past the build of point 1.
         `wrangler rollback` goes back one upload; look at which build that holds first.
 
-     Where an earlier build can't be made to read it, raise `FORMAT` in `cloudflare/app/door/shelf.ts` as well: from
+     Where an earlier build can't be made to read it, raise `FORMAT` in `cloudflare/app/door/shared/shelf.ts` as well: from
      pull request 925 on, a page that meets a higher number says "Your camp didn't open. It was saved by a newer
      Shoresh. Reload to open it." and leaves the camp whole. Builds from before it don't look at the number.
 10. When Greg decides to retire the present trial, take `open-trial`'s two routes away (part E) after the

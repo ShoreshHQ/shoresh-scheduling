@@ -7,12 +7,19 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
 import { campWithTimes } from "../camps.ts";
-import { focused, picture, useChrome } from "./chrome.ts";
+import {
+  focused,
+  picture,
+  useChrome,
+  NARROWEST,
+  resize,
+  type Size
+} from "./chrome.ts";
 import { workbook, XLSX_TYPE, type Cells } from "./files.ts";
 import { room } from "./kept-in-tab.ts";
 import { menuGo } from "./menu-go.ts";
 
-const DESK = { width: 1440, height: 900 };
+const DESK: Size = { width: 1440, height: 900 };
 const HEAD = [
   "Camper",
   "Camper ID",
@@ -137,6 +144,26 @@ async function fits(page: Page): Promise<void> {
       ...all(".row > span:not(.corner), .sheet td, .sheet th")
         .filter((one) => one.scrollWidth > one.clientWidth + 1)
         .map((one) => `cut: ${said(one)}`),
+      ...all(".sheet .tags span")
+        .filter((one) => one.scrollHeight > one.clientHeight + 1)
+        .map((one) => `cut top and bottom: ${said(one)}`),
+      // A word in the sheet is never split over two lines: these all fit the sheet, so a split means
+      // a column was not given the room.
+      ...all(".sheet td").flatMap((cell) =>
+        [...cell.childNodes]
+          .filter((one) => one.nodeType === Node.TEXT_NODE)
+          .flatMap((text) =>
+            [...(text.textContent ?? "").matchAll(/\S+/g)]
+              .filter((word) => {
+                const range = document.createRange();
+                range.setStart(text, word.index);
+                range.setEnd(text, word.index + word[0].length);
+                const lines = [...range.getClientRects()].map(({ top }) => top);
+                return new Set(lines).size > 1;
+              })
+              .map((word) => `split: ${word[0]}`)
+          )
+      ),
       ...rail.flatMap((one, i) =>
         rail.slice(i + 1).flatMap((other) => {
           const [a, b] = [
@@ -280,7 +307,7 @@ describe("a choices sheet imported in Chrome", () => {
       ));
   }
 
-  it("is answered by keyboard on a phone, the cursor kept at each step and after a refusal", () =>
+  it("is answered by keyboard in the narrowest window, the cursor kept at each step and after a refusal", () =>
     chrome.walked(DESK, async (page) => {
       await buildTheWeek(page);
       await openImport(page);
@@ -290,13 +317,11 @@ describe("a choices sheet imported in Chrome", () => {
       const long =
         "Underwater Basket Weaving with Ms. Fizzlewick's Other Friends";
       const at = async (name: string): Promise<void> => {
-        for (const width of [320, 390]) {
-          await page.setViewportSize({ width, height: 844 });
-          await fits(page);
-        }
-        await picture(page, `choices-390-${name}`);
+        await resize(page, NARROWEST);
+        await fits(page);
+        await picture(page, `choices-768-${name}`);
       };
-      await page.setViewportSize({ width: 390, height: 844 });
+      await resize(page, NARROWEST);
       await page
         .locator("c-choices-import")
         .locator('[data-id="file"]')

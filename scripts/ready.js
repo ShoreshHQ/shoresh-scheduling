@@ -7,7 +7,7 @@
  * The change is what differs between origin/main and this commit; main must be merged in and the
  * tree clean. Each piece of work (a "unit": a test file, or a check) that passes is remembered
  * with the tree it passed on, so it runs again only when something that can affect it has changed
- * since. The Worker's tests run all or none; when a change can't be placed, a whole suite runs.
+ * since. When a change can't be placed, a whole suite runs.
  *
  * Only a run where everything passed leaves the record the pre-push hook asks for
  * (scripts/pre-push-ready.js). Exit 0: recorded; 1: something failed or could not be run here;
@@ -17,9 +17,13 @@
  *   npm run ready -- --piece           a piece's quick run on this Mac: no weekly cost, only the
  *                                      Worker tests that name what changed; records no pass
  *   npm run ready -- --plan            only list it
- *   npm run ready -- --pr-body <file>  the pull request's text, for the old-name allowlist guard
+ *   npm run ready -- --keep-going      runs the long groups after a failure too (without it, a
+ *                                      failed group is finished and no long one starts after it)
+ *   npm run ready -- --pr-body <file>  the pull request's text, for the checks that read it
  *   npm run ready -- --push            pushes this branch with its record, so GitHub runs only what
  *                                      this computer didn't (--publish: the record alone)
+ *   npm run ready -- --to-cloud        sends this commit to the cloud machine to be checked there;
+ *                                      --from-cloud takes its pass back (scripts/cloud-ready.js)
  */
 const { execFileSync, spawn } = require("child_process");
 const crypto = require("crypto");
@@ -145,9 +149,36 @@ function jestUnits(changed, { root, tests, related }) {
   return picked;
 }
 
+/** An edited test file: never what tests share (data, fixtures, helpers, anything in jest/). */
+const TEST_FILE =
+  /^(?!jest\/)(?!(.*\/)?(data|fixtures|helpers)\/)(.*\/)?__tests__\/.*\.test\.js$/;
+/** These read other tests as text without naming them, so an edit to any test reaches them. */
+const READS_TESTS = /^(scripts|jest)\/__tests__\//;
+
+/** The files changed from one tree to another when all that did was edit test files, else null. */
+function editedTests(root, from, to) {
+  // Added, deleted or renamed is not an edit: its line doesn't start with M.
+  const files = git(root, "diff", "--name-status", "--no-renames", from, to)
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => (line.startsWith("M\t") ? line.slice(2) : ""));
+  return files.length && files.every((f) => TEST_FILE.test(f)) ? files : null;
+}
+
+/** Whether a test is one of the edited files, or names one. */
+function naming(edited, root) {
+  const names = edited.map((f) => path.basename(f, ".js"));
+  return (test) => {
+    if (edited.includes(test)) return true;
+    const text = read(path.join(root, test));
+    return names.some((n) => text.includes(n));
+  };
+}
+
 /**
- * The Worker's tests: all of them or none. Choosing files by what they import saved little and
- * missed moved files and files read as text. `filter` is CI's own: what the Worker's jobs run for.
+ * The Worker's tests a change needs: all of them or none. Choosing files by what they import saved
+ * little and missed moved files and files read as text. `filter` is CI's own: what the Worker's jobs
+ * run for.
  */
 function workerUnits(changed, { tests, filter }) {
   return new Set(changed.some((f) => !filter || filter.test(f)) ? tests : []);
@@ -306,21 +337,28 @@ function walkAdvice(root) {
 // ---------------------------------------------------------------------------- the record
 
 /** Which `ready` made a pass: one made by another copy of it, of what it runs by, or of Node, is dropped. */
-const VERSION = crypto
-  .createHash("sha256")
-  .update(
-    [
-      __filename,
-      path.join(__dirname, "ci-split.js"),
-      path.join(__dirname, "ready-record.js"),
-      path.join(__dirname, "../skills/helper-brief/heavy-lock.sh")
-    ]
-      .map(read)
-      .concat(process.version, process.platform, process.arch)
-      .join("\0")
-  )
-  .digest("hex")
-  .slice(0, 16);
+const versionOf = ({ node, platform, arch }) =>
+  crypto
+    .createHash("sha256")
+    .update(
+      [
+        __filename,
+        path.join(__dirname, "ci-split.js"),
+        path.join(__dirname, "ready-record.js"),
+        path.join(__dirname, "../skills/helper-brief/heavy-lock.sh")
+      ]
+        .map(read)
+        .concat(node, platform, arch)
+        .join("\0")
+    )
+    .digest("hex")
+    .slice(0, 16);
+const SYSTEM = {
+  node: process.version,
+  platform: process.platform,
+  arch: process.arch
+};
+const VERSION = versionOf(SYSTEM);
 
 /** Where passes are kept: shared by every worktree of this clone, never in git. */
 const recordDir = (root) =>
@@ -505,9 +543,9 @@ async function runPiece(piece, units, sh) {
 }
 
 /**
- * Every piece of work: what `runPiece` reads, and `{ kind, heavy, select, here, cannot }`.
+ * Every piece of work: what `runPiece` reads, and `{ kind, heavy, select, here, cannot, unable }`.
  * `select(files)` is the set of units those files reach; `here` says why this computer can't run
- * it yet (no record until it can), `cannot` why it never will (listed, and recorded past); `all()`
+ * it yet (no record until it can), `cannot` why it never will (listed, and recorded past), `unable(unit)` the same of one unit; `all()`
  * is every unit there is, all of which must stand for the piece to have passed whole.
  * A piece reaches main's files and commit only through `against`, so its proof holds that commit.
  */
@@ -528,6 +566,11 @@ function pieces(ctx) {
       all: () => new Set([kind]),
       ...more
     });
+  // `since(edited)`: what an edit to test files alone can change, of what has already passed.
+  const reached = (all) => (edited) => {
+    const named = naming(edited, root);
+    return new Set([...all()].filter((t) => READS_TESTS.test(t) || named(t)));
+  };
   const any = () => true;
   const npm = (name, more = []) => ["npm", ["run", "--silent", name, ...more]];
 
@@ -536,8 +579,7 @@ function pieces(ctx) {
   /** What a check against main reads: its commit, a file of its own, a guard by its own copy (ci.yml). */
   function mains() {
     const { main } = ctx;
-    const theirs = (file) => {
-      const to = path.join(ctx.tmp, path.basename(file));
+    const show = (file, to) => {
       try {
         fs.writeFileSync(to, git(root, "show", `${main}:${file}`) + "\n");
       } catch {
@@ -545,12 +587,28 @@ function pieces(ctx) {
       }
       return to;
     };
+    const theirs = (file) =>
+      show(file, path.join(ctx.tmp, path.basename(file)));
     const guard = (script, args, env) => {
       const copy = theirs(script);
       return ["node", [fs.existsSync(copy) ? copy : script, ...args], { env }];
     };
-    return { main, theirs, guard };
+    return { main, show, theirs, guard };
   }
+  // Passed on the pull request's text, it is another check: GitHub must read the real text itself.
+  const onText = (kind) => (ctx.prBody ? `${kind}, but for its text` : kind);
+  check(onText("no limit loosened unsaid"), any, {
+    against: ({ show, guard }) => {
+      const base = path.join(ctx.tmp, "base-limits");
+      for (const file of Object.keys(require("./limits-guard").LIMITS)) {
+        fs.mkdirSync(path.join(base, path.dirname(file)), { recursive: true });
+        show(file, path.join(base, file));
+      }
+      return [
+        guard("scripts/limits-guard.js", [base], { PR_BODY: ctx.prBody })
+      ];
+    }
+  });
   check("coverage floors only go up", any, {
     against: ({ main, theirs, guard }) => [
       guard(
@@ -565,9 +623,7 @@ function pieces(ctx) {
       )
     ]
   });
-  // Passed on the pull request's text, it is another check: GitHub must read the real text itself.
-  const allowlist = "old-name allowlist only shrinks";
-  check(ctx.prBody ? `${allowlist}, but for its text` : allowlist, any, {
+  check(onText("old-name allowlist only shrinks"), any, {
     against: ({ theirs, guard }) => [
       guard(
         "scripts/old-name-allowlist-guard.js",
@@ -579,6 +635,17 @@ function pieces(ctx) {
       )
     ]
   });
+  // The batch's run, not a piece's: only the batch has a description to say it in.
+  if (!ctx.piece)
+    check(onText("stops recurrence said"), any, {
+      against: ({ main }) => [
+        [
+          "node",
+          ["scripts/stops-recurrence.js", main],
+          { env: { PR_BODY: ctx.prBody } }
+        ]
+      ]
+    });
   check("connector version", any, {
     against: ({ theirs, guard }) => [
       guard("scripts/connector-version-guard.js", [
@@ -687,6 +754,7 @@ function pieces(ctx) {
       heavy: true,
       all,
       select,
+      since: reached(all),
       steps: (units) => [jest([...more, "--runTestsByPath", ...units])],
       passed: (units) => jestPassed(report, units, root)
     });
@@ -847,6 +915,7 @@ function pieces(ctx) {
     heavy: true,
     here: installed,
     all: () => ctx.allWorker(),
+    since: reached(() => ctx.allWorker()),
     select: (files) =>
       ctx.piece ? ctx.pieceWorkerUnits(files) : ctx.workerUnits(files),
     steps: () => fresh,
@@ -858,6 +927,7 @@ function pieces(ctx) {
     heavy: true,
     here: installed,
     all: () => ctx.everyWalk(),
+    since: reached(() => ctx.everyWalk()),
     // Before a push, all that GitHub would walk; for a piece, the walk tests it changed.
     select: (files) =>
       ctx.piece
@@ -870,6 +940,12 @@ function pieces(ctx) {
             )
           )
         : ctx.allWalks(files),
+    // Chrome wakes no sleeping tab on the cloud machine, which runs as root; it does on the Mac and on
+    // GitHub's Linux, with the same Chrome (2027-01-01). Left out there, the walk runs whole on GitHub.
+    unable: (unit) =>
+      ctx.rootOnLinux && unit === `${WALKS}tab-walk.test.ts`
+        ? "a sleeping tab never wakes on this machine"
+        : "",
     steps: () => [...fresh, inApp("node", ["app/build.ts"])],
     // With pictures, as GitHub takes them: that is more code to fail.
     each: (unit) => {
@@ -951,7 +1027,8 @@ function pieces(ctx) {
       ]
     ]
   });
-  return list;
+  // Quick ones first: a failure ends the long ones, and every quick slip is said before any wait.
+  return list.sort((a, b) => Boolean(a.heavy) - Boolean(b.heavy));
 }
 
 /** What only GitHub (or the test org) can say about these files: never counted as passed. */
@@ -1161,6 +1238,7 @@ function context(root, main, prBody) {
       ),
     allWorker: () => new Set(allWorker()),
     everyWalk: () => new Set(walks()),
+    rootOnLinux: process.platform === "linux" && process.getuid() === 0,
     allWalks: (files) => new Set(walksScreens(files, filters) ? walks() : []),
     hasAnalyzer: () => {
       if (analyzer === undefined)
@@ -1228,8 +1306,8 @@ function lastTime(last) {
   return `last time ${spent}${files > 1 ? ` for ${files} files` : ""}`;
 }
 
-const PUBLISHING = ["--push", "--publish"];
-const FLAGS = ["--plan", "--piece", ...PUBLISHING];
+const PUBLISHING = ["--push", "--publish", "--to-cloud", "--from-cloud"];
+const FLAGS = ["--plan", "--piece", "--keep-going", ...PUBLISHING];
 const WITH_VALUE = ["--only", "--base", "--pr-body"];
 
 /** The first option it doesn't know, or null: a slip must not start the whole run. */
@@ -1250,16 +1328,25 @@ async function main(argv, root, make = context, work = pieces) {
     return 2;
   }
   if (argv.some((arg) => PUBLISHING.includes(arg))) {
-    if (argv.length > 1) {
-      console.log(`Not done: ${PUBLISHING.join(" and ")} go alone.`);
+    const at = argv.indexOf("--pr-body");
+    const bodyFile = at >= 0 ? argv[at + 1] : "";
+    const rest = at >= 0 ? argv.toSpliced(at, 2) : argv;
+    if (rest.length > 1 || bodyFile === undefined) {
+      console.log(
+        `Not done: ${PUBLISHING.join(", ")} each go alone, but for --pr-body <file>.`
+      );
       return 2;
     }
-    return require("./ready-publish").main(argv[0], root, {
+    return require("./ready-publish").main(rest[0], root, {
+      bodyFile,
+      pieces,
       version: VERSION,
+      versionOf,
       recordDir: recordDir(root)
     });
   }
   const planOnly = argv.includes("--plan");
+  const keepGoing = argv.includes("--keep-going");
   const value = (flag) => {
     const at = argv.indexOf(flag);
     return at >= 0 ? argv[at + 1] || "" : "";
@@ -1343,6 +1430,7 @@ async function main(argv, root, make = context, work = pieces) {
   const already = [];
   const failed = [];
   const notHere = [];
+  const skipped = [];
   const all = work(ctx);
   const proof = (piece) => piece.proof || piece.kind;
   const standing = (piece, units) =>
@@ -1350,8 +1438,15 @@ async function main(argv, root, make = context, work = pieces) {
       kind: proof(piece),
       tree,
       passes: readPasses(),
-      select: piece.select,
-      diff: (a, b) => diffNames(root, a, b)
+      // Since a pass only: what the change needs is worked out from main, above, in full.
+      select: ({ files, tests }) =>
+        tests && piece.since && !ctx.piece
+          ? piece.since(tests)
+          : piece.select(files),
+      diff: (a, b) => ({
+        files: diffNames(root, a, b),
+        tests: editedTests(root, a, b)
+      })
     });
   try {
     const chosen = only ? all.filter((p) => p.kind === only) : all;
@@ -1363,7 +1458,11 @@ async function main(argv, root, make = context, work = pieces) {
     const times = readJson(timesFile);
     const rows = [];
     for (const piece of chosen) {
-      const wanted = [...piece.select(changed)];
+      const picked = [...piece.select(changed)];
+      const wanted = picked.filter((unit) => !piece.unable?.(unit));
+      for (const unit of picked)
+        if (!wanted.includes(unit))
+          notHere.push({ label: unit, why: piece.unable(unit), blocks: false });
       if (!wanted.length) continue;
       const left = () => standing(piece, wanted);
       const name = (todo) =>
@@ -1427,6 +1526,10 @@ async function main(argv, root, make = context, work = pieces) {
       const todo = left();
       if (!todo.length) {
         already.push(label(todo));
+      } else if (piece.heavy && failed.length && !keepGoing) {
+        // Someone is waiting to hear: no long group starts, and the turn is let go.
+        skipped.push(label(todo));
+        release();
       } else if (piece.heavy && refused) {
         notHere.push({ label: label(todo), why: NO_LOCK, blocks: true });
       } else {
@@ -1440,6 +1543,12 @@ async function main(argv, root, make = context, work = pieces) {
         const { ok, passed: good } = await runPiece(piece, todo, sh);
         if (!unchanged()) {
           failed.push(`${label(todo)}: the tree changed while it ran`);
+          for (const rest of doing.slice(at + 1))
+            notHere.push({
+              label: rest.name(rest.left()),
+              why: "the tree had changed",
+              blocks: true
+            });
           break;
         }
         const units = readPasses();
@@ -1480,6 +1589,10 @@ async function main(argv, root, make = context, work = pieces) {
   list(
     "FAILED (fix all of them, then rerun; each line's command reruns one)",
     failed
+  );
+  list(
+    "Not run, as something above failed (--keep-going runs them all)",
+    skipped
   );
   list(
     "Not checked here",
@@ -1526,7 +1639,8 @@ async function main(argv, root, make = context, work = pieces) {
     finished: new Date().toISOString(),
     passed: [...passed, ...already],
     parts,
-    notChecked: notHere.map((n) => n.label)
+    notChecked: notHere.map((n) => n.label),
+    system: SYSTEM
   });
   console.log(
     `\nReady: ${commit} is recorded as passed. Push it with: npm run ready -- --push`
@@ -1546,7 +1660,9 @@ if (require.main === module) {
 
 module.exports = {
   VERSION,
+  versionOf,
   jestUnits,
+  editedTests,
   workerUnits,
   pieceWorkerUnits,
   staleInstall,

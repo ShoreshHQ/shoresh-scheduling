@@ -15,7 +15,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, it, mock } from "node:test";
 import { appCamps, testCamps } from "../app/camps.ts";
-import { buildApp, RESOURCES } from "../app/build.ts";
+import { buildApp, campSite, RESOURCES } from "../app/build.ts";
+import { STARTS_OVER } from "../app/door/shared/tab.ts";
 import { readWorkbook } from "../app/page/read-workbook.ts";
 
 const APP = path.resolve(import.meta.dirname, "../app");
@@ -176,4 +177,55 @@ describe("the addresses the page asks for", () => {
       }
     });
   }
+
+  it("each is there from a camp's own page, at its site's front, and stays inside it", async () => {
+    // A site that lives under a path (BASE_PATH): nothing the page asks for may climb out of it.
+    const front = "http://camp.example/try/";
+    const site = await campSite();
+    const [, id = ""] =
+      /\/v\/([0-9a-f]{12})\//.exec([...site.keys()].join()) ?? [];
+    const wanted = (all ??= await asked()).filter(
+      // The preview's alone: its made-up camps' files.
+      (one) => !one.startsWith("camps/")
+    );
+    assert.ok(wanted.length > 10, "the check looks at something");
+    for (const one of wanted) {
+      const address = (
+        one.startsWith("\0")
+          ? one.slice(1).replace(/^\.\.\//, "")
+          : `v/build-id-here/${one}`
+      ).replaceAll("build-id-here", id);
+      const { pathname } = new URL(address, front);
+      assert.ok(pathname.startsWith("/try/"), address);
+      const inside = pathname.slice("/try".length);
+      // A file, or a folder of files (the fonts'), as in the builds on disk above.
+      assert.ok(
+        site.has(inside) ||
+          [...site.keys()].some((one) => one.startsWith(`${inside}/`)),
+        `the page asks for ${address}, which the Worker doesn't carry`
+      );
+    }
+    for (const [address, content] of site) {
+      if (typeof content === "string") {
+        assert.ok(!content.includes("build-id-here"), address);
+        // One folder up from the page at the front is outside the site.
+        assert.ok(!content.includes("../v/"), address);
+      }
+    }
+  });
+
+  it("none of a camp's own files says it is made up, or starts over", async () => {
+    const said = [...(await campSite())].flatMap(([address, content]) =>
+      typeof content === "string" ? [[address, content] as const] : []
+    );
+    for (const [address, content] of said) {
+      for (const words of ["This camp is made up", STARTS_OVER]) {
+        assert.ok(!content.includes(words), `${address} says: ${words}`);
+      }
+    }
+    // Its About is there all the same.
+    assert.ok(
+      said.some(([, content]) => content.includes("The purpose of Shoresh is"))
+    );
+  });
 });

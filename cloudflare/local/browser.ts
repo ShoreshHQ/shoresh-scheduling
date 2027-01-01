@@ -6,6 +6,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
+import type { Width } from "../app/test/chrome.ts";
 import { startProgram, temporaryFolder } from "./program.ts";
 
 export const CHROMES = [
@@ -13,6 +14,15 @@ export const CHROMES = [
   "/usr/bin/google-chrome",
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 ];
+
+/**
+ * Chrome won't start as root with its sandbox on, and the cloud machine runs as root (CI-15). On
+ * the Mac and on GitHub's runners it keeps its sandbox. scripts/cloud-ready.js checks the same way.
+ */
+export const sandboxFlags = (): string[] =>
+  process.platform === "linux" && process.getuid?.() === 0
+    ? ["--no-sandbox"]
+    : [];
 
 type Fields = Record<string, unknown>;
 interface Message {
@@ -150,7 +160,7 @@ export class Page {
     await this.#send("Network.setExtraHTTPHeaders", { headers });
   }
 
-  async size(width: number, height: number): Promise<void> {
+  async size(width: Width, height: number): Promise<void> {
     await this.#send("Emulation.setDeviceMetricsOverride", {
       width,
       height,
@@ -384,6 +394,7 @@ export async function startBrowser(
     chrome,
     [
       "--headless=new",
+      ...sandboxFlags(),
       "--remote-debugging-port=0",
       `--user-data-dir=${profile}`,
       "--no-first-run",

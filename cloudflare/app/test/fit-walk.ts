@@ -10,13 +10,11 @@ import path from "node:path";
 import { describe } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { notYet } from "../../test/app-doors.ts";
-import { useChrome, type Chrome, type Size } from "./chrome.ts";
+import { useChrome, type Chrome, type Size, NARROWEST } from "./chrome.ts";
 import { weekOn } from "./week-screens.ts";
 import { menuGo } from "./menu-go.ts";
 
 export const DESK: Size = { width: 1440, height: 900 };
-/** The narrowest window there is (Greg: desktop only). */
-const NARROWEST: Size = { width: 768, height: 1024 };
 export const LEARNED = notYet(
   "LearnedController.getLearned",
   "LearnedController.getLearnedHistory"
@@ -27,7 +25,8 @@ export const PICTURES = process.env["PICTURES"] ?? "";
  * What does not fit on the screen as it is, read from the page itself, as a person sees it: a
  * button beside its field level with it, its words in the middle; no button standing on its own
  * under 32 px (the bar's items are the compact ones); everything in a bar on one line, a lone
- * arrow level with its box; a message that says what was done or refused read whole, not cut; and
+ * arrow level with its box; a refusal or an import's
+ * message read whole, cut neither across nor down (the two this walks are short; WEEK-6.4 lets a longer one end in "…"); and
  * no page wider than its window. It also says what it saw to check (saw): a check that found
  * nothing to look at has checked nothing, so each state says what it must hold (Hold) and a
  * state missing one fails.
@@ -115,7 +114,7 @@ export const FITS = `(() => {
   for (const el of items) {
     const lone = el.querySelector("svg");
     if (!lone || seen(el) || !shown(lone)) continue;
-    // Its words sit over a bar's arrows on a phone, so the box's middle is lifted by half its foot.
+    // Its words sit over a narrow bar's arrows, so the box's middle is lifted by half its foot.
     const lifted = middle(el) - parseFloat(getComputedStyle(el).paddingBottom) / 2;
     if (Math.abs(middle(lone) - lifted) > 3) {
       problems.push("an arrow is " + Math.round(middle(lone) - lifted) + " px off the middle of its box: " + named(el));
@@ -126,7 +125,7 @@ export const FITS = `(() => {
     const words = (note.shadowRoot || note).querySelector(".words");
     if (!words) {
       problems.push("a message has no words to read: " + named(note));
-    } else if (window.innerWidth <= 480 && words.scrollWidth > words.clientWidth + 1) {
+    } else if (words.scrollWidth > words.clientWidth + 1 || words.scrollHeight > words.clientHeight + 1) {
       problems.push("a message is cut: " + named(note));
     }
   }
@@ -239,20 +238,12 @@ export async function shot(
   }
 }
 
-export const menuRow = (page: Page) =>
-  page.getByRole("button", { name: /^Menu/ });
-/** To a screen by its menu, opened first where the page is narrow. */
+/** To a screen by its menu. */
 export async function to(page: Page, screen: string): Promise<void> {
-  if (await menuRow(page).isVisible()) {
-    await menuRow(page).click();
-  }
   await menuGo(page, screen);
   await page.waitForTimeout(500);
 }
 export async function toNamed(page: Page, name: string): Promise<void> {
-  if (await menuRow(page).isVisible()) {
-    await menuRow(page).click();
-  }
   const open = page.locator('c-menu [data-id="menu-open"]');
   if (await open.isVisible()) {
     await open.click();

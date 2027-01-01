@@ -1,8 +1,8 @@
 /** The camp's words, the terms and what is installed. */
-import { labelsOf } from "./words.ts";
-import { savingWords } from "./camp-words.ts";
+import { labelsOf } from "./shared/words.ts";
+import { savingWords } from "./shared/camp-words.ts";
 import type { Family } from "./door.ts";
-import type { Here } from "./here.ts";
+import type { Here } from "./shared/here.ts";
 
 export const settings = ({ camp }: Here): Family => {
   const saveWords = savingWords(camp);

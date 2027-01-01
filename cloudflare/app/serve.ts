@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
+import { KINDS } from "../build/page.ts";
 import { BUILT, buildApp } from "./build.ts";
 
 type Headed = Readonly<Record<string, string>>;
@@ -58,18 +59,6 @@ function squeeze(
 
 /** What Cloudflare squeezes on its way to a browser that opens it, unless told to change nothing. */
 const SQUEEZED = /^(?:text\/|application\/(?:json|wasm))/;
-
-const KINDS: Readonly<Record<string, string>> = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".json": "application/json",
-  ".wasm": "application/wasm",
-  ".txt": "text/plain; charset=utf-8",
-  ".csv": "text/csv; charset=utf-8",
-  ".woff2": "font/woff2",
-  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-};
 
 export async function serveApp(
   port = 0,

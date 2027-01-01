@@ -39,6 +39,28 @@ const LEARNED_LINE = {
 const ONLY_THE_SCHEDULE =
   "The answer is the schedule exactly as published in Shoresh, and nothing else: it holds no findings, checks, problems or locks (read them with read_week_checks), so anything this answer doesn't say, Shoresh didn't say.";
 
+// What a file's sheet and a given file hold: an input inside one that isn't listed is refused.
+const SHEET = {
+  type: "object",
+  properties: {
+    name: { type: "string" },
+    rows: {
+      type: "array",
+      items: { type: "array", items: { type: "string" } }
+    },
+    merges: { type: "array", items: { type: "object" } }
+  }
+};
+const GIVEN_FILE = {
+  type: "object",
+  properties: {
+    file_name: { type: "string" },
+    csv_text: { type: "string" },
+    sheets: { type: "array", items: SHEET },
+    pdf_path: { type: "string" }
+  }
+};
+
 /**
  * Reading a published schedule out (GET /v1/<api>?season=&week=). about: one sentence, put
  * before the answer, saying what the answer is.
@@ -208,7 +230,7 @@ function importFile(name, api, description, more = {}, required = []) {
           type: "array",
           description:
             "Or the file's sheets, each {name, rows}, each row a list of its cells as text.",
-          items: { type: "object" }
+          items: SHEET
         },
         answers: {
           type: "object",
@@ -239,7 +261,7 @@ function bringInChoicesFile() {
   const c = importFile(
     "import_choices",
     "import_choices",
-    "Import campers' elective choices. As the Elective Seats screen's Import Choices does: the first import starts the week's seats, later sheets import choices again. Each camper, their bunk and their choices in order are read with the screen's code. The review (without save) gives how many campers, new or already here, choices made by hand that are kept, and names Shoresh doesn't have yet, each at the answer the screen starts it at, with its seen; change a new name's answer only when the person wants it otherwise (ask them about anything the file doesn't make plain), then save. All or none; choices changed by hand are kept. This is how a person's AI imports campers, their bunks and their choices, from a file or from the person's own words: one camper's new or changed choices go as a sheet of that one camper (csv_text with their camper number when the camp uses them, their name exactly as Shoresh has it, their bunk and their choices in order). Campers not on the sheet keep their choices. A camper is matched by number, or by name when there is none, so if the review counts that camper as new, stop and ask the person: saving would add a second camper. When the review asks whether rows of one name are different campers, or which camper a row is, ask the person and answer with different_campers or which_camper.",
+    "Import campers' elective choices. As the Elective Seats screen's Import Choices does: the first import starts the week's seats, later sheets import choices again. Each camper, their bunk and their choices in order are read with the screen's code. The review (without save) gives how many campers, new or already here, choices made by hand that are kept, and names Shoresh doesn't have yet, each at the answer the screen starts it at, with its seen; show the person the new names and change an answer only if they want; once nothing waits, send the same file and answers with save: true and that seen. All or none; choices changed by hand are kept. This is how a person's AI imports campers, their bunks and their choices, from a file or from the person's own words: one camper's new or changed choices go as a sheet of that one camper (csv_text with their camper number when the camp uses them, their name exactly as Shoresh has it, their bunk and their choices in order). Campers not on the sheet keep their choices. A camper is matched by number, or by name when there is none, so if the review counts that camper as new, stop and ask the person: saving would add a second camper. When the review asks whether rows of one name are different campers, or which camper a row is, ask the person and answer with different_campers or which_camper.",
     {
       elective_set: {
         type: "string",
@@ -487,6 +509,15 @@ const LINKED_TIMES = (description) => ({
     additionalProperties: false
   }
 });
+// seen.times goes back as read_linked_choices gave it, its mark on a time block included.
+const READ_TIMES = LINKED_TIMES("");
+const AS_READ_TIMES = {
+  ...READ_TIMES,
+  items: {
+    ...READ_TIMES.items,
+    properties: { ...READ_TIMES.items.properties, note: { type: "string" } }
+  }
+};
 const LINKED_DIVISIONS = (description) => ({
   type: "array",
   description: `${description} Each is its name; when two programs have one by that name, { "name": "Juniors", "program": "Main" }.`,
@@ -1182,9 +1213,7 @@ const CAPABILITIES = [
                 "Who it applied to as read_linked_choices gave it: All, Only these or All except."
             },
             times: {
-              ...LINKED_TIMES(
-                "The time blocks it had as read_linked_choices gave them."
-              ),
+              ...AS_READ_TIMES,
               description:
                 "The time blocks it had as read_linked_choices gave them: one of these may be ticked back with times_on where the set no longer sits."
             }
@@ -2338,7 +2367,7 @@ const CAPABILITIES = [
     ...importFile(
       "import_list",
       "import_list",
-      "Import a list into one setup screen. As that screen's Import a List does: the rows are set against the season and reviewed exactly as the screen does, with its code (which column is which, questions such as whether two similar names are one thing, each difference to Keep or Change, new rows to add or leave out, what comes with the list because rows name it). Review, then save, as every import goes; send again until nothing is waiting. If the setup changed since the review, nothing is saved. undo_import undoes it. For divisions, groups, activities or any setup list; campers' choices and bunks go through import_choices.",
+      "Import a list into one setup screen. As that screen's Import a List does: the rows are set against the season and reviewed exactly as the screen does, with its code (which column is which, questions such as whether two similar names are one thing, each difference to Keep or Change, new rows to add or leave out, what comes with the list because rows name it). Send without save for the review, its questions and seen. Show the person each question and send again with their answers, never your own, until nothing is waiting; then send the same file and answers with save: true and that seen. All or none. If the setup changed since the review, nothing is saved. undo_import undoes it. For divisions, groups, activities or any setup list; campers' choices and bunks go through import_choices.",
       {
         list: {
           type: "string",
@@ -2378,7 +2407,7 @@ const CAPABILITIES = [
     ...importFile(
       "import_worksheet",
       "import_worksheet",
-      "Import the whole-camp worksheet. As Roots' Import Worksheet does: every sheet it knows (programs, divisions, groups, time blocks, location types, locations, staff, activities, fixed and recurring activities, weeks, the weeks things run in, camp words) reviewed together exactly as the screen does, with its code, then saved and undone together. Review, then save, as every import goes; send again until nothing is waiting. If the setup changed since the review, nothing is saved. undo_import undoes it."
+      "Import the whole-camp worksheet. As Roots' Import Worksheet does: every sheet it knows (programs, divisions, groups, time blocks, location types, locations, staff, activities, fixed and recurring activities, weeks, the weeks things run in, camp words) reviewed together exactly as the screen does, with its code, then saved and undone together. Send without save for the review, its questions and seen. Show the person each question and send again with their answers, never your own, until nothing is waiting; then send the same file and answers with save: true and that seen. All or none. If the setup changed since the review, nothing is saved. undo_import undoes it."
     )
   },
   {
@@ -2390,7 +2419,7 @@ const CAPABILITIES = [
     family: "imports",
     does: "lastYear",
     description:
-      "Import last year's schedule files. As Import Last Year does: set against the season and reviewed exactly as the screen does, with its code (each file's layout, questions such as which program a group is in or whether two similar names are one thing, answers filled in from the camp's steady patterns, locations the files name, what an earlier import added that these files lack, what comes in, last year's schedule kept as a version). Review, then save, as every import goes; a question that can wait may be left open: it waits on Roots, as Add does. If the setup, a week's schedule or the special days changed since the review, nothing is saved. undo_import undoes it. A schedule PDF (a page per group or per day) goes as {file_name, pdf_path}, never retyped: each page's table is read as a sheet, as from Excel. The review then lists what the PDF doesn't make plain (a box filled in with no words, words hidden in a box's colour, a box not lined up with the times): tell the person each as said, before saving, and fill none in yourself; they can change those cells afterwards. A scanned PDF (a picture) can't be read: say so, and ask for the file the schedule was made in.",
+      "Import last year's schedule files. As Import Last Year does: set against the season and reviewed exactly as the screen does, with its code (each file's layout, questions such as which program a group is in or whether two similar names are one thing, answers filled in from the camp's steady patterns, locations the files name, what an earlier import added that these files lack, what comes in, last year's schedule kept as a version). Send without save for the review, its questions and seen. Show the person each question and send again with their answers, never your own, until nothing is waiting (a question that can wait may be left open: it waits on Roots, as Add does); then send the same file and answers with save: true and that seen. All or none. If the setup, a week's schedule or the special days changed since the review, nothing is saved. undo_import undoes it. A schedule PDF (a page per group or per day) goes as {file_name, pdf_path}, never retyped: each page's table is read as a sheet, as from Excel. The review then lists what the PDF doesn't make plain (a box filled in with no words, words hidden in a box's colour, a box not lined up with the times): tell the person each as said, before saving, and fill none in yourself; they can change those cells afterwards. A scanned PDF (a picture) can't be read: say so, and ask for the file the schedule was made in.",
     inputSchema: {
       type: "object",
       properties: {
@@ -2399,7 +2428,7 @@ const CAPABILITIES = [
           type: "array",
           description:
             "The files, each {file_name, csv_text}, {file_name, sheets: [{name, rows, merges}]} or {file_name, pdf_path}, every row a list of its cells as text as the sheet shows them (merges as Excel's merged ranges, if any); pdf_path is where a PDF is on this computer, read here.",
-          items: { type: "object" }
+          items: GIVEN_FILE
         },
         layouts: {
           type: "object",
@@ -2476,7 +2505,7 @@ const CAPABILITIES = [
           type: "array",
           description:
             "The file's sheets, each {name, rows, merges}, every row a list of its cells as text (merges as Excel's merged ranges, so a cell that runs down carries on).",
-          items: { type: "object" }
+          items: SHEET
         },
         replace_edited: {
           type: "boolean",

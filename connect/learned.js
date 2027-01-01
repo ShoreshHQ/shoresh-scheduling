@@ -131,7 +131,7 @@ async function forgetPattern(capability, input, { read, send, answer, load }) {
  * The remembered answer the AI named by its line, as read_learned_answers works the lines out
  * (API-1.150), found as every name is (API-1.25: with its date or without it, spelled exactly so
  * first): { line } or { refusal }, said as every name is (API-1.182). Shoresh's own Id stays
- * between the connector and Salesforce.
+ * between the connector and the camp.
  */
 async function answerLine(input, { read, answer, load }) {
   const fields = input.season !== undefined ? { season: input.season } : {};
@@ -162,7 +162,7 @@ async function answerLine(input, { read, answer, load }) {
     : { line: found.item };
 }
 
-/** What Salesforce is sent for an answer named by its line: its own Id, never shown. */
+/** What the camp is sent for an answer named by its line: its own Id, never shown. */
 function sentFor(input, line) {
   const sent = { ...input, answer_id: line.answer.id };
   delete sent.line;

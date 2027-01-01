@@ -497,6 +497,38 @@ describe("c-editable-table", () => {
       expect(field(element, 2, "StartTime__c").value).toBe("13:30:00.000");
     });
 
+    it("CORE-6.44: a new row read again before its own answer comes (a kept save) shows once", async () => {
+      const element = render({
+        columns: COLUMNS,
+        rows: ROWS,
+        newRowDefaults: { PartOfDay__c: "Morning" }
+      });
+      const sent = listen(element);
+      await flush();
+      change(field(element, 2, "Name"), "Swim");
+      change(field(element, 2, "StartTime__c"), "13:30:00.000");
+      await flush();
+      allValid(element);
+      press(field(element, 2, "Name"), "Enter");
+      await flush();
+      element.rows = packaged({
+        rows: [
+          ...ROWS,
+          {
+            Id: "a3",
+            Name: "Swim",
+            StartTime__c: 48600000,
+            PartOfDay__c: "Morning",
+            SortOrder__c: 3
+          }
+        ]
+      }).rows;
+      await flush();
+      sent[0].onSaved({ id: "a3", changed: [] });
+      await flush();
+      expect(rows(element).length).toBe(4);
+    });
+
     it("is locked while it is being added, so fast entry adds each row once", async () => {
       const element = render({ columns: COLUMNS, rows: ROWS });
       const sent = listen(element);
@@ -1790,6 +1822,28 @@ describe("c-editable-table", () => {
       expect(sent).toHaveLength(1);
     });
 
+    it("CORE-6.44: a new row done but not shown adds no row without an Id, and the blank row is emptied", async () => {
+      const element = render({ columns: COLUMNS, rows: ROWS });
+      const sent = listen(element);
+      await flush();
+      change(field(element, 2, "Name"), "Carpool");
+      change(field(element, 2, "StartTime__c"), "09:00");
+      await flush();
+      allValid(element);
+      addButton(element).click();
+      await flush();
+      expect(typeof sent[0].onDoneUnshown).toBe("function");
+      sent[0].onDoneUnshown();
+      sent[0].onDone();
+      await flush();
+      // Only the rows there were, then the blank row, empty: nothing to edit into a second one.
+      expect(field(element, 2, "Name").value || "").toBe("");
+      expect(field(element, 3, "Name")).toBeUndefined();
+      addButton(element).click();
+      await flush();
+      expect(sent).toHaveLength(1);
+    });
+
     describe("CORE-6.25: a new row with no answer, once the screen has read what is there", () => {
       const typeAndAdd = async (element, name) => {
         change(field(element, 2, "Name"), name);
@@ -1834,6 +1888,11 @@ describe("c-editable-table", () => {
       it("made, kept by Salesforce without the space typed after it", async () => {
         const list = [...ROWS, { ...ROWS[0], Id: "new1", Name: "Carpool" }];
         expect(blankName(await unsure("Carpool ", { list }), 3)).toBe("");
+      });
+
+      it("CORE-6.44: made, kept by Salesforce with the spaces inside it made one", async () => {
+        const list = [...ROWS, { ...ROWS[0], Id: "new1", Name: "Free Swim" }];
+        expect(blankName(await unsure("Free  Swim", { list }), 3)).toBe("");
       });
 
       it("a row of that name that was there before isn't it: its words come back", async () => {

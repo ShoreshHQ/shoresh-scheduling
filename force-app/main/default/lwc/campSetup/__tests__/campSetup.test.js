@@ -1,5 +1,6 @@
 import { createElement } from "lwc";
 import CampSetup from "c/campSetup";
+import { DONE_UNSHOWN } from "c/errors";
 import { FIELD as SCHEMA_FIELD } from "c/schema";
 import { numberedDay, setDayNaming } from "c/dayNames";
 import { answerAsk, openQuestion } from "test-support/ask";
@@ -934,6 +935,35 @@ describe("c-camp-setup", () => {
       expect(saveActivityDetails).not.toHaveBeenCalled();
       expect(q(element, '[data-id="error"]').textContent).toContain(
         "That activity is no longer there."
+      );
+    });
+
+    it("CORE-6.44: details that break on someone else's change, which saved nothing, are said as not saved, never Done", async () => {
+      jest.spyOn(console, "error").mockImplementation(() => {});
+      const element = await renderWith();
+      await openScreen(element, "activities");
+      saveWhenItRuns.mockResolvedValueOnce(
+        nsRecord({ theirOffTimes: [{ weekday: "Monday" }] })
+      );
+      q(element, "c-activity-details").dispatchEvent(
+        new CustomEvent("save", {
+          detail: {
+            activityId: "a1",
+            offTimes: [],
+            seen: () => [],
+            onSaved: () => {
+              throw new TypeError("broke");
+            },
+            onFailure: jest.fn(),
+            shown: () => true
+          }
+        })
+      );
+      await flush();
+      await flush();
+      console.error.mockRestore();
+      expect(q(element, '[data-id="error"]').textContent).toMatch(
+        /^Activity details not saved\. Try again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
       );
     });
 
@@ -2641,6 +2671,74 @@ describe("c-camp-setup", () => {
       expect(q(element, '[data-error="season-name"]')).toBeNull();
     });
 
+    it("CORE-6.44: a season field done but not shown is not left to send again, and no Done line sits under it", async () => {
+      const element = await renderSeason();
+      saveRow.mockRejectedValueOnce({
+        body: {
+          message: DONE_UNSHOWN,
+          exceptionType: "System.AuraHandledException"
+        }
+      });
+      typeSeason(element, "name", "Day camp 2026");
+      leaveSeason(element, "name");
+      await flush();
+      await flush();
+      expect(q(element, '[data-error="season-name"]')).toBeNull();
+      leaveSeason(element, "name");
+      await flush();
+      expect(saveRow).toHaveBeenCalledTimes(1);
+    });
+
+    it("CORE-6.44: a season field done but not shown, read again, is a saved one: Saved shown once", async () => {
+      const element = await renderSeason();
+      saveRow.mockRejectedValueOnce({
+        body: {
+          message: DONE_UNSHOWN,
+          exceptionType: "System.AuraHandledException"
+        }
+      });
+      typeSeason(element, "name", "Day camp 2026");
+      leaveSeason(element, "name");
+      await flush();
+      await flush();
+      // One saved() shows "Saved"; a second in a row shows it with a trailing space.
+      expect(seasonMark(element).textContent).toBe("✓ Saved");
+    });
+
+    it("CORE-6.44: a season field done but not shown never marks the season picked since as saved", async () => {
+      const element = await renderSeason();
+      let answer;
+      saveRow.mockImplementationOnce(
+        () =>
+          new Promise((resolve, reject) => {
+            answer = reject;
+          })
+      );
+      typeSeason(element, "name", "Day camp 2026");
+      leaveSeason(element, "name");
+      await flush();
+      getSeasonSetup.mockResolvedValue(
+        nsRecord(
+          setupWith({ season: { ...SEASON, Id: "s2", Name: "Winter 2027" } })
+        )
+      );
+      q(element, '[data-id="season-picker"]').dispatchEvent(
+        new CustomEvent("change", { detail: { value: "s2" } })
+      );
+      await flush();
+      answer({
+        body: {
+          message: DONE_UNSHOWN,
+          exceptionType: "System.AuraHandledException"
+        }
+      });
+      await flush();
+      await flush();
+      const mark = q(element, 'c-saved-mark[data-id="season-saved"]');
+      const shown = mark && mark.shadowRoot.querySelector('[data-id="saved"]');
+      expect(shown ? shown.textContent : "").not.toMatch(/Saved/);
+    });
+
     // CORE-6.30 (review of #648): a refusal that answers after another season is shown never
     // changes what that season's box compares with.
     it("CORE-6.30: a late refusal for one season doesn't change what the next season's box saw", async () => {
@@ -3633,6 +3731,7 @@ describe("c-camp-setup", () => {
         extras: { weeksOff: [], weeksBackOn: [] },
         ...fields,
         onSaved: note("saved"),
+        onDoneUnshown: note("doneUnshown"),
         onFailure: note("failure"),
         onUnknown: note("unknown"),
         onRead: note("read"),
@@ -3968,7 +4067,7 @@ describe("c-camp-setup", () => {
       // A new row may have been made: the table isn't given it back to send again.
       expect(calls).toEqual(["unknown", "read", "done"]);
       expect(q(element, '[data-id="error"]').textContent.trim()).toMatch(
-        /^Shoresh can't tell whether "Swim" was saved\. The list is read again: check it before adding it again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+        /^Shoresh can't tell whether "Swim" was saved\. Check the list before adding it again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
       );
     } finally {
       console.error.mockRestore();
@@ -3992,7 +4091,7 @@ describe("c-camp-setup", () => {
     await flush();
     expect(calls).toEqual(["saved", "done"]);
     expect(q(element, '[data-id="error"]').textContent.trim()).toBe(
-      "Done, but the screen couldn't show it yet. Reload the page."
+      DONE_UNSHOWN
     );
   });
 
@@ -4138,7 +4237,7 @@ describe("c-camp-setup", () => {
     undoImport.mockResolvedValue({ removed: 1, restored: 0, kept: [] });
     const element = await render();
     getSeasonSetup.mockRejectedValue({ body: { message: "Offline." } });
-    const done = "Done, but the screen couldn't show it yet. Reload the page.";
+    const done = DONE_UNSHOWN;
     q(element, 'c-editable-table[data-id="locations"]').dispatchEvent(
       new CustomEvent("delete", { detail: { recordId: "l1", name: "Pool" } })
     );
@@ -4333,6 +4432,53 @@ describe("c-camp-setup", () => {
 
   // CORE-6.31 (architecture review 2026-11-30 #4): the fix saved last write wins, outside the row
   // queue.
+  it("CORE-6.44: a Needs a look fix done but not shown, read again, is a saved one: Saved said once", async () => {
+    getCamps.mockResolvedValue(nsRecord([CAMP]));
+    getSeasons.mockResolvedValue(nsRecord([SEASON]));
+    getSeasonSetup.mockResolvedValue(
+      nsRecord(
+        setupWith({
+          programs: [
+            {
+              program: { Id: "p1", Name: "Main", Monday__c: true },
+              timeBlocks: [
+                { Id: "t1", Name: "Period 1" },
+                { Id: "t9", Name: "Snack" },
+                { Id: "t2", Name: "Period 2" }
+              ],
+              divisions: [],
+              fixedActivities: [
+                {
+                  Id: "f1",
+                  Name: "Rest",
+                  TimeBlock__c: "t1",
+                  Length__c: 2,
+                  LastTimeBlock__c: "t2"
+                }
+              ]
+            }
+          ]
+        })
+      )
+    );
+    saveRow.mockRejectedValueOnce({
+      body: {
+        message: DONE_UNSHOWN,
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    const element = await render();
+    await openScreen(element, "fixedActivities");
+    const toasts = [];
+    element.addEventListener("lightning__showtoast", (e) => toasts.push(e));
+    element.shadowRoot
+      .querySelectorAll('[data-id="problem-action"]')[1]
+      .click();
+    await flush();
+    await flush();
+    expect(toasts.map((t) => t.detail.title)).toEqual(["Saved."]);
+  });
+
   it("CORE-6.31: a Needs a look fix changed by someone else since saves nothing and says so", async () => {
     getCamps.mockResolvedValue(nsRecord([CAMP]));
     getSeasons.mockResolvedValue(nsRecord([SEASON]));
@@ -4611,7 +4757,7 @@ describe("c-camp-setup", () => {
       await flush();
       expect(q(element, "c-same-location")).toBeNull();
       expect(q(element, '[data-id="error"]').textContent.trim()).toContain(
-        "Done, but the screen couldn't show it yet. Reload the page."
+        DONE_UNSHOWN
       );
     });
 
@@ -4786,6 +4932,156 @@ describe("c-camp-setup", () => {
       saveRow.mockReset();
     });
 
+    it("CORE-6.44: a program's days kept with no answer of its own stay done but not shown, though read again: the Done line says to look", async () => {
+      const element = await renderWith();
+      const table = q(element, 'c-editable-table[data-id="programs"]');
+      saveRow.mockRejectedValueOnce({
+        body: {
+          message: DONE_UNSHOWN,
+          exceptionType: "System.AuraHandledException"
+        }
+      });
+      const reads = getSeasonSetup.mock.calls.length;
+      const { detail, calls } = rowSave({
+        record: { sobjectType: "Program__c", Id: "p1", Saturday__c: true }
+      });
+      table.dispatchEvent(
+        new CustomEvent("save", { detail: nsRecord(detail) })
+      );
+      await flush();
+      await flush();
+      // Only its own answer says whether weeks moved with the days.
+      expect(calls).toEqual(["doneUnshown", "done"]);
+      expect(getSeasonSetup.mock.calls.length).toBe(reads + 1);
+      expect(q(element, '[data-id="error"]').textContent).toMatch(
+        /^Done, but the screen couldn't show it yet\. Reload the page\./
+      );
+      saveRow.mockReset();
+    });
+
+    it("CORE-6.44: a program's days kept with the save's own answer, read again, are a saved one", async () => {
+      const element = await renderWith();
+      const table = q(element, 'c-editable-table[data-id="programs"]');
+      saveRow.mockRejectedValueOnce({
+        doneUnshown: true,
+        cause: { body: { message: "Disconnected or Canceled" } },
+        answer: { id: "p1", changed: [] }
+      });
+      const { detail, calls } = rowSave({
+        record: { sobjectType: "Program__c", Id: "p1", Saturday__c: true }
+      });
+      table.dispatchEvent(
+        new CustomEvent("save", { detail: nsRecord(detail) })
+      );
+      await flush();
+      await flush();
+      expect(calls).toEqual(["saved", "done"]);
+      expect(q(element, '[data-id="error"]')).toBeNull();
+      saveRow.mockReset();
+    });
+
+    it("CORE-6.44: a new row done but not shown with the save's own answer, read again, is a saved one with its Id", async () => {
+      const element = await renderWith();
+      const table = q(element, 'c-editable-table[data-id="programs"]');
+      saveRow.mockRejectedValueOnce({
+        doneUnshown: true,
+        cause: { body: { message: "Disconnected or Canceled" } },
+        answer: { id: "p9", changed: [] }
+      });
+      const { detail, calls } = rowSave({
+        record: { sobjectType: "Program__c", Name: "Teens" }
+      });
+      table.dispatchEvent(
+        new CustomEvent("save", { detail: nsRecord(detail) })
+      );
+      await flush();
+      await flush();
+      expect(calls).toEqual(["saved", "done"]);
+      expect(detail.onSaved.mock.calls[0][0]).toMatchObject({ id: "p9" });
+      expect(q(element, '[data-id="error"]')).toBeNull();
+      saveRow.mockReset();
+    });
+
+    it("CORE-6.44: a new row done but not shown with no answer of its own stays done but not shown, though read again", async () => {
+      const element = await renderWith();
+      const table = q(element, 'c-editable-table[data-id="programs"]');
+      saveRow.mockRejectedValueOnce({
+        doneUnshown: true,
+        cause: { body: { message: "Disconnected or Canceled" } }
+      });
+      const reads = getSeasonSetup.mock.calls.length;
+      const { detail, calls } = rowSave({
+        record: { sobjectType: "Program__c", Name: "Teens" }
+      });
+      table.dispatchEvent(
+        new CustomEvent("save", { detail: nsRecord(detail) })
+      );
+      await flush();
+      await flush();
+      expect(calls).toEqual(["doneUnshown", "done"]);
+      expect(getSeasonSetup.mock.calls.length).toBe(reads + 1);
+      expect(saveRow).toHaveBeenCalledTimes(1);
+      expect(q(element, '[data-id="error"]').textContent).toMatch(
+        /^Done, but the screen couldn't show it yet\. Reload the page\./
+      );
+      saveRow.mockReset();
+    });
+
+    it("CORE-6.44: a table that breaks on someone else's change, which saved nothing, is never told Done", async () => {
+      jest.spyOn(console, "error").mockImplementation(() => {});
+      const element = await renderWith();
+      const table = q(element, 'c-editable-table[data-id="programs"]');
+      saveRow.mockResolvedValueOnce(
+        nsRecord({ id: null, changed: ["Name"], theirs: { Name: "Other" } })
+      );
+      const { detail } = rowSave({
+        record: { sobjectType: "Program__c", Id: "p1", Name: "A" }
+      });
+      detail.onSaved = () => {
+        throw new TypeError("broke");
+      };
+      table.dispatchEvent(
+        new CustomEvent("save", { detail: nsRecord(detail) })
+      );
+      await flush();
+      await flush();
+      console.error.mockRestore();
+      expect(q(element, '[data-id="error"]').textContent).toMatch(
+        /^Programs not saved\. Try again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      );
+      saveRow.mockReset();
+    });
+
+    it("CORE-6.44: done but not shown whose read fails too keeps the Done line, and nothing is sent again", async () => {
+      const element = await renderWith();
+      const table = q(element, 'c-editable-table[data-id="programs"]');
+      saveRow.mockRejectedValueOnce({
+        body: {
+          message: DONE_UNSHOWN,
+          exceptionType: "System.AuraHandledException"
+        }
+      });
+      getSeasonSetup.mockRejectedValueOnce({
+        body: { message: "Disconnected or Canceled" }
+      });
+      jest.spyOn(console, "error").mockImplementation(() => {});
+      const { detail, calls } = rowSave({
+        record: { sobjectType: "Program__c", Id: "p1", Saturday__c: true }
+      });
+      table.dispatchEvent(
+        new CustomEvent("save", { detail: nsRecord(detail) })
+      );
+      await flush();
+      await flush();
+      console.error.mockRestore();
+      expect(calls).toEqual(["doneUnshown", "done"]);
+      expect(saveRow).toHaveBeenCalledTimes(1);
+      expect(q(element, '[data-id="error"]').textContent).toMatch(
+        /^Done, but the screen couldn't show it yet\. Reload the page\./
+      );
+      saveRow.mockReset();
+    });
+
     it("an activity's details open from its row's Details, and Close goes back to that button", async () => {
       const element = await renderWith(
         setupWith({
@@ -4853,6 +5149,36 @@ describe("c-camp-setup", () => {
       ]);
       expect(first.onSaved).toHaveBeenCalled();
       expect(second.onFailure).toHaveBeenCalledWith("No.");
+      expect(toasts).toEqual([]);
+    });
+
+    it("CORE-6.44: an activity details field done but not shown, read again, is a saved one: heard once, no toast", async () => {
+      saveActivityDetails.mockRejectedValueOnce({
+        body: {
+          message: DONE_UNSHOWN,
+          exceptionType: "System.AuraHandledException"
+        }
+      });
+      const element = await renderWith(
+        setupWith({ activities: [{ Id: "a1", Name: "Archery" }] })
+      );
+      const toasts = [];
+      element.addEventListener("lightning__showtoast", (e) => toasts.push(e));
+      const first = { onSaved: jest.fn(), onFailure: jest.fn() };
+      const rules = nsRecord({ sobjectType: "Activity__c", Id: "a1" });
+      q(element, "c-activity-details").dispatchEvent(
+        new CustomEvent("save", {
+          detail: {
+            rules,
+            seen: () => ({ seen: rules, seenWho: ["g1"] }),
+            ...first
+          }
+        })
+      );
+      await flush();
+      await flush();
+      expect(first.onSaved).toHaveBeenCalledTimes(1);
+      expect(first.onFailure).not.toHaveBeenCalled();
       expect(toasts).toEqual([]);
     });
 
@@ -5888,7 +6214,7 @@ describe("c-camp-setup", () => {
       );
       await flush();
       expect(q(element, '[data-id="error"]').textContent.trim()).toBe(
-        "Done, but the screen couldn't show it yet. Reload the page."
+        DONE_UNSHOWN
       );
     });
 
@@ -5941,7 +6267,7 @@ describe("c-camp-setup", () => {
       await flush();
       await flush();
       expect(q(element, '[data-id="error"]').textContent.trim()).toBe(
-        "Done, but the screen couldn't show it yet. Reload the page."
+        DONE_UNSHOWN
       );
     });
 
@@ -6060,7 +6386,7 @@ describe("c-camp-setup", () => {
       );
       await flush();
       expect(q(element, '[data-id="error"]').textContent.trim()).toBe(
-        "Done, but the screen couldn't show it yet. Reload the page."
+        DONE_UNSHOWN
       );
     });
 
@@ -6990,8 +7316,7 @@ describe("a change on one screen shows on the others", () => {
   // Review 2026-11-25 (wave 2): these re-reads swallowed a failure, so the tables kept the old
   // season with no word.
   describe("WEEK-6.11: a season read again that fails is said", () => {
-    const REFRESH =
-      "Done, but the screen couldn't show it yet. Reload the page.";
+    const REFRESH = DONE_UNSHOWN;
     const error = (element) =>
       q(element, '[data-id="error"]')?.textContent.trim();
     const readFails = () =>

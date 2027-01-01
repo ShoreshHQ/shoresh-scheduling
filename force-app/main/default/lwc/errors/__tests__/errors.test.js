@@ -8,6 +8,7 @@ import {
   reasonOf,
   refusal,
   doneButUnshown,
+  isDoneUnshown,
   saidWithCode,
   saveFailed,
   saveRefusedBecause,
@@ -449,6 +450,63 @@ describe("saveFailed (CORE-6.25)", () => {
         ours('"Bunk 3": That name is already used. Pick another.')
       )
     ).toBe('"Bunk 3": That name is already used. Pick another.');
+  });
+});
+
+describe("done but not shown is never said as not done (CORE-6.44)", () => {
+  const DONE = {
+    body: {
+      message: "Done, but the screen couldn't show it yet. Reload the page.",
+      exceptionType: "System.AuraHandledException"
+    }
+  };
+  it("CORE-6.44: saveFailed and saveRefusedBecause say only the Done line", () => {
+    expect(saveFailed("Week 1 wasn't rebuilt.", DONE)).toBe(
+      "Done, but the screen couldn't show it yet. Reload the page."
+    );
+    expect(saveRefusedBecause("Week 1 wasn't rebuilt.", DONE)).toBe(
+      "Done, but the screen couldn't show it yet. Reload the page."
+    );
+  });
+  it("CORE-6.44: a refusal that only starts with Done, a camp's name, is a refusal", () => {
+    const named = {
+      body: {
+        message: "Done Day is already used. Pick another.",
+        exceptionType: "System.AuraHandledException"
+      }
+    };
+    expect(isDoneUnshown(named)).toBe(false);
+    expect(isDoneUnshown(DONE)).toBe(true);
+  });
+});
+
+describe("the online door's done-but-unshown answer (CORE-6.44)", () => {
+  // door/shared/errors.ts shownAfter: kept, then the read back failed.
+  const DOOR = { doneUnshown: true };
+  const DONE_LINE =
+    "Done, but the screen couldn't show it yet. Reload the page.";
+  it("CORE-6.44: the door's flag alone is done but not shown, said as done everywhere", () => {
+    expect(isDoneUnshown(DOOR)).toBe(true);
+    expect(reasonOf(DOOR)).toBe(DONE_LINE);
+    expect(errorMessage(DOOR)).toBe(DONE_LINE);
+    expect(failed("Week 1 wasn't rebuilt.", DOOR)).toBe(DONE_LINE);
+    expect(saveFailed("Week 1 wasn't rebuilt.", DOOR)).toBe(DONE_LINE);
+    expect(saveRefusedBecause("Week 1 wasn't rebuilt.", DOOR)).toBe(DONE_LINE);
+  });
+  it("CORE-6.44: the door's done answer keeps the support code of what stopped the read", () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    const door = { doneUnshown: true, cause: new Error("read back broke") };
+    const withCode =
+      /^Done, but the screen couldn't show it yet\. Reload the page\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/;
+    [
+      reasonOf(door),
+      errorMessage(door),
+      failed("Week 1 wasn't rebuilt.", door),
+      saveFailed("Week 1 wasn't rebuilt.", door),
+      saveRefusedBecause("Week 1 wasn't rebuilt.", door),
+      doneButUnshown(door)
+    ].forEach((said) => expect(said).toMatch(withCode));
+    console.error.mockRestore();
   });
 });
 

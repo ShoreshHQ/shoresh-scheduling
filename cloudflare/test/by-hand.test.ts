@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { refused } from "../../screens/records/failure.ts";
 import type { Day, HandEdit } from "../../screens/records/records.ts";
+import { DONE_UNSHOWN } from "../../screens/week/failures.ts";
 import type { HandAction } from "../../screens/week/open-week.ts";
 import {
   CHUGIM,
@@ -35,6 +36,8 @@ const cell = (
   timeBlock: `b${String(b)}`
 });
 type At = ReturnType<typeof cell>;
+/** The cell(0, 0) above, as the menu says it. */
+const FIRST_CELL = "Bunk 1 · Monday · Period 1";
 
 const NAMES: Readonly<Record<string, { kind: "A" | "E"; id: string }>> = {
   Swim: { kind: "A", id: "swim" },
@@ -388,11 +391,7 @@ describe("a week two people built the same", () => {
     records.unreadable = true;
     await mine.saveAgain();
     assert.deepEqual(mine.can, ["reload"]);
-    assert.equal(
-      mine.said,
-      "Done, but the screen couldn't show it yet. Reload the page.",
-      "CORE-6.25"
-    );
+    assert.equal(mine.said, DONE_UNSHOWN, "CORE-6.25");
     records.unreadable = false;
     await mine.reload();
     assert.notEqual(mine.now.byHand, null);
@@ -623,7 +622,7 @@ describe("Undo and Redo", () => {
     screen.is(0, "Swim+, , , , ");
     await screen.do(place(cell(0, 0), null));
     screen.is(0, ", , , , ");
-    await screen.lock(cell(0, 0), "Lock Bunk 1 · Monday · Period 1");
+    await screen.lock(cell(0, 0), `Lock ${FIRST_CELL}`);
     await screen.do(undo);
     screen.is(0, "Swim*+, , , , ");
   });
@@ -675,7 +674,7 @@ describe("Undo and Redo", () => {
   it("an Undo passes a lock put on the change's own cells since", async () => {
     const screen = await opened();
     await screen.do(place(cell(0, 0), null));
-    await screen.lock(cell(0, 0), "Lock Bunk 1 · Monday · Period 1");
+    await screen.lock(cell(0, 0), `Lock ${FIRST_CELL}`);
     await screen.do(undo);
     screen.is(0, "Swim*, , Lunch, Hike, ^");
   });
@@ -917,8 +916,6 @@ describe("changes made faster than they save", () => {
 });
 
 describe("a save done whose answer the page can't read", () => {
-  const DONE = "Done, but the screen couldn't show it yet. Reload the page.";
-
   it("a change by hand: says it was done, keeps it on screen, and only Reload is offered for it (CORE-6.25)", async () => {
     const screen = await opened();
     screen.records.next.push("unshown");
@@ -926,7 +923,7 @@ describe("a save done whose answer the page can't read", () => {
     await screen.do(place(cell(0, 1), "Art"));
     assert.deepEqual(screen.now.said, {
       tone: "problem",
-      words: DONE,
+      words: DONE_UNSHOWN,
       needsFreshPage: true
     });
     assert.equal(screen.shows(0), "Swim, Art, Lunch, Hike, ^");
@@ -946,7 +943,7 @@ describe("a save done whose answer the page can't read", () => {
     screen.records.letGo(true);
     await last;
     assert.equal(screen.records.sent.length, 3);
-    assert.equal(screen.said, DONE, "said once");
+    assert.equal(screen.said, DONE_UNSHOWN, "said once");
     assert.deepEqual(
       [0, 1, 2].map((g) => screen.shows(g)),
       [
@@ -974,7 +971,7 @@ describe("a save done whose answer the page can't read", () => {
     assert.equal(screen.records.sent.length, 1);
     assert.equal(
       screen.said,
-      `${DONE} Bunk 1 · Monday · Period 2 wasn't locked: the week couldn't be read again. Reload the page and try again.`
+      `${DONE_UNSHOWN} Bunk 1 · Monday · Period 2 wasn't locked: the week couldn't be read again. Reload the page and try again.`
     );
   });
 
@@ -1001,7 +998,7 @@ describe("a save done whose answer the page can't read", () => {
       }
       screen.records.next.push("unshown");
       await screen.do(place(cell(0, 1), "Archery"));
-      assert.equal(screen.said, DONE);
+      assert.equal(screen.said, DONE_UNSHOWN);
       assert.equal(screen.now.byHand?.undo, SWIM_BUNK_2);
       await screen.do(undo);
       assert.equal(screen.now.byHand.undo, null);
@@ -1009,6 +1006,122 @@ describe("a save done whose answer the page can't read", () => {
       screen.is(1, "Art, , Lunch, , ");
     });
   }
+
+  it("an earlier step on other cells stays undoable, even one before a step that isn't (LOCK-5.2)", async () => {
+    const screen = await opened();
+    await screen.do(place(cell(1, 1), "Swim"));
+    await screen.do(place(cell(0, 1), "Art"));
+    screen.records.next.push("unshown");
+    await screen.do(place(cell(0, 1), "Archery"));
+    assert.equal(screen.now.byHand?.undo, SWIM_BUNK_2);
+    await screen.do(undo);
+    assert.equal(screen.now.byHand.undo, null);
+    screen.is(0, "Swim, Archery+, Lunch, Hike, ^");
+    screen.is(1, "Art, , Lunch, , ");
+  });
+
+  it("a step that reaches its cell only through another that does isn't undoable (LOCK-5.2)", async () => {
+    const screen = await opened();
+    await screen.do(place(cell(2, 1), "Art"));
+    await screen.do(place(cell(1, 1), "Swim"));
+    await screen.do(move(cell(1, 1), cell(0, 1)));
+    screen.records.next.push("unshown");
+    await screen.do(place(cell(0, 1), "Art"));
+    assert.equal(
+      screen.now.byHand?.undo,
+      "Placed Art · Bunk 3 · Monday · Period 2"
+    );
+    await screen.do(undo);
+    assert.equal(screen.now.byHand.undo, null);
+  });
+
+  it("an edit behind it that the week can't be read for is refused without blaming anyone (CORE-6.25)", async () => {
+    const screen = await opened();
+    screen.records.hold();
+    screen.records.next.push("unshown");
+    screen.records.unreadable = true;
+    void screen.do(place(cell(0, 1), "Art"));
+    void screen.do(undo);
+    const last = screen.do(place(cell(0, 1), "Archery"));
+    screen.records.letGo(true);
+    await last;
+    assert.equal(screen.records.sent.length, 2);
+    assert.equal(
+      screen.said,
+      `${DONE_UNSHOWN} Undo wasn't made. Your change wasn't saved: Placed Archery · Bunk 1 · Monday · Period 2. Shoresh can't tell what the week holds now. Reload the page and try again.`
+    );
+    assert.deepEqual(screen.can, ["reload"]);
+  });
+
+  it("an edit behind a dropped Undo, refused on the week as read, is not asked about as another's (CORE-6.25)", async () => {
+    const screen = await opened();
+    screen.records.hold();
+    screen.records.next.push("unshown");
+    void screen.do(place(cell(0, 1), "Art"));
+    void screen.do(undo);
+    const last = screen.do(place(cell(0, 1), "Archery"));
+    screen.records.letGo(true);
+    await last;
+    assert.equal(screen.records.sent.length, 2);
+    assert.equal(screen.now.byHand?.question, null);
+    assert.equal(
+      screen.said,
+      `${DONE_UNSHOWN} Undo wasn't made. Your change wasn't made: Placed Archery · Bunk 1 · Monday · Period 2. The week is shown as it is now.`
+    );
+    assert.equal(screen.shows(0), "Swim, Art, Lunch, Hike, ^");
+    assert.deepEqual(screen.can, ["reload"]);
+  });
+
+  for (const when of ["before", "after"]) {
+    it(`what was moved on from its cell carries it: an edit of where it went, made ${when} the Undo was dropped, asks nobody either (CORE-6.25)`, async () => {
+      const screen = await opened();
+      screen.records.hold();
+      screen.records.next.push("unshown");
+      void screen.do(place(cell(0, 1), "Art"));
+      void screen.do(undo);
+      void screen.do(place(cell(0, 1), "Swim"));
+      void screen.do(move(cell(0, 1), cell(1, 1)));
+      if (when === "after") {
+        screen.records.letGo();
+        await until(() => screen.records.sent.length === 2);
+      }
+      const last = screen.do(place(cell(1, 1), "Art"));
+      screen.records.letGo(true);
+      await last;
+      assert.equal(screen.records.sent.length, 4);
+      assert.equal(screen.now.byHand?.question, null);
+      assert.equal(screen.said?.split("Your change wasn't made:").length, 4);
+      assert.equal(screen.shows(1), "Art, , Lunch, , ");
+    });
+  }
+
+  it("an edit made while the week is read again over a refused one carries it, and asks nobody (CORE-6.25)", async () => {
+    const screen = await opened();
+    const { records } = screen;
+    const read = records.read.bind(records);
+    let reads = 0;
+    let during: Promise<void> | undefined;
+    records.read = () => {
+      reads += 1;
+      // The second is the one that follows the refusal: the refused value is still on the screen.
+      if (reads === 2) {
+        during = screen.do(place(cell(0, 1), "Archery"));
+      }
+      return read();
+    };
+    records.hold();
+    records.next.push("unshown");
+    void screen.do(place(cell(0, 1), "Art"));
+    void screen.do(undo);
+    const last = screen.do(place(cell(0, 1), "Swim"));
+    records.letGo(true);
+    await last;
+    await during;
+    assert.equal(records.sent.length, 3);
+    assert.equal(screen.now.byHand?.question, null);
+    assert.equal(screen.said?.split("Your change wasn't made:").length, 3);
+    assert.equal(screen.shows(0), "Swim, Art, Lunch, Hike, ^");
+  });
 
   it("an Undo or a Redo of it waiting behind it isn't sent, and that is said (CORE-6.25, LOCK-5.2)", async () => {
     const screen = await opened();
@@ -1020,7 +1133,7 @@ describe("a save done whose answer the page can't read", () => {
     screen.records.letGo(true);
     await last;
     assert.equal(screen.records.sent.length, 1);
-    assert.equal(screen.said, `${DONE} Undo wasn't made.`);
+    assert.equal(screen.said, `${DONE_UNSHOWN} Undo wasn't made.`);
     assert.equal(screen.shows(0), "Swim, Art, Lunch, Hike, ^");
   });
 
@@ -1044,7 +1157,7 @@ describe("a save done whose answer the page can't read", () => {
     const last = screen.do(place(cell(1, 1), "Swim"));
     screen.records.letGo();
     await until(() => screen.records.sent.length === 2);
-    assert.equal(screen.said, DONE);
+    assert.equal(screen.said, DONE_UNSHOWN);
     assert.deepEqual(screen.can, []);
     screen.records.letGo(true);
     await last;
@@ -1075,7 +1188,7 @@ describe("a save done whose answer the page can't read", () => {
     const answered = screen.do({ do: "useYours" });
     screen.records.letGo(true);
     await answered;
-    assert.equal(screen.said, `${DONE} Redo wasn't made.`);
+    assert.equal(screen.said, `${DONE_UNSHOWN} Redo wasn't made.`);
   });
 
   it("Use yours so answered is saved, not asked or sent again (CORE-6.25)", async () => {
@@ -1097,7 +1210,7 @@ describe("a save done whose answer the page can't read", () => {
     screen.records.next.push("unshown");
     await screen.do({ do: "useYours" });
     assert.equal(screen.records.sent.length, 2);
-    assert.equal(screen.said, DONE);
+    assert.equal(screen.said, DONE_UNSHOWN);
     assert.equal(screen.now.byHand?.question, null);
     screen.is(0, "Swim, Art+, Lunch, Hike, ^");
   });
@@ -1107,7 +1220,7 @@ describe("a save done whose answer the page can't read", () => {
     screen.records.byAnother((days) => [...days]);
     screen.records.unreadable = true;
     await screen.do(place(cell(0, 1), "Art"));
-    assert.equal(screen.said, DONE);
+    assert.equal(screen.said, DONE_UNSHOWN);
     assert.deepEqual(screen.now.can, ["reload"]);
   });
 
@@ -1117,7 +1230,7 @@ describe("a save done whose answer the page can't read", () => {
     await screen.generate();
     assert.deepEqual(screen.now.said, {
       tone: "problem",
-      words: DONE,
+      words: DONE_UNSHOWN,
       needsFreshPage: true
     });
     assert.equal(screen.now.isBuilt, true);
@@ -1279,8 +1392,8 @@ describe("someone else changed the week since", () => {
   it("they locked it already: a Lock the week holds says what it did, as any Lock does (LOCK-5.2)", async () => {
     const screen = await opened();
     screen.records.byAnother(theirs(0, "Swim*, Flag, Lunch, Hike, ^"));
-    await screen.lock(cell(0, 0), "Lock Bunk 1 · Monday · Period 1");
-    assert.equal(screen.said, "Locked Bunk 1, Monday, Period 1.");
+    await screen.lock(cell(0, 0), `Lock ${FIRST_CELL}`);
+    assert.equal(screen.said, `Locked ${FIRST_CELL.replaceAll(" ·", ",")}.`);
     screen.is(0, "Swim*, Flag, Lunch, Hike, ^");
   });
 
@@ -1367,7 +1480,7 @@ describe("someone else changed the week since", () => {
   it("a lock with no answer: can't tell, and the week is read again (CORE-6.26)", async () => {
     const screen = await opened();
     screen.records.next.push("reply lost");
-    await screen.lock(cell(0, 0), "Lock Bunk 1 · Monday · Period 1");
+    await screen.lock(cell(0, 0), `Lock ${FIRST_CELL}`);
     screen.is(0, "Swim*, , Lunch, Hike, ^");
     assert.equal(
       screen.said,
@@ -1548,7 +1661,7 @@ describe("someone else changed the week since", () => {
   it("an Undo sent again after they took a lock off leaves it off (LOCK-5.2)", async () => {
     const screen = await opened();
     await screen.do(place(cell(0, 0), null));
-    await screen.lock(cell(0, 0), "Lock Bunk 1 · Monday · Period 1");
+    await screen.lock(cell(0, 0), `Lock ${FIRST_CELL}`);
     screen.records.byAnother(theirs(0, ", , Lunch, Hike, ^"));
     await screen.do(undo);
     screen.is(0, "Swim, , Lunch, Hike, ^");

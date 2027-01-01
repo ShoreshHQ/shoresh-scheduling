@@ -1,7 +1,8 @@
 import { LightningElement, api } from "lwc";
 import { BuildScreen } from "c/buildScreen";
 import { BuildWeek, savedRuns } from "c/buildWeek";
-import { failed, saveFailed } from "c/errors";
+import { doneButUnshown, failed, saveFailed } from "c/errors";
+import { sendSave } from "c/saveSender";
 import { savingNow } from "c/savingNow";
 import { dayLabel, days, divisionsOfGroups, groups } from "c/scheduleViews";
 import { manualWeekAdapter } from "./weekAdapter";
@@ -474,20 +475,89 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
     this.starting = true;
     this.error = null;
     try {
-      const draft = await savingNow(this, work(), {
-        work: `start ${week}`,
-        done: () => `Started ${name}.`,
-        failed: notStarted,
-        refused: (made) => {
-          if (!made) {
-            return `${name} not started.`;
+      let draft = null;
+      // The ticket of this Start's own read again, which shows this same week.
+      let readTicket = null;
+      const here = () => ticket === this.loadTicket;
+      // The read again takes a new ticket: after it, only the same week shown counts.
+      const sameWeek = () => this.weekKey === week;
+      // Through the one sender (CORE-6.44). Done but not shown, the week is read again once and
+      // shows what was started; Start never stays to be pressed into "Someone else started it".
+      const outcome = await sendSave(
+        {
+          save: () =>
+            savingNow(this, work(), {
+              work: `start ${week}`,
+              done: () => `Started ${name}.`,
+              failed: notStarted,
+              refused: (made) => {
+                if (!made) {
+                  return `${name} not started.`;
+                }
+                return made.startedBySomeoneElse
+                  ? `${name} not started. Someone else started it.`
+                  : null;
+              }
+            }),
+          answerShows: true,
+          // Done but not shown, the week read again is the started one: a saved Start, on the
+          // same week only (another week shown since is not read as this one).
+          readAgain: async () => {
+            await this.load(true);
+            if (this.readError) {
+              throw this.readError;
+            }
+            if (!sameWeek()) {
+              throw new Error("Another week is shown now.");
+            }
+            readTicket = this.loadTicket;
+            return this.draft;
+          },
+          fallback: {
+            notDone: `${name} not started.`,
+            show: (words) => {
+              if (here()) {
+                this.error = words;
+              }
+            }
           }
-          return made.startedBySomeoneElse
-            ? `${name} not started. Someone else started it.`
-            : null;
+        },
+        {
+          saved: (answer) => {
+            draft = answer;
+          },
+          doneUnshown: async ({ error, read }) => {
+            if (!(await read).ok && sameWeek()) {
+              this.error = doneButUnshown(error);
+            }
+            this.tellSchedulesChanged(true, week);
+          },
+          // It may have been started (CORE-6.25): said, and the week read again.
+          cantTell: async ({ error, read }) => {
+            const words = notStarted(error);
+            if (here()) {
+              this.error = words;
+            }
+            if (!(await read).ok && sameWeek()) {
+              this.error = words;
+            }
+          },
+          refused: ({ error }) => {
+            if (here()) {
+              this.error = notStarted(error);
+            }
+          }
         }
-      });
-      if (ticket !== this.loadTicket) {
+      );
+      if (outcome !== "saved") {
+        // No answer, and the read found the week started: Start is gone from under the cursor
+        // (CORE-6.43).
+        if (sameWeek() && this.draft) {
+          this.focusGridAfterStart = true;
+        }
+        return null;
+      }
+      if (ticket !== this.loadTicket && readTicket !== this.loadTicket) {
         // Started, though the screen has moved on: the other screens still show it (WEEK-6.7).
         if (draft) {
           this.tellSchedulesChanged(true, week);

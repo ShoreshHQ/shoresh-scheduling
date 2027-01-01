@@ -21,7 +21,7 @@
 }
 
 /* The page is as tall as the screen, so its one note stays at the bottom, in the flow: nothing is
-   covered, even on a phone. */
+   covered. */
 body {
   display: flex;
   flex-direction: column;

@@ -37,10 +37,13 @@ export interface LocalCamp {
   /** Runs statements on its tables, all or none; throws with why when they are refused. */
   readonly run: (...statements: Statement[]) => Promise<Ran[]>;
   readonly put: (camp: CampWeek) => Promise<void>;
-  /** Does a read or a save, and says what it cost in rows. */
+  /**
+   * Does a read or a save, and says what it cost in rows. `keep` is a whole camp's save, its body as
+   * sent (screens/records/kept-camp.ts).
+   */
   readonly count: (
-    action: "read" | "save",
-    body: WhatToRead | Change
+    action: "read" | "save" | "keep",
+    body: WhatToRead | Change | object
   ) => Promise<Cost>;
   readonly startAt: (step: number) => Promise<void>;
   readonly restart: () => Promise<void>;
@@ -89,7 +92,7 @@ export function localCamp(
       JSON.parse(
         await local(
           `count-${action}`,
-          JSON.stringify(body.what === "week" ? body : asSent(body))
+          JSON.stringify(action === "save" ? asSent(body as Change) : body)
         )
       ) as Cost,
     startAt: async (step) => {

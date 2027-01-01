@@ -176,6 +176,21 @@ module.exports = defineConfig([
       ]
     }
   },
+  // A script's files go in a folder of its own: one by-hand check emptied the person's Downloads.
+  {
+    files: ["scripts/**/*.js", "scripts/**/*.mjs"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        {
+          object: "os",
+          property: "homedir",
+          message:
+            "Never the person's own folders: make one with fs.mkdtempSync(path.join(os.tmpdir(), ...)); a connector download takes it as `folder` (scripts/e2e-connect-cli.js)."
+        }
+      ]
+    }
+  },
   // The connector's two browser pages' entries (built into its .html files by build-connect.js).
   {
     files: ["connect/view/*.js"],
@@ -191,7 +206,7 @@ module.exports = defineConfig([
   // arguments as a list (execFile), never a command line a shell reads; and it runs text as code
   // only in script.js's walled-off worker (API-1.119), so `vm` is refused everywhere else.
   {
-    files: ["connect/*.js"],
+    files: ["connect/*.js", "connect/places/**/*.js"],
     rules: {
       "no-eval": "error",
       "no-implied-eval": "error",

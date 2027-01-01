@@ -9,7 +9,9 @@
  * Every test a Test cell names must also exist (`missing` lists any that don't).
  *
  * Run: node scripts/protocol-index.js
- *      node scripts/protocol-index.js --missing   only the missing tests; fails if any (run by lint)
+ *      node scripts/protocol-index.js --missing   only the missing tests, and api.md's Statements
+ *                                                 column when behind; fails if any (run by lint)
+ *      node scripts/protocol-index.js --write     writes api.md's Statements column from its parts
  */
 const fs = require("fs");
 const path = require("path");
@@ -366,9 +368,76 @@ function counts(statements) {
   return out;
 }
 
-module.exports = { protocolIndex, counts, testsIn, proves, missingTests };
+// A test points the command at a folder of its own.
+const COMMAND_ROOT = process.env.PROTOCOL_ROOT || ROOT;
+const API_INDEX = "docs/protocol/api.md";
+
+/** API's statement numbers as api.md writes them: "API-1.1 to 1.10, API-1.15". */
+function ranges(ids) {
+  const byNumber = ids
+    .map((id) => id.split("-")[1].split(".").map(Number))
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const out = [];
+  for (const [layer, n] of byNumber) {
+    const last = out[out.length - 1];
+    if (last && last.layer === layer && last.to === n - 1) last.to = n;
+    else out.push({ layer, from: n, to: n });
+  }
+  return out
+    .map(({ layer, from, to }) =>
+      // Two in a row are written apart, as the table always has.
+      to - from > 1
+        ? `API-${layer}.${from} to ${layer}.${to}`
+        : Array.from(
+            { length: to - from + 1 },
+            (_, i) => `API-${layer}.${from + i}`
+          ).join(", ")
+    )
+    .join(", ");
+}
+
+/** api.md with its Statements column as the parts it names hold them; the rest is left as it is. */
+function apiIndex(root = ROOT) {
+  const text = fs.readFileSync(path.join(root, API_INDEX), "utf8");
+  return text.replace(
+    /^(\| \[[^\]]+\]\((api\/[\w-]+\.md)\) *\|.*\| )([^|]+?)( *\| *)$/gm,
+    (row, before, file, old, after) => {
+      const part = path.join(root, "docs/protocol", file);
+      const now = ranges(
+        statementTable(file, "API")
+          .read(fs.readFileSync(part, "utf8"))
+          .map((s) => s.id)
+      );
+      return now === old ? row : `${before}${now}${after}`;
+    }
+  );
+}
+
+module.exports = {
+  protocolIndex,
+  counts,
+  testsIn,
+  proves,
+  missingTests,
+  apiIndex
+};
+
+if (require.main === module && process.argv.includes("--write")) {
+  fs.writeFileSync(path.join(COMMAND_ROOT, API_INDEX), apiIndex(COMMAND_ROOT));
+  console.log(`Wrote ${API_INDEX}: run prettier on it.`);
+  process.exit(0);
+}
 
 if (require.main === module && process.argv.includes("--missing")) {
+  if (
+    apiIndex(COMMAND_ROOT) !==
+    fs.readFileSync(path.join(COMMAND_ROOT, API_INDEX), "utf8")
+  ) {
+    console.error(
+      `${API_INDEX}'s Statements column is behind its parts: node scripts/protocol-index.js --write`
+    );
+    process.exit(1);
+  }
   // Run with lint, so a Test cell naming a test that isn't there (a method put after the wrong
   // class, a test renamed) stops before a push, not after CI or a review.
   const missing = protocolIndex().flatMap((s) =>

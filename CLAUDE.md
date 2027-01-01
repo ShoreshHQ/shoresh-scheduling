@@ -20,18 +20,15 @@ decisions live in the wiki (`~/Dev/wiki`: `projects/shoresh-scheduling-sf.md`, i
   otherwise in the build log (`projects/shoresh-scheduling-sf.md`). Ask Greg only when the desktop is silent or can't apply, and then
   say what it does and why it can't.
 - Build choices for this repo: `docs/adr/`. Walkthrough for Greg: `docs/try-camp-setup.md`.
-- **Every screen follows the design system:** the visual spec in `docs/design/` and its tokens in
-  `c/tokens` (`docs/adr/0015-design-system.md`). Never invent a screen's own look.
+- **Never invent a screen's own look** (`docs/design/`, `docs/adr/0015-design-system.md`).
 - No namespace, package, or package version without Greg's go-ahead.
 - **Merging is by hand** (Greg, 2026-10-16): a PR is merged (merge commit, never squash) only after every check passes
   on its latest commit and an independent review is done. GitHub auto-merge stays off: it
   would not wait for the review.
-- **Batches are for Salesforce changes, or for several ready changes at once** (Greg, 2026-11-24,
-  2026-12-24): in CI, only a `batch/` pull request uses the test org. A change whose org check says `docs`
-  merges by itself once it contains current `main`, every check has passed on that commit, and its
-  review is done; its changelog and wiki edits go with it. One that says `later` is never merged on
-  its own: the coordinator merges ready changes into a `batch/` branch and merges that once it is
-  green (`docs/ci-setup.md`, "Salesforce changes go in as batches").
+- **Every change goes in a batch, docs-only ones too** (Greg, 2026-12-30: "nothing goes to github
+  that could fail"): pieces stay on this Mac, and the coordinator joins them into a `batch/`
+  pull request, the only kind that uses the test org; any other whose org check says `later` is red,
+  its tests put off (`docs/ci-setup.md`, "Salesforce changes go in as batches").
 - **Never queue a full Apex test run in shoresh-test** (no `--test-level RunLocalTests`, no
   `sf apex run test` without `--synchronous`). The org allows 500 queued test-class runs per rolling
   24 hours, and past that every queued run fails at once. Run tests one class at a time with
@@ -51,6 +48,6 @@ decisions live in the wiki (`~/Dev/wiki`: `projects/shoresh-scheduling-sf.md`, i
 - **A PR Salesforce can see also gets the `salesforce-reviewer` agent**
   (`.claude/agents/salesforce-reviewer.md`, read-only) alongside the general review: AppExchange
   security items, user mode and system-mode justification, package hygiene, accessibility,
-  design-guide wording. One whose org check says `docs` skips it (Greg, 2026-12-24) and still gets
-  its independent review; anything online also gets a security and accessibility review. In doubt,
+  design-guide wording. One that changes nothing Salesforce sees (only
+  docs, `.claude/`, `skills/`, `*.md`) skips it (Greg, 2026-12-24) and still gets its independent review; anything online also gets a security and accessibility review. In doubt,
   it gets the Salesforce review.

@@ -306,6 +306,20 @@ describe("CI-13: a piece's commands", () => {
     expect(pick(true)).toEqual([false, "some"]);
   });
 
+  it("asks a batch's run, not a piece's, what stops a fix coming back", () => {
+    const has = (piece) =>
+      ready
+        .pieces({
+          root: ROOT,
+          tmp: made_({}),
+          seconds: [],
+          filters: {},
+          piece
+        })
+        .some((p) => p.kind === "stops recurrence said");
+    expect([has(false), has(true)]).toEqual([true, false]);
+  });
+
   it("removes an old Jest report before a run, so it can't be read as this one's", async () => {
     const test = "scripts/__tests__/ready.test.js";
     const tmp = made_({
@@ -453,6 +467,125 @@ describe("how ready says to run a walk", () => {
   });
 });
 
+describe("CI-13: what only test files changed can reach", () => {
+  it("is asked only when every change edits a test file that nothing shares", () => {
+    const root = made_({});
+    const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null" };
+    const git = (...args) =>
+      execFileSync(
+        "git",
+        ["-c", "user.name=t", "-c", "user.email=t@e", ...args],
+        { cwd: root, env, encoding: "utf8" }
+      ).trim();
+    git("init", "-q");
+    const commit = (...files) => {
+      for (const file of files) {
+        fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+        fs.appendFileSync(path.join(root, file), "x\n");
+      }
+      git("add", "-A");
+      git("commit", "-qm", "c", "--allow-empty");
+      return git("rev-parse", "HEAD^{tree}");
+    };
+    const tests = ["a/__tests__/a.test.js", "scripts/__tests__/s.test.js"];
+    const not = [
+      "a/__tests__/data/d.test.js",
+      "a/__tests__/fixtures/f.test.js",
+      "a/__tests__/helpers/h.test.js",
+      "a/__tests__/helper.js",
+      "jest/__tests__/j.test.js",
+      "jest/flush.js",
+      "a/a.test.js",
+      "a/a.js",
+      "docs/x.md"
+    ];
+    let before = commit(...tests, ...not);
+    const ask = (...files) => {
+      const after = commit(...files);
+      const answer = ready.editedTests(root, before, after);
+      before = after;
+      return answer;
+    };
+    expect(ask(...tests)).toEqual(tests);
+    for (const file of not)
+      expect([file, ask(tests[0], file)]).toEqual([file, null]);
+    expect(ask()).toBeNull();
+    expect(ask("a/__tests__/new.test.js")).toBeNull();
+    fs.rmSync(path.join(root, "a/__tests__/new.test.js"));
+    expect(ask(tests[0])).toBeNull();
+  });
+
+  it("is, of the real suites: those files, what names them, and what reads tests as text", () => {
+    const ctx = ready.context(ROOT, "HEAD", "");
+    made.push(ctx.tmp);
+    const all = ready.pieces(ctx);
+    const since = (kind, file) => [
+      ...all.find((p) => p.kind === kind).since([file])
+    ];
+    const screen = `${LWC}/barNote/__tests__/barNote.test.js`;
+    const jest = since("jest", screen);
+    expect(jest).toEqual(
+      expect.arrayContaining([
+        screen,
+        "scripts/__tests__/ready.test.js",
+        "jest/__tests__/apexStandIns.test.js"
+      ])
+    );
+    expect(jest.length).toBeLessThan(ctx.allJest().size / 2);
+    expect(since("jest as if namespaced", screen)).toContain(screen);
+    const script = "scripts/__tests__/heavy-lock-holder.test.js";
+    for (const kind of ["jest as if namespaced", "walk"]) {
+      expect([kind, since(kind, script)]).toEqual([kind, []]);
+    }
+    const named = `${LWC}/setupRules/__tests__/setupCases.test.js`;
+    expect(since("worker", named)).toContain(
+      "cloudflare/test/setup-rules.test.ts"
+    );
+  });
+
+  // A test that no longer imports an engine isn't "related" to it any more, yet it ran it before.
+  it("is never the engines' coverage: a test that dropped its engine import reruns it", () => {
+    const all = ready.pieces({
+      root: ROOT,
+      tmp: made_({}),
+      seconds: [],
+      filters: {},
+      related: () => [],
+      relevant: (files) => files
+    });
+    const dropped = [`${LWC}/setupRules/__tests__/setupCases.test.js`];
+    for (const engine of ["engine", "electiveEngine", "importEngine"]) {
+      const piece = all.find((p) => p.kind === `coverage:${engine}`);
+      const again = (piece.since || piece.select)(dropped);
+      expect([engine, again.size]).toEqual([engine, 1]);
+    }
+  });
+
+  it("is, of the walks, those that name an edited test", () => {
+    const W = "cloudflare/app/test/w.test.ts";
+    const walks = [W, "cloudflare/app/test/other.test.ts"];
+    const walk = ready
+      .pieces({
+        root: made_({ [W]: "// as a.test does", [walks[1]]: "" }),
+        tmp: made_({}),
+        seconds: [],
+        filters: {},
+        everyWalk: () => new Set(walks)
+      })
+      .find((p) => p.kind === "walk");
+    expect([...walk.since(["x/__tests__/a.test.js"])]).toEqual([W]);
+  });
+});
+
+describe("CI-13: the order of the groups", () => {
+  it("has no quick one after the first long one, so a slip is said before any wait", () => {
+    const ctx = ready.context(ROOT, "HEAD", "");
+    made.push(ctx.tmp);
+    const heavy = ready.pieces(ctx).map((p) => Boolean(p.heavy));
+    expect(heavy.slice(heavy.indexOf(true))).not.toContain(false);
+  });
+});
+
 describe("CI-13: before a push, whole suites, as GitHub runs them (2026-12-31)", () => {
   const T = "cloudflare/app/test";
   // The real context and pieces, on this repository: what each check runs for a change.
@@ -486,6 +619,19 @@ describe("CI-13: before a push, whole suites, as GitHub runs them (2026-12-31)",
     expect(runs(true, "walk", `${T}/walk.test.ts`)).toEqual([
       `${T}/walk.test.ts`
     ]);
+  });
+
+  it("leaves out the walk of sleeping tabs only on Linux as root, and no other walk", () => {
+    const left = (rootOnLinux) => {
+      const ctx = ready.context(ROOT, "HEAD", "");
+      made.push(ctx.tmp);
+      const walk = ready
+        .pieces({ ...ctx, rootOnLinux })
+        .find((p) => p.kind === "walk");
+      return [...walk.all()].filter((unit) => walk.unable(unit));
+    };
+    expect(left(true)).toEqual([`${T}/tab-walk.test.ts`]);
+    expect(left(false)).toEqual([]);
   });
 
   it("both Jest suites and the engines' coverage, unless only words changed", () => {
@@ -563,6 +709,7 @@ describe("CI-13: an option it doesn't know", () => {
       [],
       ["--plan"],
       ["--piece"],
+      ["--keep-going"],
       ["--only", "jest"],
       ["--base", "ci/once-only"],
       ["--pr-body", "/tmp/body.md", "--plan"]
@@ -615,6 +762,7 @@ describe("CI-13: when a pass is recorded", () => {
     const chosen = (name) => (process.env[name] || "").split(",").filter(Boolean);
     const standIns = () => [
       piece("walk", { all: () => new Set(["w1", "w2"]), select: () => new Set(chosen("PICKED")),
+        unable: (u) => mode === "parts-unable" && u === "w2" ? "no such tab" : "",
         each: (u) => say("walk-" + u, mode === "parts-fail" && u === "w2" ? "process.exit(1)" : "") }),
       piece("cargo fmt", { all: () => new Set(["cargo fmt"]) }),
       piece("cargo clippy", { all: () => new Set(["cargo clippy"]) }),
@@ -623,7 +771,17 @@ describe("CI-13: when a pass is recorded", () => {
     // The real check of the coverage floors, in a small repository that holds what it reads.
     const real = (kind) => ready.pieces({ ...ctx, root: process.cwd(), seconds: [], filters: {} })
       .filter((p) => p.kind === kind);
-    const work = () => mode === "floors" ? real("coverage floors only go up")
+    const files = () => require("child_process").execFileSync("git", ["ls-files", "*.test.js"], { encoding: "utf8" }).split("\\n").filter(Boolean);
+    const tests = () => [piece("tests", {
+      select: () => new Set(files()),
+      since: (edited) => new Set(edited),
+      each: (u) => say("unit-" + u, u === process.env.FAILS ? "process.exit(1)" : "")
+    })];
+    const nonePassed = () => [
+      piece("first", { steps: () => [say("first", "process.exit(1)")] }),
+      piece("files", { steps: () => [say("files")] })
+    ];
+    const work = () => mode === "none-passed" ? nonePassed() : mode === "tests" ? tests() : mode === "floors" ? real("coverage floors only go up")
       : mode.startsWith("parts") ? standIns() : [
       piece("first", { steps: () => [say("first")] }),
       piece("second", {
@@ -749,6 +907,49 @@ describe("CI-13: when a pass is recorded", () => {
     git("commit", "-qm", file);
   };
 
+  it("on Linux claims no Mac part, and says in the record what it ran on", () => {
+    const linux = path.join(root, "linux.js");
+    fs.writeFileSync(
+      linux,
+      'Object.defineProperty(process, "platform", { value: "linux" });'
+    );
+    const more = { PICKED: "w1,w2", CARGO: "yes" };
+    const env = { ...more, NODE_OPTIONS: `--require ${linux}` };
+    expect(drive("parts", { env }).status).toBe(0);
+    const file = path.join(
+      work,
+      ".git/ready/pass",
+      `${git("rev-parse", "HEAD^{tree}")}.json`
+    );
+    const saved = JSON.parse(fs.readFileSync(file, "utf8"));
+    expect(saved.parts).toEqual(["walk"]);
+    expect(saved.system).toEqual({
+      node: process.version,
+      platform: "linux",
+      arch: process.arch
+    });
+    expect(saved.version).toBe(ready.versionOf(saved.system));
+  });
+
+  it("lists one walk this machine can't do, and leaves the whole walk to GitHub", () => {
+    const out = drive("parts-unable", { env: { PICKED: "w1,w2" } });
+    expect(out.status).toBe(0);
+    expect(out.stdout).toContain("RAN walk-w1");
+    expect(out.stdout).not.toContain("RAN walk-w2");
+    expect(out.stdout).toMatch(/Not checked here:\n\s+- w2: no such tab/);
+    const saved = JSON.parse(
+      fs.readFileSync(
+        path.join(
+          work,
+          ".git/ready/pass",
+          `${git("rev-parse", "HEAD^{tree}")}.json`
+        ),
+        "utf8"
+      )
+    );
+    expect([saved.parts, saved.notChecked]).toEqual([[], ["w2"]]);
+  });
+
   it("says which parts passed whole here, and no part that only partly did", () => {
     const parts = (mode, more, ...argv) => {
       const out = drive(mode, ...argv, { env: more });
@@ -868,6 +1069,10 @@ describe("CI-13: when a pass is recorded", () => {
     for (const mode of ["edit", "late"]) {
       const out = drive(mode);
       expect([mode, out.status, record()]).toEqual([mode, 1, false]);
+      if (mode === "edit") {
+        expect(out.stdout).toContain("- coverage: the tree had changed");
+        expect(out.stdout).toContain("- files (2 files): the tree had changed");
+      }
       // Nor is the piece that ran while the file changed kept as proved.
       const units = path.join(work, ".git/ready/units.json");
       expect(
@@ -1071,6 +1276,171 @@ describe("CI-13: when a pass is recorded", () => {
     });
   });
 
+  describe("the first group that fails ends the long ones (four failures waited three hours)", () => {
+    const stub = () => {
+      const lock = path.join(root, "lock.sh");
+      const log = path.join(root, "log");
+      fs.writeFileSync(
+        lock,
+        'echo "$1" >>"$LOCKLOG"\n[ "$1" != waiting ] || exit 1\n'
+      );
+      fs.rmSync(log, { force: true });
+      return {
+        env: { LOCKSTUB: lock, LOCKLOG: log, HEAVY: "second,files" },
+        log: () => fs.readFileSync(log, "utf8").split("\n").filter(Boolean)
+      };
+    };
+    const proved = () =>
+      Object.keys(
+        JSON.parse(
+          fs.readFileSync(path.join(work, ".git/ready/units.json"), "utf8")
+        ).units
+      ).sort();
+
+    it("skips them, says what was not run, lets go and records nothing", () => {
+      const lock = stub();
+      const out = drive("fail", { env: lock.env });
+      expect(out.status).toBe(1);
+      expect(out.stdout).not.toMatch(/RAN file-/);
+      expect(out.stdout).toMatch(
+        /Not run, as something above failed \(--keep-going runs them all\):\n\s+- files \(2 files\)/
+      );
+      expect(out.stdout).toContain('npm run ready -- --only "second"');
+      // The quick groups still run, so one slip doesn't hide another.
+      expect(out.stdout).toContain("RAN coverage");
+      expect(out.stdout).toContain("RAN jest");
+      expect(lock.log().filter((l) => /wait|release/.test(l))).toEqual([
+        "wait",
+        "release"
+      ]);
+      expect(record()).toBe(false);
+      // What passed is kept, and nothing that was not run is.
+      expect(proved()).toEqual([
+        "coverage:coverage",
+        "first:first",
+        "jest:one",
+        "jest:two"
+      ]);
+      const again = drive("pass", { env: stub().env });
+      expect(again.stdout).toContain("RAN file-x");
+      expect(again.stdout).not.toContain("RAN first");
+      expect(record()).toBe(true);
+    });
+
+    it("takes no turn at all when a quick group failed before the first long one", () => {
+      const lock = stub();
+      // Neither of the two long ones after it, not only the first.
+      const out = drive("fail", { env: { ...lock.env, HEAVY: "jest,files" } });
+      expect(out.status).toBe(1);
+      expect(out.stdout).not.toMatch(/RAN (jest|file-)/);
+      expect(out.stdout).toMatch(/- jest \(1 files\)\n\s+- files \(2 files\)/);
+      expect(lock.log()).not.toContain("wait");
+    });
+
+    it("stops when nothing had passed yet", () => {
+      const out = drive("none-passed", { env: stub().env });
+      expect(out.status).toBe(1);
+      expect(out.stdout).not.toContain("RAN files");
+      expect(out.stdout).toContain("- files");
+    });
+
+    it("stops a piece's run too", () => {
+      const out = drive("fail", "--piece", { env: stub().env });
+      expect(out.status).toBe(1);
+      expect(out.stdout).not.toMatch(/RAN file-/);
+    });
+
+    it("runs them all with --keep-going, and still records nothing", () => {
+      const out = drive("fail", "--keep-going", { env: stub().env });
+      expect(out.status).toBe(1);
+      expect(out.stdout).toContain("RAN file-y");
+      expect(out.stdout).not.toContain("Not run, as");
+      expect(record()).toBe(false);
+    });
+  });
+
+  describe("after a fix to test files alone, what already passed stands", () => {
+    const A = "x/__tests__/a.test.js";
+    const B = "x/__tests__/b.test.js";
+    const edit = (...changes) => {
+      for (const file of changes) {
+        fs.mkdirSync(path.dirname(path.join(work, file)), { recursive: true });
+        fs.appendFileSync(path.join(work, file), "x\n");
+      }
+      git("add", "-A");
+      git("commit", "-qm", "edit");
+    };
+    /** Which of the test files ran, and the exit code. */
+    const ran = (...argv) => {
+      const out = drive("tests", ...argv);
+      return [
+        [...out.stdout.matchAll(/^RAN unit-(\S+)/gm)].map((m) => m[1]),
+        out.status
+      ];
+    };
+
+    it("only the edited test runs, and the commit is recorded", () => {
+      edit(A, B);
+      expect(ran()).toEqual([[A, B], 0]);
+      edit(A);
+      expect(ran()).toEqual([[A], 0]);
+      expect(record()).toBe(true);
+    });
+
+    it("everything, when anything else changed with it", () => {
+      edit(A, B, "x/__tests__/data/d.js");
+      ran();
+      for (const other of ["x/__tests__/data/d.js", "x/a.js", "docs/x.md"]) {
+        edit(A, other);
+        expect([other, ran()]).toEqual([other, [[A, B], 0]]);
+      }
+    });
+
+    it("everything, when a test is renamed, added or deleted", () => {
+      edit(A, B);
+      ran();
+      const C = "x/__tests__/c.test.js";
+      git("mv", B, C);
+      git("commit", "-qm", "renamed");
+      expect(ran()).toEqual([[A, C], 0]);
+      edit(B);
+      expect(ran()).toEqual([[A, B, C], 0]);
+      git("rm", "-q", C);
+      git("commit", "-qm", "deleted");
+      expect(ran()).toEqual([[A, B], 0]);
+    });
+
+    it("a test that never passed always runs", () => {
+      edit(A, B);
+      expect(ran({ env: { FAILS: A } })).toEqual([[A, B], 1]);
+      edit(B);
+      expect(ran()).toEqual([[A, B], 0]);
+    });
+
+    it("the change as a whole still needs every test, though it only edits tests", () => {
+      edit(A, B);
+      git("push", "-q", "--no-verify", "origin", "main");
+      edit(A);
+      // Nothing has passed yet: B runs too.
+      expect(ran()).toEqual([[A, B], 0]);
+    });
+
+    it("compares with the tree that passed, not with the commit before", () => {
+      edit(A, B);
+      ran();
+      edit("x/a.js");
+      edit(A);
+      expect(ran()).toEqual([[A, B], 0]);
+    });
+
+    it("a --piece run picks as before", () => {
+      edit(A, B);
+      ran();
+      edit(A);
+      expect(ran("--piece")).toEqual([[A, B], 0]);
+    });
+  });
+
   it("reruns one check alone, which records no commit", () => {
     const out = drive("pass", "--only", "second");
     expect(out.status).toBe(0);
@@ -1157,5 +1527,33 @@ describe("CI-13: when a pass is recorded", () => {
     git("push", "-q", "--no-verify", "origin", "main");
     git("reset", "-q", "--hard", "HEAD~1");
     expect(drive("pass").stdout).toContain("main isn't merged in");
+  });
+});
+
+describe("CI-13: one clock, GitHub's, however the tests are run (2026-12-31)", () => {
+  // Another zone, as the Mac's own is: the run itself has to put it right.
+  const env = { ...process.env, TZ: "America/New_York", CI: "1" };
+  const node = (...args) =>
+    execFileSync(process.execPath, args, {
+      cwd: ROOT,
+      env,
+      encoding: "utf8",
+      timeout: 30000
+    }).trim();
+
+  it.each(
+    fs.readdirSync(ROOT).filter((f) => /^jest\.[\w.]*config\.js$/.test(f))
+  )("%s sets it for Jest and all it starts", (config) => {
+    const code = `require("./${config}"); process.stdout.write(process.env.TZ)`;
+    expect(node("-e", code)).toBe("UTC");
+  });
+
+  it("the online app's time limit sets it too, for the test and all it starts", () => {
+    const offset =
+      "process.stdout.write(`${new Date(0).getTimezoneOffset()} `)";
+    const code = `${offset}; require("child_process").execFileSync(process.execPath, ["-e", ${JSON.stringify(offset)}], { stdio: "inherit" })`;
+    expect(node("--import", "./cloudflare/test/limit.ts", "-e", code)).toBe(
+      "0 0"
+    );
   });
 });

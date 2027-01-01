@@ -2,6 +2,10 @@ const fs = require("fs");
 const path = require("path");
 const { jestConfig } = require("@salesforce/sfdx-lwc-jest/config");
 
+// One clock, GitHub's and ready's, however the tests are run (the Mac's own zone once hid four
+// failures until the full check). Jest's workers, and all they start, take it from here.
+process.env.TZ = "UTC";
+
 // A style-only module is a folder under lwc that holds nothing but a .css and its meta file (and
 // maybe tests): `c/<name>` resolves to its sheet, so a new one needs no entry here.
 const LWC = path.join(__dirname, "force-app/main/default/lwc");
@@ -30,7 +34,9 @@ module.exports = {
     ...(jestConfig.setupFiles || []),
     "<rootDir>/jest/no-finalizers.js",
     // Before LWC loads: its hot-reload WeakRefs must not keep every old page (see the file).
-    "<rootDir>/jest/no-weak-refs.js"
+    "<rootDir>/jest/no-weak-refs.js",
+    // Before LWC loads: its lwc:dom="manual" observer must not keep every old page (see the file).
+    "<rootDir>/jest/manual-dom.js"
   ],
   // Accessibility checks in tests: toBeAccessible() (jest/sa11y-setup.js).
   setupFilesAfterEnv: [
@@ -47,13 +53,17 @@ module.exports = {
     // Old pages are let go between tests: slots' observers and nwsapi's kept results (see the
     // files; campSetup's tests reached 4 GB without them, review 2026-11-29).
     "<rootDir>/jest/slot-change.js",
-    "<rootDir>/jest/selector-results.js"
+    "<rootDir>/jest/selector-results.js",
+    "<rootDir>/jest/manual-dom-release.js"
   ],
   // CI's shared runners run these tests four to seven times slower than a Mac, more while
   // several runs share them: Generated Schedule's builds (up to about 3 s here) and, before
   // jest/sa11y-setup.js kept selector answers during a check, the axe checks over a whole screen
   // passed 5 s there (#99). 20 s still stops a test that hangs.
   testTimeout: 20000,
+  // The Mac is shared: a run with no --maxWorkers starts two workers, not one per core
+  // (scripts/__tests__/jest-workers.test.js). GitHub's machines (CI set) keep Jest's own default.
+  ...(process.env.CI ? {} : { maxWorkers: 2 }),
   // A worker's memory grows across test files (each loads its own copy of the screens and the
   // engine) to about 3 GB, where Node spends its time collecting garbage and a 150 ms test can
   // pass 20 s on CI. Above 1 GB a worker is replaced between test files, starting fresh.

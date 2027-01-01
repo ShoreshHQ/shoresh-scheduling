@@ -11,7 +11,7 @@
  * (./stayPut), for a wait on the server.
  */
 import addToManualBuild from "@salesforce/apex/ManualBuildController.addActivity";
-import { outcomeKnown, saveFailed } from "c/errors";
+import { answerIfDone, outcomeKnown, saveFailed } from "c/errors";
 import { placeElective, placeEvent } from "./placeAndSetUp";
 import { during } from "./stayPut";
 
@@ -84,7 +84,7 @@ async function addActivity(page, name, place) {
   const scheduleId = place.id;
   const activity = page.addActivityWith
     ? await page.addActivityWith({ scheduleId, name })
-    : await addToManualBuild({ scheduleId, name });
+    : await addToManualBuild({ scheduleId, name }).catch(answerIfDone);
   const records = (!place.left() && page.draft.activityRecords) || [];
   if (
     !place.left() &&

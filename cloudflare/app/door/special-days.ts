@@ -4,23 +4,23 @@ import type { Item } from "../../../screens/records/records.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import { cellsOf } from "../../../screens/records/slots.ts";
 import type { Family } from "./door.ts";
-import { asRecord, type Row } from "./fields.ts";
-import type { Here } from "./here.ts";
-import { importPlan } from "./special-import.ts";
-import { hasEntries } from "./special-plan.ts";
+import { asRecord, type Row } from "./shared/fields.ts";
+import type { Here } from "./shared/here.ts";
+import { importPlan } from "./special/special-import.ts";
+import { hasEntries } from "./special/special-plan.ts";
 import {
   addToPlan,
   changeFrame,
   openPlan,
   saveCells
-} from "./special-schedule.ts";
+} from "./special/special-schedule.ts";
 import {
   putOnDay,
   setUpItem,
   setUpNamed,
   takeOffDay
-} from "./special-placing.ts";
-import { replacedDays } from "./special-views.ts";
+} from "./special/special-placing.ts";
+import { replacedDays } from "./shared/special-views.ts";
 
 /** What each time block of a row holds, starting there or carried on. */
 function itemsIn(row: string, { blocks, items }: Plan): (Item | undefined)[] {

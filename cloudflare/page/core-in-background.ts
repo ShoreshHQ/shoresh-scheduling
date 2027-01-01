@@ -32,7 +32,7 @@ interface Started {
 
 /**
  * The longest its file, and then its worker, may take to come, and the longest a save waits in all:
- * time for a slow phone line, but never for ever.
+ * time for a slow line, but never for ever.
  */
 export const WAIT_MS = 60_000;
 

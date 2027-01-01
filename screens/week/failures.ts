@@ -15,7 +15,7 @@ export const CHANGED_SINCE =
   "Someone else changed this schedule since you opened it.";
 
 /** Why, when it is about the person or the camp's Shoresh and not this week. */
-const ABOUT_THE_PERSON: Readonly<Record<string, string>> = {
+export const ABOUT_THE_PERSON: Readonly<Record<string, string>> = {
   signInNeeded: "Sign in to use Shoresh. If you just did, reload the page.",
   cantCheckSignIn:
     "Shoresh can't check your sign-in right now. Try again in a minute.",
@@ -190,4 +190,9 @@ export function notLocked(choice: LockChoice, failure: Failure): string {
 export function notLockedUnread(choice: LockChoice): string {
   const done = choice.change.lock ? "locked" : "unlocked";
   return `${choice.name} wasn't ${done}: the week couldn't be read again. Reload the page and try again.`;
+}
+
+/** A change refused as changed since, on a week that couldn't be read after a done save. */
+export function notChangedUnread(label: string): string {
+  return `Your change wasn't saved: ${label}. Shoresh can't tell what the week holds now. Reload the page and try again.`;
 }

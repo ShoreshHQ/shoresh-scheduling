@@ -15,7 +15,7 @@ const FILE = path.join(FOLDER, "src/worker.ts");
 /** One file in each folder that holds code. */
 const ONE_EACH = [
   "src/worker.ts",
-  "test/strict.test.ts",
+  "test/ai-shared.ts",
   "local/camp.ts",
   "bench/measure.ts",
   "build/page.ts",
@@ -185,9 +185,9 @@ describe("each lint rule catches its mistake", () => {
       'export const a = await import("../local/program.ts");'
     ];
     for (const file of [
-      "test/page.test.ts",
+      "test/app-front.test.ts",
       "test/place.ts",
-      "bench/page.ts"
+      "bench/measure.ts"
     ]) {
       for (const code of starts) {
         const rules = await rulesFor(code, path.join(FOLDER, file));
@@ -201,6 +201,29 @@ describe("each lint rule catches its mistake", () => {
     const own = path.join(FOLDER, "local/server.ts");
     const [spawns = ""] = starts;
     assert.ok((await rulesFor(spawns, own)).includes("no-restricted-imports"));
+  });
+
+  it("a test is defined only in a test file, where it is counted", async () => {
+    for (const names of [
+      "import { it }",
+      "import { describe as d }",
+      "import { only }",
+      "import test",
+      "import * as t",
+      "export { it }",
+      "export *"
+    ]) {
+      const code = `${names} from "node:test";\nexport {};`;
+      const rules = (file: string) => rulesFor(code, path.join(FOLDER, file));
+      assert.ok(
+        (await rules("test/place.ts")).includes("no-restricted-syntax"),
+        names
+      );
+      assert.ok(
+        !(await rules("test/strict.test.ts")).includes("no-restricted-syntax"),
+        names
+      );
+    }
   });
 
   it("the same rules hold in ../screens/", async () => {
@@ -230,6 +253,16 @@ describe("each lint rule catches its mistake", () => {
       ["src/page/page.ts", "../../page/built/page.bin", true, eslint],
       ["src/core/core.ts", "../../../screens/week/grid.ts", false, eslint],
       ["src/core/core.ts", "../../../core/target/engine.wasm", true, eslint],
+      ["app/ai/week.ts", "../door/door.ts", true, eslint],
+      ["app/ai/week.ts", "../door/shared/here.ts", true, eslint],
+      ["app/ai/week.ts", "../door/../core/core.ts", false, eslint],
+      ["app/ai/week.ts", "../../../screens/week/names.ts", true, eslint],
+      ["app/ai/week.ts", "./answer.ts", true, eslint],
+      ["app/ai/week.ts", "../core/core.ts", false, eslint],
+      ["app/ai/week.ts", "../../src/core/core.ts", false, eslint],
+      ["app/ai/week.ts", "../../../core/target/engine.wasm", false, eslint],
+      ["app/ai/week.ts", "../../../connect/common.js", false, eslint],
+      ["app/ai/week.ts", "c/schema", false, eslint],
       ["../screens/setup/setup.ts", "../week/grid.ts", false, screensEslint],
       ["../screens/setup/setup.ts", "../records/web.ts", false, screensEslint],
       [
@@ -322,6 +355,117 @@ describe("each lint rule catches its mistake", () => {
         "../../screens/seats/saves.ts",
         false,
         screensEslint
+      ],
+      // app/door's folders.
+      ["app/door/shared/camp.ts", "../weeks.ts", false, eslint],
+      ["app/door/shared/camp.ts", "../week/since.ts", false, eslint],
+      ["app/door/shared/camp.ts", "../import/import-log.ts", false, eslint],
+      ["app/door/shared/camp.ts", "./kept.ts", true, eslint],
+      [
+        "app/door/shared/kept-kinds.ts",
+        "../import/import-log.ts",
+        true,
+        eslint
+      ],
+      [
+        "app/door/shared/kept-kinds.ts",
+        "../import/import-undo.ts",
+        false,
+        eslint
+      ],
+      ["app/door/learned/learned-book.ts", "../shared/camp.ts", true, eslint],
+      [
+        "app/door/learned/learned-book.ts",
+        "../import/import-log.ts",
+        false,
+        eslint
+      ],
+      [
+        "app/door/published/publish.ts",
+        "../week/manual-draft.ts",
+        false,
+        eslint
+      ],
+      ["app/door/published/publish.ts", "../shared/drafts.ts", true, eslint],
+      [
+        "app/door/week/manual-draft.ts",
+        "../published/publish.ts",
+        true,
+        eslint
+      ],
+      [
+        "app/door/week/manual-draft.ts",
+        "../published/published-runs.ts",
+        false,
+        eslint
+      ],
+      [
+        "app/door/week/manual-draft.ts",
+        "../special/special-plan.ts",
+        false,
+        eslint
+      ],
+      ["app/door/week/manual-draft.ts", "../weeks.ts", false, eslint],
+      ["app/door/week/manual-draft.ts", "../../door/weeks.ts", false, eslint],
+      [
+        "app/door/week/manual-draft.ts",
+        "../../../app/door/weeks.ts",
+        false,
+        eslint
+      ],
+      ["app/door/week/manual-draft.ts", "../shared/../weeks.ts", false, eslint],
+      [
+        "app/door/special/special-plan.ts",
+        "../week/manual-draft.ts",
+        true,
+        eslint
+      ],
+      ["app/door/special/special-plan.ts", "../week/since.ts", false, eslint],
+      [
+        "app/door/special/special-plan.ts",
+        "../import/import-log.ts",
+        false,
+        eslint
+      ],
+      [
+        "app/door/import/import-lists.ts",
+        "../special/special-start.ts",
+        true,
+        eslint
+      ],
+      ["app/door/import/import-lists.ts", "../setup/seasons.ts", false, eslint],
+      [
+        "app/door/import/import-lists.ts",
+        "../choices/choices-sheet.ts",
+        false,
+        eslint
+      ],
+      ["app/door/import/import-lists.ts", "../elective-run.ts", true, eslint],
+      [
+        "app/door/import/import-lists.ts",
+        "../elective-finish.ts",
+        false,
+        eslint
+      ],
+      ["app/door/setup/seasons.ts", "../import/import-log.ts", true, eslint],
+      ["app/door/setup/seasons.ts", "../import/import-lists.ts", false, eslint],
+      [
+        "app/door/choices/choices-sheet.ts",
+        "../import/import-lists.ts",
+        true,
+        eslint
+      ],
+      [
+        "app/door/choices/choices-sheet.ts",
+        "../setup/seasons.ts",
+        false,
+        eslint
+      ],
+      [
+        "app/door/week/manual-draft.ts",
+        "../../../../screens/records/records.ts",
+        true,
+        eslint
       ]
     ];
     for (const [file, from, allowed, by] of cases) {
@@ -333,6 +477,16 @@ describe("each lint rule catches its mistake", () => {
       // A file the lint can't read reports no rule at all, which would pass as allowed.
       assert.ok(!rules.includes(null), `${file} was read`);
       assert.equal(!rules.includes(REFUSED), allowed, `${file} uses ${from}`);
+    }
+  });
+
+  it("app/ai asks for nothing while running, nor for a type round the rule on imports", async () => {
+    for (const code of [
+      'export const a = await import("../core/core.ts");',
+      'export type A = typeof import("../core/core.ts");'
+    ]) {
+      const rules = await rulesFor(code, path.join(FOLDER, "app/ai/week.ts"));
+      assert.ok(rules.includes("no-restricted-syntax"), code);
     }
   });
 

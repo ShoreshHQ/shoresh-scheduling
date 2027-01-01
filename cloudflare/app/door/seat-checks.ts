@@ -8,18 +8,19 @@ import {
   BRING_IT_BACK
 } from "../../../screens/setup/season.ts";
 import { sayDay } from "../../../screens/setup/day-words.ts";
-import type { CampInTab, KeptRow } from "./camp.ts";
+import type { CampInTab, KeptRow } from "./shared/camp.ts";
 import type { ElectiveTime } from "../../../screens/seats/reading.ts";
-import type { ElectiveRun, Seat } from "./elective-rows.ts";
+import type { ElectiveRun, Seat } from "./shared/elective-rows.ts";
 import { FINAL, runNow, type RunNow } from "./elective-run.ts";
 import {
+  changedFromServer,
+  type FromServer,
   NO_REPLY,
   refusalFromServer,
-  thrown,
-  type FromServer
-} from "./errors.ts";
-import type { Here } from "./here.ts";
-import { setupWordsOf, type Words } from "./words.ts";
+  thrown
+} from "./shared/errors.ts";
+import type { Here } from "./shared/here.ts";
+import { setupWordsOf, type Words } from "./shared/words.ts";
 
 export const notSent = (what: string): FromServer =>
   refusalFromServer(`${what} could not be sent. Try again.`);
@@ -69,7 +70,7 @@ function refuseUnlessCurrent(
     );
   }
   if (run.revision !== seen) {
-    throw refusalFromServer(
+    throw changedFromServer(
       `These ${seats} have changed since you opened them. Reload the page to see them.`
     );
   }

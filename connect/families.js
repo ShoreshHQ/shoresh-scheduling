@@ -166,14 +166,13 @@ const FAMILIES = {
           org,
           load: () => load()
         }),
-      // What the connector holds while it runs goes with it: Salesforce keeps nothing for Undo (API-1.14).
+      // What the connector holds while it runs goes with it: the camp keeps nothing for Undo (API-1.14).
       undo: async (capability, input, { at, asked, request, org, load }) => {
-        const body = JSON.parse(request.body);
         const m = undoHeld.needsEditor(org) ? await load() : null;
         return at.answer(
           await asked({
             ...request,
-            body: JSON.stringify({ ...body, held: undoHeld.heldNow(org, m) })
+            fields: { ...request.fields, held: undoHeld.heldNow(org, m) }
           })
         );
       }

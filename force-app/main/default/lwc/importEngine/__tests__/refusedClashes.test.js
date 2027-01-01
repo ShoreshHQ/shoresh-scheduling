@@ -17,6 +17,7 @@ const clashesLeft = (p, existing) => clashesLeftIn(p, nsRecord(existing));
 import { CHILDREN, FIELD, childRows } from "c/schema";
 import { setTimeClashes } from "../setTimeClashes";
 import { byGroupFiles, existingSetup, program, terms } from "./data/samples";
+import { LEAVE_OUT_ANSWER } from "../questions";
 
 const WEEKDAYS = [
   "Monday",
@@ -940,7 +941,7 @@ describe("INGEST-3.16: the cards for a day the program doesn't run, and past the
     expect(card.title).toBe("“Hike” is on Saturday, when Main doesn't run");
     expect(card.options.map((o) => [o.value, o.label])).toEqual([
       ["otherDays", "Only on Monday and Wednesday"],
-      [LEAVE_OUT, "Leave it out for now"]
+      [LEAVE_OUT, LEAVE_OUT_ANSWER]
     ]);
   });
 

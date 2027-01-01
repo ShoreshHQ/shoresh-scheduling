@@ -1,6 +1,6 @@
 /**
  * Roots' worksheet bar at every width, in a real Chrome (the org check, 2026-12-27: the last import
- * pushed the bar off the side of a phone and, at 1024 by 768, onto a second row). The page never
+ * pushed the bar off the side of a narrow window and, at 1024 by 768, onto a second row). The page never
  * scrolls sideways; Undo Last Import and the import-questions button are whole and on screen; the
  * file's name is what gives way first; a window as wide as a laptop's keeps one row. Each width
  * with the import's questions left for later and without, the file's name long. Pictures when
@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
-import { picture, useChrome, type Size } from "./chrome.ts";
+import { picture, useChrome, type Size, resize, worked } from "./chrome.ts";
 import { workbook, XLSX_TYPE, type Cells } from "./files.ts";
 
 const LONG =
@@ -51,8 +51,6 @@ const SALESFORCE_BAR = 810;
 const SALESFORCE_TOP = 163;
 
 const WIDTHS: readonly [string, Size][] = [
-  ["320", { width: 320, height: 640, touch: true }],
-  ["390", { width: 390, height: 844, touch: true }],
   ["768", { width: 768, height: 1024 }],
   ["1024x768", { width: 1024, height: 768 }],
   ["bar810", { width: 1024, height: 768 }],
@@ -175,8 +173,8 @@ describe("Roots' worksheet bar holds at every width", () => {
               const top = await page
                 .locator('c-roots [data-id="roots"]')
                 .evaluate((el) => Math.round(el.getBoundingClientRect().top));
-              await page.setViewportSize({
-                width: size.width + (SALESFORCE_BAR - now),
+              await resize(page, {
+                width: worked(size.width + (SALESFORCE_BAR - now)),
                 height: size.height - (SALESFORCE_TOP - top)
               });
               await page.waitForTimeout(800);

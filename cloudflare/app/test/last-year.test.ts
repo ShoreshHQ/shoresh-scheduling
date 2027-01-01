@@ -8,17 +8,18 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
-import { picture, useChrome } from "./chrome.ts";
+import { picture, useChrome, resize, type Size } from "./chrome.ts";
 import { workbook, XLSX_TYPE, type Cells } from "./files.ts";
 import { everythingOnDisk, keptIn } from "./kept-in-tab.ts";
 import { weekOn } from "./week-screens.ts";
 import { menuGo } from "./menu-go.ts";
+import { Zoom400 } from "./zoom-400.ts";
 
 const SAMPLE = path.resolve(
   import.meta.dirname,
   "../../../force-app/main/default/staticresources/SampleCamp/sample-camp.xlsx"
 );
-const DESK = { width: 1440, height: 900 };
+const DESK: Size = { width: 1440, height: 900 };
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const TIMES = ["8:00-8:45", "9:00-9:45", "10:00-10:45", "11:00-11:45"];
 const GROUPS = ["Acorns", "Badgers", "Marmots"];
@@ -420,8 +421,8 @@ describe("last year's schedules in Chrome", () => {
     }));
 
   it("ask with answers that fit in a window 320 pixels wide, none over another (WCAG 1.4.10)", () =>
-    chrome.walked({ width: 320, height: 800 }, async (page) => {
-      await page.setViewportSize(DESK);
+    chrome.walked(Zoom400, async (page) => {
+      await resize(page, DESK);
       await openLastYear(page);
       await give(
         page,
@@ -435,8 +436,13 @@ describe("last year's schedules in Chrome", () => {
           { times: ["8:00-8:20", "8:20-8:45", "10:00-10:40", "11:00-11:45"] }
         )
       );
-      await page.setViewportSize({ width: 320, height: 800 });
+      await resize(page, Zoom400);
       await picture(page, "narrow-answers");
+      const fileName = screen(page).locator('[data-id="file-name"]');
+      assert.ok(
+        await fileName.evaluate((one) => one.scrollWidth <= one.clientWidth),
+        "the file's name is cut"
+      );
       const answers = await screen(page)
         .locator(".options button.choice")
         .evaluateAll((all) =>
@@ -469,6 +475,19 @@ describe("last year's schedules in Chrome", () => {
         );
       assert.ok(menus.length > 0);
       assert.ok(menus.every(Boolean), menus.join());
+      // The app's menu is one closed row at this size: it opens, and the screen chosen shows first.
+      const row = page.getByRole("button", { name: /^Menu/ });
+      const entries = page.locator("c-app .menu-col");
+      assert.equal(await entries.isVisible(), false);
+      await row.click();
+      await picture(page, "narrow-menu-open");
+      await entries.locator('[data-screen="generatedSchedule"]').click();
+      const chosen = page.locator('div[data-id="generated-schedule"]:visible');
+      await chosen.waitFor();
+      await picture(page, "narrow-menu-chosen");
+      assert.equal(await entries.isVisible(), false);
+      const box = await chosen.boundingBox();
+      assert.ok(box !== null && box.y < Zoom400.height / 4, String(box?.y));
     }));
 
   it("bring in Getting started's own sample camp, into a season made for it", () =>

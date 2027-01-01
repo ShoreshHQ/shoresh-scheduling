@@ -30,7 +30,7 @@ body {
   line-height: 1.5;
 }
 
-/* The narrowest window (a phone at 320, or 1280 at 400%): the width goes to the schedule. */
+/* 400% zoom (1280 wide is 320 then): the width goes to the schedule. */
 @media (max-width: 22em) {
   body {
     padding: 12px 4px;
@@ -690,6 +690,26 @@ c-about .notes-rule:has(+ .notes:empty) {
   opacity: 0.92;
   pointer-events: none;
   text-align: center;
+}
+
+/* ---------- the sign-in ended (sign-in-again.ts): a question, over anything else open ---------- */
+.sign-in-again {
+  padding: 0;
+  border: 0;
+  color: inherit;
+}
+
+.sign-in-again::backdrop {
+  background: var(--scheduler-shade);
+  opacity: 0.6;
+}
+
+.sign-in-again .slds-modal__title {
+  margin: 0;
+}
+
+.sign-in-again a {
+  text-decoration: none;
 }
 
 /* ---------- a word in passing (toast.ts) ---------- */

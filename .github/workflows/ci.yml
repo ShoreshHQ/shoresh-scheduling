@@ -197,7 +197,11 @@ jobs:
     name: Code Analyzer and Apex file checks
     runs-on: ubuntu-24.04
     steps:
+      # All of history and main with it: `npm run lint` reads main's list of repeated sentences
+      # (scripts/held-words.js), and fails where it can't.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -253,6 +257,40 @@ jobs:
             guard=scripts/old-name-allowlist-guard.js
           fi
           node "$guard" "$RUNNER_TEMP/base-old-name-allowlist.json" scripts/old-name-allowlist.json
+      - name: No limit is loosened unsaid
+        # scripts/limits-guard.js: coverage lines, the speed baseline, the exception lists and the
+        # analyzer's suppressions only tighten, unless the description says "Limit loosened: ...".
+        # Judged by the base branch's copy of the guard (its own only while the base has none yet).
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          rm -rf "$RUNNER_TEMP/base-limits"
+          if git show "FETCH_HEAD:scripts/limits-guard.js" > "$RUNNER_TEMP/limits-guard.js"; then
+            guard="$RUNNER_TEMP/limits-guard.js"
+          else
+            guard=scripts/limits-guard.js
+          fi
+          node "$guard" --list | while read -r file; do
+            mkdir -p "$RUNNER_TEMP/base-limits/$(dirname "$file")"
+            git show "FETCH_HEAD:$file" > "$RUNNER_TEMP/base-limits/$file" || rm -f "$RUNNER_TEMP/base-limits/$file"
+          done
+          node "$guard" "$RUNNER_TEMP/base-limits"
+      - name: A fix says what stops it coming back
+        # scripts/stops-recurrence.js (audit 2026-12-31): a line "Stops recurrence: <check or rule
+        # line>" in the description of a pull request from a fix/ branch, or of a batch that merges one.
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          # The steps above cut the history short; a whole one refuses to be made whole.
+          if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+            git fetch --no-tags --unshallow origin "$GITHUB_SHA"
+          fi
+          node scripts/stops-recurrence.js "$GITHUB_SHA^1"
       - name: No Apex test expects words the rulebook has changed
         # scripts/old-words.js (#932): found here in seconds, not in a batch's hour of Apex tests.
         # Compared with the merge's own first parent, as the connector's version is below.
@@ -478,7 +516,7 @@ jobs:
         run: |
           if [ "$CORE_RUN" = "no" ] \
             && files=$(git diff --name-only --no-renames "origin/$BASE_REF...HEAD") \
-            && ! grep -qE '^(force-app/|jest/|connect/|docs/(samples|licenses)/|skills/put-trial-online/|skills/helper-brief/(heavy-lock\.sh|in-turn\.js)$|scripts/(build-connect\.js$|wording|style-drift|import-corpus/)|NOTICE$|LICENSE$|\.gitignore$)' <<< "$files"; then
+            && ! grep -qE '^(force-app/|jest/|connect/|docs/(samples|licenses)/|skills/(put-trial-online|install-cloudflare)/|skills/helper-brief/(heavy-lock\.sh|in-turn\.js)$|scripts/(build-connect\.js$|wording|style-drift|import-corpus/)|NOTICE$|LICENSE$|\.gitignore$)' <<< "$files"; then
             echo "Nothing the online app or its tests read changed."
             echo "run=no" | tee -a "$GITHUB_OUTPUT"
           else
@@ -661,6 +699,15 @@ jobs:
         with:
           name: cloudflare-wasm
           path: ${{ github.workspace }}/core/target
+      # "What a week costs" starts the Worker, which carries the whole app and its licences: those are
+      # read from the crates the core was built with and the Rust it was built by.
+      - uses: actions/download-artifact@v8
+        with:
+          name: cloudflare-crates
+          path: ~/.cargo/registry/src
+      - name: The Rust pinned in core/rust-toolchain.toml, whose library's licences the page gives
+        working-directory: core
+        run: rustup toolchain install
       - run: npm ci
       - name: The repo's own packages, whose types the real screens' build is checked against
         working-directory: .

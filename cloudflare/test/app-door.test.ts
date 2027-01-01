@@ -7,8 +7,8 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import type { AskCore } from "../../screens/records/in-browser.ts";
 import { campWithTimes } from "../app/camps.ts";
-import type { CampInTab } from "../app/door/camp.ts";
-import type { KeptKind } from "../app/door/kept-kinds.ts";
+import type { CampInTab } from "../app/door/shared/camp.ts";
+import type { KeptKind } from "../app/door/shared/kept-kinds.ts";
 import type { Family } from "../app/door/door.ts";
 import {
   answerWith,
@@ -26,7 +26,7 @@ import {
   openCamp
 } from "./app-doors.ts";
 import { appModules } from "./app-modules.ts";
-import { builtWeeksOf, holdsPlaced } from "../app/door/placed.ts";
+import { builtWeeksOf, holdsPlaced } from "../app/door/week/placed.ts";
 import { generated, replyTo } from "./engine.ts";
 
 const LWC = path.resolve(

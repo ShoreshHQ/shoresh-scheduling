@@ -5,6 +5,7 @@
  */
 import { createElement } from "lwc";
 import CampSetup from "c/campSetup";
+import { DONE_UNSHOWN } from "c/errors";
 // The page address the component reads (its test adapter): emitted as the page would.
 import * as navigation from "lightning/navigation";
 import { answerAsk } from "test-support/ask";
@@ -673,7 +674,9 @@ describe("c-camp-setup: Electives", () => {
     const onFailure = jest.fn();
     const edit = { id: "lc1", appliesTo: "AllExcept" };
     details.dispatchEvent(
-      new CustomEvent("save", { detail: { edit, onSaved, onFailure } })
+      new CustomEvent("save", {
+        detail: { edit, onSaved, onFailure }
+      })
     );
     await flush();
     expect(saveLinkedChoice).toHaveBeenCalledWith({
@@ -690,11 +693,184 @@ describe("c-camp-setup: Electives", () => {
       }
     });
     details.dispatchEvent(
-      new CustomEvent("save", { detail: { edit, onSaved, onFailure } })
+      new CustomEvent("save", {
+        detail: { edit, onSaved, onFailure }
+      })
     );
     await flush();
     expect(onFailure.mock.calls[0][0]).toContain(
       "That linked choice is no longer there. Reload the page."
+    );
+  });
+
+  async function draftWithNoAnswer(element, rejection) {
+    linkedChoicePlaces.mockResolvedValue({
+      complete: true,
+      cells: [{ weekday: "Tuesday", blockId: "t2", divisionIds: ["d1"] }]
+    });
+    section(element, "es1").dispatchEvent(
+      new CustomEvent("details", { detail: { recordId: "o4" } })
+    );
+    await flush();
+    const details = q(element, "c-elective-details");
+    details.shadowRoot.querySelector('[data-id="add-linked-choice"]').click();
+    await flush();
+    saveLinkedChoice.mockRejectedValue(rejection);
+    const cells = () => [
+      ...details.shadowRoot.querySelectorAll('[data-cell^="draft|"]')
+    ];
+    cells()[0].click();
+    await flush();
+    await flush();
+    return { details, cells };
+  }
+
+  it("CORE-6.44: a new linked choice with no answer says can't tell, is read again, and is never offered to send again", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    const element = await render();
+    const reads = getSeasonSetup.mock.calls.length;
+    const { details, cells } = await draftWithNoAnswer(element, {
+      body: { message: "Disconnected or Canceled" }
+    });
+    console.error.mockRestore();
+    expect(saveLinkedChoice).toHaveBeenCalledTimes(1);
+    expect(details.shadowRoot.textContent).toMatch(/can't tell whether/);
+    expect(getSeasonSetup.mock.calls.length).toBe(reads + 1);
+    // No draft left to pick into: picking again can't make a second one.
+    expect(cells()).toHaveLength(0);
+  });
+
+  it("CORE-6.44: a new linked choice done but not shown with no answer of its own stays done: read again, Done said, never offered to send again", async () => {
+    const element = await render();
+    const reads = getSeasonSetup.mock.calls.length;
+    const { details, cells } = await draftWithNoAnswer(element, {
+      body: {
+        message: DONE_UNSHOWN,
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    expect(getSeasonSetup.mock.calls.length).toBe(reads + 1);
+    expect(details.shadowRoot.textContent).not.toMatch(/not saved/);
+    expect(q(element, '[data-id="error"]').textContent).toMatch(/^Done, but/);
+    cells().forEach((c) => c.click());
+    await flush();
+    expect(saveLinkedChoice).toHaveBeenCalledTimes(1);
+  });
+
+  it("CORE-6.44: a new linked choice done but not shown with its own answer, read again, is a saved one: the cursor stays on the period picked", async () => {
+    const element = await render();
+    // The read again lists the new linked choice before its own answer is taken.
+    getSeasonSetup.mockResolvedValue(
+      nsRecord(
+        setupWith({
+          electives: {
+            ...ELECTIVES,
+            linkedChoices: [
+              ...ELECTIVES.linkedChoices,
+              {
+                Id: "lc9",
+                Name: "Pottery single",
+                ElectiveSet__c: "es1",
+                Offering__c: "o4",
+                AppliesTo__c: "All",
+                Times__r: [
+                  { Id: "x9", Weekday__c: "Tuesday", TimeBlock__c: "t2" }
+                ]
+              }
+            ]
+          }
+        })
+      )
+    );
+    const { details } = await draftWithNoAnswer(element, {
+      doneUnshown: true,
+      cause: { body: { message: "Disconnected or Canceled" } },
+      answer: "lc9"
+    });
+    expect(q(element, '[data-id="error"]')).toBeNull();
+    expect(saveLinkedChoice).toHaveBeenCalledTimes(1);
+    expect(details.shadowRoot.activeElement).not.toBe(
+      details.shadowRoot.querySelector('[data-id="add-linked-choice"]')
+    );
+    // Listed by the read before its Id came: made, so Add is offered again.
+    expect(
+      details.shadowRoot.querySelector('[data-id="add-linked-choice"]').disabled
+    ).toBe(false);
+  });
+
+  it("CORE-6.44: a change to a linked choice done but not shown, read again, is heard as a saved one, with no Saved of its own", async () => {
+    const element = await render();
+    section(element, "es1").dispatchEvent(
+      new CustomEvent("details", { detail: { recordId: "o4" } })
+    );
+    await flush();
+    const details = q(element, "c-elective-details");
+    saveLinkedChoice.mockRejectedValue({
+      body: {
+        message: DONE_UNSHOWN,
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    const rename = async (value) => {
+      const input = details.shadowRoot.querySelector(
+        '[data-id="choice-name"][data-choice="lc1"]'
+      );
+      input.dispatchEvent(new CustomEvent("change", { detail: { value } }));
+      input.dispatchEvent(new CustomEvent("focusout"));
+      await flush();
+      await flush();
+    };
+    await rename("Swim Pair");
+    await rename("Swim Pairs");
+    expect(saveLinkedChoice).toHaveBeenCalledTimes(2);
+    expect(q(element, '[data-id="error"]')).toBeNull();
+    expect(
+      details.shadowRoot.querySelector('[data-id="status"]').textContent
+    ).not.toMatch(/Saved/);
+  });
+
+  it("CORE-6.44: a new linked choice done but not shown whose panel is closed and opened again keeps the cursor where the director put it", async () => {
+    const element = await render();
+    linkedChoicePlaces.mockResolvedValue({
+      complete: true,
+      cells: [{ weekday: "Tuesday", blockId: "t2", divisionIds: ["d1"] }]
+    });
+    section(element, "es1").dispatchEvent(
+      new CustomEvent("details", { detail: { recordId: "o4" } })
+    );
+    await flush();
+    let details = q(element, "c-elective-details");
+    details.shadowRoot.querySelector('[data-id="add-linked-choice"]').click();
+    await flush();
+    let answer;
+    saveLinkedChoice.mockImplementation(
+      () =>
+        new Promise((resolve, reject) => {
+          answer = reject;
+        })
+    );
+    details.shadowRoot.querySelector('[data-cell^="draft|"]').click();
+    await flush();
+    details.dispatchEvent(
+      new CustomEvent("close", { detail: { offeringId: "o4" } })
+    );
+    await flush();
+    answer({
+      body: {
+        message: DONE_UNSHOWN,
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    await flush();
+    await flush();
+    section(element, "es1").dispatchEvent(
+      new CustomEvent("details", { detail: { recordId: "o4" } })
+    );
+    await flush();
+    await flush();
+    details = q(element, "c-elective-details");
+    expect(details.shadowRoot.activeElement).not.toBe(
+      details.shadowRoot.querySelector('[data-id="add-linked-choice"]')
     );
   });
 

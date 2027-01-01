@@ -16,6 +16,7 @@ import {
   sitsLike
 } from "../names";
 import { ownDivisions } from "../structure";
+import { LEAVE_OUT_ANSWER } from "../questions";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const BLOCKS = ["9:00-9:45", "9:50-10:35", "12:00-12:45"];
@@ -599,7 +600,7 @@ describe("INGEST-2.31: one card for every spelling of a name", () => {
       "Same: call them all “Musik”",
       "Same: call them all “Muzic”",
       "Different: keep them all",
-      "Leave it out for now"
+      LEAVE_OUT_ANSWER
     ]);
   });
 

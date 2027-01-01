@@ -1,0 +1,372 @@
+/**
+ * The shelf of a camp's own site: the camp kept by its own object on Cloudflare (docs/adr/0036), read
+ * whole when the page opens, and at each save only the seasons, weeks and rows that changed. A save is
+ * made from the camp's revision, so one made over another page's is refused, all of it.
+ *
+ * A save that gets no answer is sent again, the very same, and the server does it once. Still none, and
+ * the camp is read again before anything else is done with it. A sign-in that ended keeps the save until
+ * they have signed in again.
+ *
+ * Nothing here takes a camp away: one whose record is missing is lost, never a camp not begun.
+ */
+import {
+  BUNDLED_KINDS,
+  KEPT_FORMAT,
+  type CampSave
+} from "../../../screens/records/kept-camp.ts";
+import type { Failure } from "../../../screens/records/failure.ts";
+import type { KeptCamp } from "../../../screens/records/setup-in-memory.ts";
+import {
+  list,
+  orNull,
+  readAs,
+  record,
+  text,
+  whole
+} from "../../../screens/records/shape.ts";
+import { NO_ANSWER } from "../../../screens/records/not-sent.ts";
+import { asking, type Send } from "../../../screens/records/web.ts";
+import { ABOUT_THE_PERSON } from "../../../screens/week/failures.ts";
+import { refusalFromServer, thrown, type FromServer } from "./shared/errors.ts";
+import { isSaid, type KeptRow } from "./shared/kept.ts";
+import { NewerCamp, type Save, type Shelf } from "./shared/shelf.ts";
+
+const asIs = (value: unknown): unknown => value;
+/** What a read answers. The camp and each row are checked as the app opens them (kept.ts). */
+const wholeCamp = record({
+  revision: whole(0, Number.MAX_SAFE_INTEGER),
+  camp: orNull(asIs),
+  rows: list(
+    record({
+      format: asIs,
+      kind: text(100),
+      id: text(200),
+      bundle: orNull(text(200)),
+      row: asIs
+    }),
+    Infinity
+  )
+});
+const saved = record({ revision: whole(1, Number.MAX_SAFE_INTEGER) });
+
+/**
+ * What a sign-in is asked for, as far as the page can tell: to save a change the server said no to, to
+ * finish one whose sending got no answer and may be saved, or to read the camp again.
+ */
+export type SignInFor = "unsaved" | "unsure" | "read";
+
+/**
+ * Asks the person to sign in again, in another tab: true to try again, false when they won't.
+ * `isStillOut`: they were asked, and still aren't signed in.
+ */
+export type SignIn = (isStillOut: boolean, of: SignInFor) => Promise<boolean>;
+
+export const NEWER =
+  "Your camp was saved by a newer Shoresh, so nothing was changed. Reload the page.";
+export const UNREACHED =
+  "Shoresh can't reach your camp, so nothing was changed. Check your connection, then try again.";
+/** Said of a save refused as changed since, after one of this page's own got no answer. */
+export const ARRIVED_LATE =
+  "Your camp has changed, perhaps by your own last change arriving late, so this wasn't saved. Reload the page to see it.";
+
+/** A camp with nothing in it: what the first save writes when it says nothing of the camp itself. */
+const EMPTY: KeptCamp = {
+  format: 1,
+  campWords: [],
+  seasons: [],
+  schedules: [],
+  saves: []
+};
+
+/** The same text for the same value, whatever order its fields are in. */
+const textOf = (value: unknown): string =>
+  JSON.stringify(value, (_, one: unknown) =>
+    typeof one === "object" && one !== null && !Array.isArray(one)
+      ? Object.fromEntries(
+          Object.entries(one).sort(([a], [b]) => (a < b ? -1 : 1))
+        )
+      : one
+  );
+
+type Week = Pick<KeptCamp["schedules"][number], "season" | "program" | "week">;
+const weekKey = ({ season, program, week }: Week): string =>
+  JSON.stringify([season, program, week]);
+
+/** What the server holds of the camp itself, to tell what changed. */
+const heldOf = ({ seasons, schedules }: KeptCamp) => ({
+  seasons: new Map(
+    seasons.map((one) => [one.setup.season.id, textOf(one)] as const)
+  ),
+  weeks: new Map(
+    schedules.map((one) => {
+      const { season, program, week } = one;
+      return [
+        weekKey(one),
+        { at: { season, program, week }, text: textOf(one) }
+      ] as const;
+    })
+  )
+});
+
+/** What a save says of the camp itself: the server's shape, its seasons and weeks as the page holds them. */
+type CampChange = Omit<
+  NonNullable<CampSave["camp"]>,
+  "seasons" | "schedules" | "campWords" | "saves"
+> &
+  Pick<KeptCamp, "seasons" | "schedules" | "campWords" | "saves"> & {
+    readonly format: typeof KEPT_FORMAT;
+  };
+
+function changeOf(held: ReturnType<typeof heldOf>, camp: KeptCamp): CampChange {
+  const now = heldOf(camp);
+  const goneSeasons = [...held.seasons.keys()].filter(
+    (id) => !now.seasons.has(id)
+  );
+  return {
+    format: KEPT_FORMAT,
+    campWords: camp.campWords,
+    saves: camp.saves,
+    seasons: camp.seasons.filter(
+      (one) =>
+        held.seasons.get(one.setup.season.id) !==
+        now.seasons.get(one.setup.season.id)
+    ),
+    schedules: camp.schedules.filter(
+      (one) =>
+        held.weeks.get(weekKey(one))?.text !== now.weeks.get(weekKey(one))?.text
+    ),
+    goneSeasons,
+    // A season that is gone takes its weeks.
+    goneSchedules: [...held.weeks]
+      .filter(
+        ([key, { at }]) =>
+          !now.weeks.has(key) && !goneSeasons.includes(at.season)
+      )
+      .map(([, { at }]) => at)
+  };
+}
+
+const keyOf = (kind: string, id: string): string => `${kind} ${id}`;
+/** A seat or a choice is stored with its run (kept-camp.ts). */
+const bundleOf = ({ kind, row }: KeptRow): string | null =>
+  (BUNDLED_KINDS as readonly string[]).includes(kind) && row !== null
+    ? (row as { readonly run: string }).run
+    : null;
+
+/** Why, in the words a screen shows. No reply keeps its own shape: the screens can't tell then. */
+function whyNot(failure: Failure): FromServer {
+  const says = failure.kind === "refused" ? failure.problem.says : null;
+  if (says === "savedByNewerVersion") {
+    return refusalFromServer(NEWER);
+  }
+  if (says === "requestTooBig") {
+    return refusalFromServer(
+      "That's more than can be saved at once, so nothing was changed."
+    );
+  }
+  const aboutThem = says === null ? undefined : ABOUT_THE_PERSON[says];
+  return aboutThem === undefined
+    ? thrown(failure)
+    : refusalFromServer(aboutThem);
+}
+
+type Reply = Awaited<ReturnType<ReturnType<typeof asking>>>;
+const isUnanswered = (reply: Reply): boolean =>
+  "failure" in reply && reply.failure.kind === "noAnswer";
+const isSignedOut = (reply: Reply): boolean =>
+  "failure" in reply &&
+  reply.failure.kind === "refused" &&
+  reply.failure.problem.says === "signInNeeded";
+
+/** `base`: where the camp's Shoresh is, from the page (".": beside it). */
+export async function openWebShelf(
+  base: string,
+  send?: Send,
+  signIn: SignIn = () => Promise.resolve(false)
+): Promise<Shelf> {
+  const ask = asking(base, send);
+  /** `asked` again for as long as the sign-in has ended and they go on to sign in. */
+  const signedIn = async (
+    asked: () => Promise<Reply>,
+    of: () => SignInFor
+  ): Promise<Reply> => {
+    let reply = await asked();
+    let isStillOut = false;
+    while (isSignedOut(reply) && (await signIn(isStillOut, of()))) {
+      isStillOut = true;
+      reply = await asked();
+    }
+    return reply;
+  };
+
+  /** The camp as it is there now; throws what the screen then says. */
+  const readCamp = (reply: Reply) => {
+    if ("failure" in reply) {
+      if (
+        reply.failure.kind === "refused" &&
+        reply.failure.problem.says === "savedByNewerVersion"
+      ) {
+        throw new NewerCamp("kept by a newer version");
+      }
+      // A no says why. No answer at all is the connection's, which the page says itself.
+      if (reply.failure.kind !== "noAnswer") {
+        throw whyNot(reply.failure);
+      }
+      throw new Error("the camp didn't come");
+    }
+    const read = readAs(wholeCamp, reply.answered);
+    if ("failure" in read) {
+      throw new Error("the camp didn't come");
+    }
+    return {
+      camp: read.answer.camp as KeptCamp | null,
+      revision: read.answer.revision,
+      rows: read.answer.rows
+    };
+  };
+
+  let revision = 0;
+  let held = heldOf(EMPTY);
+  /** Each row the server holds, with the run it is stored under. */
+  let rows = new Map<string, string | null>();
+  /** Takes what was read as what the server holds, and gives it as a shelf has it. */
+  const take = (
+    read: ReturnType<typeof readCamp>
+  ): Pick<Shelf, "had" | "isLost"> => {
+    const { camp } = read;
+    revision = read.revision;
+    held = heldOf(camp ?? EMPTY);
+    rows = new Map(
+      read.rows.map(({ kind, id, bundle }) => [keyOf(kind, id), bundle])
+    );
+    return {
+      had:
+        camp === null
+          ? null
+          : {
+              file: null,
+              camp,
+              rows: read.rows.map(({ kind, id, row }) => ({ kind, id, row }))
+            },
+      // Every camp saved has its record, from its first save (`keep`).
+      isLost: camp === null && (revision > 0 || read.rows.length > 0)
+    };
+  };
+  const readWhole = (): Promise<Reply> => ask("camp/read", { what: "camp" });
+  const first = take(readCamp(await readWhole()));
+
+  /** A save got no answer, and the camp hasn't been read since. */
+  let isInDoubt = false;
+  /** One got none, and none has been saved since: it may yet arrive. */
+  let mayArrive = false;
+
+  const readAgain = async (): Promise<Pick<Shelf, "had" | "isLost">> => {
+    let read: ReturnType<typeof readCamp>;
+    try {
+      read = readCamp(await signedIn(readWhole, () => "read"));
+    } catch (error) {
+      if (error instanceof NewerCamp) {
+        throw refusalFromServer(NEWER);
+      }
+      throw isSaid(error) ? error : refusalFromServer(UNREACHED);
+    }
+    isInDoubt = false;
+    return take(read);
+  };
+
+  /**
+   * Sends a save, once more when it gets no answer: the very same save, which the server does once
+   * (ADR 0036, choice 4). After one got no answer only a yes counts: a no says nothing of the first.
+   */
+  const sendSave = async (body: object): Promise<Reply> => {
+    const sent = { wasUnanswered: false };
+    const reply = await signedIn(
+      async () => {
+        const one = await ask("camp/save", body);
+        if (!isUnanswered(one)) {
+          return one;
+        }
+        sent.wasUnanswered = true;
+        return ask("camp/save", body);
+      },
+      () => (sent.wasUnanswered ? "unsure" : "unsaved")
+    );
+    return sent.wasUnanswered && "failure" in reply ? NO_ANSWER : reply;
+  };
+
+  const keep = async (save: Save): Promise<void> => {
+    // The last of each: the server refuses a save that names one twice.
+    const last = new Map(
+      save.rows.map((one) => [keyOf(one.kind, one.id), one])
+    );
+    const sent: CampSave["rows"][number][] = [];
+    for (const [key, one] of last) {
+      const { kind, id, row } = one;
+      const under = rows.get(key);
+      // Made and deleted since the last save: the server never had it.
+      if (row === null && under === undefined) {
+        continue;
+      }
+      const bundle = row === null ? (under ?? null) : bundleOf(one);
+      if (under !== undefined && under !== bundle) {
+        // Kept under another run too, it would be read back twice.
+        console.error(`Not kept: ${key} moved to another run`);
+        throw refusalFromServer("That didn't work, and nothing was changed.");
+      }
+      sent.push({
+        format: KEPT_FORMAT,
+        kind,
+        id,
+        bundle,
+        row: row as Record<string, unknown> | null
+      });
+    }
+    const next = save.isCampNew ? save.camp : null;
+    if (next === null && sent.length === 0) {
+      return;
+    }
+    const part = next ?? (revision === 0 ? (save.camp ?? EMPTY) : null);
+    const body = {
+      from: revision,
+      saveId: crypto.randomUUID(),
+      camp: part === null ? null : changeOf(held, part),
+      rows: sent
+    };
+    const answer = await sendSave(body);
+    const done = "failure" in answer ? null : readAs(saved, answer.answered);
+    if (done === null || "failure" in done) {
+      const failure: Failure =
+        "failure" in answer ? answer.failure : { kind: "noAnswer" };
+      if (failure.kind === "noAnswer") {
+        isInDoubt = true;
+        mayArrive = true;
+      }
+      if (failure.kind === "changedSince" && mayArrive) {
+        throw refusalFromServer(ARRIVED_LATE);
+      }
+      throw whyNot(failure);
+    }
+    mayArrive = false;
+    revision = done.answer.revision;
+    if (part !== null) {
+      held = heldOf(part);
+    }
+    for (const { kind, id, bundle, row } of sent) {
+      if (row === null) {
+        rows.delete(keyOf(kind, id));
+      } else {
+        rows.set(keyOf(kind, id), bundle);
+      }
+    }
+  };
+
+  return {
+    ...first,
+    isForgetful: false,
+    started: Date.now(),
+    keep,
+    readAgain: () => (isInDoubt ? readAgain() : null),
+    clear: () =>
+      Promise.reject(new Error("A camp of its own is never cleared."))
+  };
+}

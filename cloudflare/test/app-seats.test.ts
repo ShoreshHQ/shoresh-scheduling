@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { before, beforeEach, describe, it } from "node:test";
 import { campWithTimes, type Camp } from "../app/camps.ts";
-import type { CampInTab } from "../app/door/camp.ts";
+import type { CampInTab } from "../app/door/shared/camp.ts";
 import { limitOf } from "../app/door/elective-core.ts";
 import {
   ask,

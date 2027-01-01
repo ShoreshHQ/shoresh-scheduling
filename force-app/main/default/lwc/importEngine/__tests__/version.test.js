@@ -16,6 +16,7 @@ import {
   terms,
   findSamplesFrom
 } from "./data/samples";
+import { LEAVE_OUT_ANSWER } from "../questions";
 
 findSamplesFrom(__dirname);
 
@@ -198,7 +199,7 @@ describe("the imported version", () => {
     expect(card.options.map((o) => o.label)).toEqual([
       "Week 1 (starts Jun 28)",
       "Week 2 (starts Jul 5)",
-      "Leave it out for now"
+      LEAVE_OUT_ANSWER
     ]);
     const chosen = propose(samples("all-camp"), dated, {
       ...answers,

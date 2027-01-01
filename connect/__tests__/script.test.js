@@ -1,7 +1,9 @@
 /**
  * Code mode for an AI in a chat: run_script (docs/protocol/api.md, API-1.118 to API-1.122).
  */
+/* eslint jest/expect-expect: ["error", { "assertFunctionNames": ["expect", "door.shows*"] }] */
 const mcp = require("../mcp");
+const { door } = require("./data/frontDoor");
 
 const { handle } = mcp;
 const { CAPABILITIES } = require("../capabilities");
@@ -231,5 +233,37 @@ describe("Code mode for an AI: run_script", () => {
       /stopped with an error: camp\.no_such_thing is not a function/
     );
     expect((await runs("")).isError).toBe(true);
+  });
+});
+
+describe("run_script, through the connector to the camp", () => {
+  // API-1.118, API-1.114
+  it("aScriptsCallsReachTheCampAndComeBack: each call is the tool's own request, and what the script prints is what the AI is told", async () => {
+    const answers = [
+      'HTTP/1.1 200\n\n{"message":"Published Week 1."}',
+      'HTTP/1.1 409\n\n{"message":"Week 2 isn\'t built."}'
+    ];
+    await door.through(
+      "run_script",
+      {
+        script:
+          "print((await camp.publish_week({ week: 'Week 1' })).text); print((await camp.publish_week({ week: 'Week 2' })).ok);"
+      },
+      {
+        camp: async () => ({ namespace: "", version: null }),
+        run: async () => answers.shift()
+      }
+    );
+    const publish = (week) => [
+      "POST",
+      "/services/apexrest/v1/publish_week",
+      { week }
+    ];
+    door.showsScript({
+      sent: [publish("Week 1"), publish("Week 2")],
+      told: [
+        'The script made 2 calls to Shoresh, in this order:\n1. publish_week {"week":"Week 1"}\nPublished Week 1.\n2. publish_week {"week":"Week 2"}\nWeek 2 isn\'t built. Nothing else was changed. This is for the person to decide: tell them, and don\'t change anything to work around it.\nPrinted:\nPublished Week 1.\nfalse'
+      ]
+    });
   });
 });

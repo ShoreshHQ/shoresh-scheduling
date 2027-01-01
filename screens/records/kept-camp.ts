@@ -1,0 +1,171 @@
+/**
+ * The shapes of a whole camp's read and save, as its Cloudflare object keeps it (docs/adr/0036): its
+ * seasons' setup, its weeks as built, and every family's rows. Seasons and weeks are held to their own
+ * shapes. A family's row is held only to its envelope (a known form, kind, id, one object, a size):
+ * what is in it is the page's to check, which does at every write and read.
+ */
+import { campWord, day, MANY, MOST_DAYS, notes } from "./records.ts";
+import { seasonSetup, setupSaved } from "./setup.ts";
+import {
+  id,
+  list,
+  ofFormat,
+  oneOf,
+  orNull,
+  record,
+  text,
+  tooBig,
+  typed,
+  whole,
+  type Of,
+  type Shape
+} from "./shape.ts";
+
+/** The form a family's row and the camp's own part are written in; a newer one is never guessed at. */
+export const KEPT_FORMAT = 1;
+
+/** Every kind of row a family keeps: the list of cloudflare/app/door/shared/kept-kinds.ts (a test compares). */
+export const KEPT_KINDS = [
+  "schedules",
+  "scheduleFacts",
+  "publishedSpecials",
+  "rainMarks",
+  "acceptedLines",
+  "campNamed",
+  "archivedSeasons",
+  "copiedFrom",
+  "locationTypes",
+  "goneHolders",
+  "setupMore",
+  "learned",
+  "learnedEvents",
+  "campers",
+  "electiveRuns",
+  "camperChoices",
+  "seats",
+  "linkedChoices",
+  "imports",
+  "importFiles"
+] as const;
+export type KeptRowKind = (typeof KEPT_KINDS)[number];
+
+/**
+ * A run has one of these for every camper, so they are stored together, under the bundle the page names
+ * (its run). A row is found by its kind, bundle and id, so the page names the same bundle every time.
+ */
+export const BUNDLED_KINDS: readonly KeptRowKind[] = ["camperChoices", "seats"];
+
+/** The most one row, one season's setup or one week may come to: under the 8 MB Cloudflare stores in one. */
+export const MOST_STORED = 1_500_000;
+
+export const bytesIn = (value: unknown): number =>
+  new TextEncoder().encode(JSON.stringify(value)).length;
+
+function small<T>(shape: Shape<T>): Shape<T> {
+  return (value, at) => {
+    const read = shape(value, at);
+    return bytesIn(read) > MOST_STORED ? tooBig(at) : read;
+  };
+}
+
+/** One object, taken as it is. */
+const object: Shape<Record<string, unknown>> = (value, at) =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : // Refused as any other value that can't be read.
+      (id(null, at), {});
+
+const envelope = record({
+  kind: oneOf(...KEPT_KINDS),
+  id,
+  bundle: orNull(id),
+  /** The row whole, as it is now; null once it is deleted. */
+  row: orNull(object)
+});
+const inForm = ofFormat(KEPT_FORMAT, "savedByNewerVersion", envelope);
+
+const keptRow = small((value, at) => {
+  const read = inForm(value, at);
+  if (BUNDLED_KINDS.includes(read.kind) === (read.bundle === null)) {
+    id(null, `${at}.bundle`);
+  }
+  if (read.row !== null && read.row["id"] !== read.id) {
+    id(null, `${at}.row.id`);
+  }
+  if (read.row !== null && read.bundle !== null) {
+    if (read.row["run"] !== read.bundle) {
+      id(null, `${at}.row.run`);
+    }
+  }
+  return { format: KEPT_FORMAT, ...read };
+});
+export type KeptCampRow = Of<typeof keptRow>;
+
+export const keptSeason = record({ setup: seasonSetup, revision: text(100) });
+export type KeptCampSeason = Of<typeof keptSeason>;
+
+export const keptWeek = record({
+  season: id,
+  program: id,
+  week: id,
+  rev: whole(0, 1_000_000_000),
+  option: orNull(whole(1, 9999)),
+  notes: orNull(notes),
+  days: list(day, MOST_DAYS)
+});
+export type KeptCampWeek = Of<typeof keptWeek>;
+
+/** What a season's setup save answered, so the page knows that save when it is sent again. */
+const setupSave = record({
+  season: id,
+  from: typed,
+  print: text(100),
+  answer: setupSaved
+});
+
+const words = {
+  campWords: list(campWord, MANY),
+  saves: list(setupSave, MANY)
+};
+
+/** What changed of the camp itself. The words and setup saves are few, and sent whole. */
+const campChange = ofFormat(
+  KEPT_FORMAT,
+  "savedByNewerVersion",
+  record({
+    ...words,
+    /** Added or changed, each whole. */
+    seasons: list(small(keptSeason), 1000),
+    schedules: list(small(keptWeek), MANY),
+    /** A season taken away takes its weeks. */
+    goneSeasons: list(id, 1000),
+    goneSchedules: list(record({ season: id, program: id, week: id }), MANY)
+  })
+);
+
+export const campToRead = record({ what: oneOf("camp") });
+
+export const campSave = record({
+  /** The camp's revision this was made from. */
+  from: whole(0, Number.MAX_SAFE_INTEGER),
+  /** This save's own id: the same one sent again is answered again, and done once. */
+  saveId: id,
+  /** Null when only rows changed. */
+  camp: orNull(campChange),
+  rows: list(keptRow, MANY)
+});
+export type CampSave = Of<typeof campSave>;
+
+export interface WholeCamp {
+  readonly revision: number;
+  /** Null until anything of the camp itself was saved. */
+  readonly camp: {
+    readonly format: typeof KEPT_FORMAT;
+    readonly campWords: Of<(typeof words)["campWords"]>;
+    readonly saves: Of<(typeof words)["saves"]>;
+    readonly seasons: readonly KeptCampSeason[];
+    readonly schedules: readonly KeptCampWeek[];
+  } | null;
+  /** Every family's rows, in the order first kept. */
+  readonly rows: readonly KeptCampRow[];
+}

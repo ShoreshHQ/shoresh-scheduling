@@ -22,15 +22,21 @@ const OTHERS = {
   "permissions-policy":
     "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
 };
-const TYPES: Readonly<Record<string, string>> = {
+/** The page is at /, its files in /v/<build>/: what each is, by how its address ends. */
+const BY_END: Readonly<Record<string, string>> = {
   "/": "text/html; charset=utf-8",
-  "/page.css": "text/css; charset=utf-8",
-  "/page.js": "text/javascript; charset=utf-8",
-  "/core-worker.js": "text/javascript; charset=utf-8",
-  "/engine.wasm": "application/wasm",
-  "/files/OFL-Inter.txt": "text/plain; charset=utf-8",
-  "/files/OFL-JetBrainsMono.txt": "text/plain; charset=utf-8"
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".wasm": "application/wasm",
+  ".txt": "text/plain; charset=utf-8",
+  ".csv": "text/csv; charset=utf-8",
+  ".woff2": "font/woff2",
+  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 };
+
+function typeOf(address: string): string {
+  return BY_END[/(?:\/|\.\w+)$/.exec(address)?.[0] ?? ""] ?? "no such kind";
+}
 
 function holds(headers: Headers, want: Readonly<Record<string, string>>): void {
   for (const [name, value] of Object.entries(want)) {
@@ -64,7 +70,7 @@ for (const basePath of ["/", "/try"]) {
     };
 
     it("each comes whole, with its type and the policy; the page is never kept, its files only to be asked about again", async () => {
-      assert.ok(files().length > Object.keys(TYPES).length);
+      assert.ok(files().length > 10);
       for (const { address, body } of files()) {
         const got = await get(address, as("scheduler@camp.example"));
         assert.equal(got.status, 200, address);
@@ -72,8 +78,10 @@ for (const basePath of ["/", "/try"]) {
         holds(got.headers, {
           ...OTHERS,
           "content-security-policy": POLICY,
-          "content-type": TYPES[address] ?? "font/woff2",
-          "cache-control": address === "/" ? "no-store" : "private, no-cache"
+          "content-type": typeOf(address),
+          "cache-control": address.endsWith("/")
+            ? "no-store"
+            : "private, no-cache"
         });
         assert.equal(got.headers.get("access-control-allow-origin"), null);
         const etag = got.headers.get("etag") ?? "";
@@ -141,7 +149,10 @@ for (const basePath of ["/", "/try"]) {
     });
 
     it("can only be asked for, never sent to", async () => {
-      const got = await fetch(`${server.url}${base}/page.js`, {
+      const [script = ""] = files()
+        .map(({ address }) => address)
+        .filter((address) => address.endsWith(".js"));
+      const got = await fetch(`${server.url}${base}${script}`, {
         method: "POST",
         headers: server.headers,
         body: "{}"
@@ -150,17 +161,18 @@ for (const basePath of ["/", "/try"]) {
       assert.equal(got.headers.get("allow"), "GET");
     });
 
-    it("the address without its last / goes to the one with it, once signed in", async () => {
-      if (base === "") {
-        return;
+    it(
+      "the address without its last / goes to the one with it, once signed in",
+      { skip: base === "" && "a site's own / has no such address" },
+      async () => {
+        const out = await get("?week=w");
+        assert.equal(out.status, 403);
+        const got = await get("?week=w", server.headers);
+        assert.equal(got.status, 302);
+        assert.equal(got.headers.get("location"), "/try/?week=w");
+        assert.equal(got.headers.get("cache-control"), "no-store");
       }
-      const out = await get("?week=w");
-      assert.equal(out.status, 403);
-      const got = await get("?week=w", server.headers);
-      assert.equal(got.status, 302);
-      assert.equal(got.headers.get("location"), "/try/?week=w");
-      assert.equal(got.headers.get("cache-control"), "no-store");
-    });
+    );
   });
 }
 

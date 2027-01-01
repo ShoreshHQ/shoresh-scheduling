@@ -2,10 +2,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
-import { picture, useChrome, type Size } from "./chrome.ts";
+import { picture, useChrome, type Size, NARROWEST } from "./chrome.ts";
 
 const DESK: Size = { width: 1440, height: 900 };
-const PHONE: Size = { width: 390, height: 844, touch: true };
 
 describe("the app, when a file never comes", () => {
   const chrome = useChrome();
@@ -46,12 +45,12 @@ describe("the app, when a file never comes", () => {
   /** The page says so, and its Reload opens it. */
   for (const [files, words, size] of [
     ["app.js", "Shoresh didn't open", DESK],
-    ["app.js", "Shoresh didn't open", PHONE],
+    ["app.js", "Shoresh didn't open", NARROWEST],
     ["app.css", "Shoresh didn't open", DESK],
     ["medium.json", "Your camp didn't open", DESK],
     // The page alone: nothing can change its words, and its way on is there.
     ["*.*", "Opening Shoresh", DESK],
-    ["*.*", "Opening Shoresh", PHONE]
+    ["*.*", "Opening Shoresh", NARROWEST]
   ] as const) {
     const name = `${files === "*.*" ? "any-file" : files}-${String(size.width)}`;
     it(`has a way on when it never comes: ${name}`, () => {

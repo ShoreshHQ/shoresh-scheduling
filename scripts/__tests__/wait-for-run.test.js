@@ -305,6 +305,23 @@ describe("wait-for-run.sh", () => {
       expect(r.out).toBe("");
     }, 20000);
 
+    it("with --pr, follows a newer commit and returns only with that commit's result", async () => {
+      pr(1, [pending("tests")]);
+      pr(2, [pending("tests")], OTHER_SHA);
+      pr(3, [ok("tests")], OTHER_SHA);
+      const r = await waitFor(["--pr", "77"]);
+      expect(r.code).toBe(0);
+      expect(r.out).toContain("passed on 012345678");
+      expect(r.err).toContain(`now at ${OTHER_SHA}`);
+    }, 20000);
+
+    it("with --pr, a failure on the newest commit still fails", async () => {
+      pr(1, [run("tests", "COMPLETED", "FAILURE")], OTHER_SHA);
+      const r = await waitFor(["--pr", "77"]);
+      expect(r.code).toBe(1);
+      expect(r.err).toContain("tests: failure");
+    }, 20000);
+
     it("gives up with its own code when nothing has moved, but not while things keep moving", async () => {
       pr(1, [pending("tests")]);
       const stuck = await prRun({ WAIT_STALL_SECS: "2" });
@@ -491,7 +508,10 @@ describe("wait-for-run.sh", () => {
       ["abc"],
       ["77", "8c05244"],
       ["77", SHA, "extra"],
-      ["x", SHA]
+      ["x", SHA],
+      ["--pr"],
+      ["--pr", "x"],
+      ["--pr", "77", SHA]
     ]) {
       const r = await waitFor(args);
       expect(r.code).toBe(2);

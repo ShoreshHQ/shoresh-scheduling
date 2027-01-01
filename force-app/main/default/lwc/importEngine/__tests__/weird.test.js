@@ -8,6 +8,7 @@ import { cellName, divisionInTitle, timeRange } from "../text";
 import { readColourKey, readKey } from "../sheets";
 import { csv, terms } from "./data/samples";
 import { FIELD } from "c/schema";
+import { LEAVE_OUT_ANSWER } from "../questions";
 
 const at = (h, m = 0) => h * 60 + m;
 const read = (files, answers = {}, existing = null) =>
@@ -346,7 +347,7 @@ describe("INGEST-2.18: two activities in one cell", () => {
     expect(card.options.map((o) => o.label)).toEqual([
       "Half the time block each",
       "The group splits",
-      "Leave it out for now"
+      LEAVE_OUT_ANSWER
     ]);
     const split = read([day("Monday", "Swim/Art"), day("Tuesday", "Swim")], {
       [card.id]: card.options[1].value
@@ -520,7 +521,7 @@ describe("INGEST-2.22: a name the camp has renamed since", () => {
     expect(card.options.map((o) => o.label)).toEqual([
       "Same: use “Gaga”",
       "Different: add “Gym games”",
-      "Leave it out for now"
+      LEAVE_OUT_ANSWER
     ]);
     // The activities the import adds: none when it is Gaga, Gym games when it is not.
     expect(read(files, {}, renamed).activities.map((a) => a.name)).toEqual([

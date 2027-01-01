@@ -342,18 +342,6 @@
     "reason": "the Windows yes/no dialog title a person sees"
   },
   {
-    "path": "connect/client.js",
-    "text": "imshoresh@gmail.com",
-    "bucket": "C1",
-    "reason": "the support email address people are shown"
-  },
-  {
-    "path": "connect/connector.js",
-    "text": "--org shoresh",
-    "bucket": "C1",
-    "reason": "the sf CLI sign-in alias a camp computer gets (visible name)"
-  },
-  {
     "path": "connect/mcp.js",
     "text": "mcp-server-Shoresh.log",
     "bucket": "C1",
@@ -984,15 +972,45 @@
     "reason": "a wiki page name (the venture's wiki, outside the product)"
   },
   {
-    "path": "VENTURE-RULES.md",
-    "text": "shoresh-test",
-    "bucket": "D",
-    "reason": "the test org alias"
-  },
-  {
     "path": "skills/helper-brief/heavy-lock.sh",
     "text": "shoresh-heavy",
     "bucket": "D",
     "reason": "the shared Mac's heavy-job lock folder in /tmp (a machine rule, outside the product)"
+  },
+  {
+    "path": "connect/__tests__/packaged.test.js",
+    "text": "\"shoresh\"",
+    "bucket": "C1",
+    "reason": "the sf CLI sign-in alias a camp computer gets (visible name)"
+  },
+  {
+    "path": "connect/place-salesforce.js",
+    "text": "imshoresh@gmail.com",
+    "bucket": "C1",
+    "reason": "the support email address people are shown (moved here from connect/client.js)"
+  },
+  {
+    "path": "connect/place-salesforce.js",
+    "text": "--org shoresh",
+    "bucket": "C1",
+    "reason": "the sf CLI sign-in alias a camp computer gets (moved here from connect/connector.js)"
+  },
+  {
+    "path": "scripts/__tests__/data/heavy-lock-older.sh",
+    "text": "/tmp/shoresh-heavy",
+    "bucket": "D",
+    "reason": "the older lock script, kept as it was, and its folder"
+  },
+  {
+    "path": "skills/install-cloudflare/SKILL.md",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "the GitHub address of the code"
+  },
+  {
+    "path": "skills/install-cloudflare/SKILL.md",
+    "text": "cd shoresh-scheduling",
+    "bucket": "D",
+    "reason": "the folder a clone makes"
   }
 ]

@@ -1,8 +1,7 @@
 /**
  * What is wrong with what is on the screen, by WCAG 2.2 AA: text under 4.5 to 1 against what is
  * behind it (1.4.3), a button or link under 24 by 24 (2.5.8) or without a name (4.1.2), the page
- * itself scrolling sideways (1.4.10), and an id used twice. The first page's own test has this
- * for buttons alone (page.test.ts); one of the two should go once both are merged.
+ * itself scrolling sideways (1.4.10), and an id used twice.
  */
 export const PROBLEMS = `(() => {
   const problems = [];

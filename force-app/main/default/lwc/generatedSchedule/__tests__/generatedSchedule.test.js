@@ -1,5 +1,6 @@
 import { createElement } from "lwc";
 import GeneratedSchedule from "c/generatedSchedule";
+import { DONE_UNSHOWN } from "c/errors";
 import {
   placedText,
   whyWords,
@@ -67,6 +68,13 @@ const CONFLICT_SENTENCE =
   "Someone else changed this schedule since you opened it. Open it again to see their changes.";
 
 const q = (element, selector) => find(element, selector);
+/** What the quiet line leaves out of: which week, that it is kept, and that why it was built so is not. */
+const leftUnsaid = (element) => {
+  const said = q(element, '[data-id="notice"]').textContent;
+  return ["Week 1", "was saved", "without the reasons", "built"].filter(
+    (fact) => !said.includes(fact)
+  );
+};
 
 /** The screen's element with focus (slotted into the editor, it is still the screen's own). */
 const focused = (element) => element.shadowRoot.activeElement;
@@ -537,6 +545,41 @@ describe("c-generated-schedule", () => {
       ).toEqual(asSent(sent(1)));
     });
 
+    it("CORE-6.44: a rebuild kept whose read again has none of the notes sent says so, as a saved one does", async () => {
+      const spec = {
+        ...SMALL,
+        activities: [{ name: "Hike", min: 0, max: 5, atOnce: 2, length: 2 }]
+      };
+      const blankAtOnce = (inputs) => {
+        const atOnce = Object.keys(inputs.activities[0]).find((k) =>
+          /GroupsAtOnce__c$/.test(k)
+        );
+        inputs.activities = inputs.activities.map((a) => ({
+          ...a,
+          [atOnce]: null
+        }));
+        return inputs;
+      };
+      const element = await render(blankAtOnce({ ...camp(spec), ...ids }));
+      saveWeekOnServer.mockImplementationOnce(keeping(savedAnswer()));
+      q(element, '[data-id="generate"]').click();
+      await settle(element);
+      saveWeekOnServer.mockRejectedValueOnce({
+        doneUnshown: true,
+        cause: { body: { message: "Disconnected or Canceled" } },
+        answer: { versionId: "v9" }
+      });
+      getInputs.mockResolvedValueOnce(blankAtOnce(reloaded(spec, null)));
+      action(element, "Rebuild").click();
+      await settle(element);
+      await until(() =>
+        q(element, '[data-id="notice"]').textContent.includes(
+          "without the reasons"
+        )
+      );
+      expect(leftUnsaid(element)).toEqual([]);
+    });
+
     it("notes the server dropped: the Why list is the one a reload shows, and the quiet line says so", async () => {
       // Hike's groups at once is blank: a note only the engine makes.
       const spec = {
@@ -564,11 +607,12 @@ describe("c-generated-schedule", () => {
       const shown = why(element);
       const again = await render(blankAtOnce(reloaded(spec, null)));
       expect(why(again)).toEqual(shown);
-      await until(
-        () =>
-          q(element, '[data-id="notice"]').textContent ===
-          "Week 1 was saved without the reasons for how it was built."
+      await until(() =>
+        q(element, '[data-id="notice"]').textContent.includes(
+          "without the reasons"
+        )
       );
+      expect(leftUnsaid(element)).toEqual([]);
     });
   });
 
@@ -1235,6 +1279,197 @@ describe("c-generated-schedule", () => {
       /^Shoresh can't tell whether Week 1 was rebuilt\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
     );
     console.error.mockRestore();
+  });
+
+  it("CORE-6.44: a rebuild done but not shown never says it wasn't rebuilt; read again once, the Done line stays when that fails too", async () => {
+    const element = await render();
+    await generate(element);
+    saveWeekOnServer.mockRejectedValueOnce({
+      body: {
+        message: DONE_UNSHOWN,
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    const reads = getInputs.mock.calls.length;
+    getInputs.mockRejectedValueOnce({
+      body: { message: "Disconnected or Canceled" }
+    });
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    action(element, "Rebuild").click();
+    await settle(element);
+    console.error.mockRestore();
+    expect(getInputs.mock.calls.length).toBe(reads + 1);
+    expect(q(element, '[data-id="build-error"]').textContent.trim()).toMatch(
+      /^Done, but the screen couldn't show it yet\. Reload the page\./
+    );
+  });
+
+  it("CORE-6.44: a rebuild done but not shown, read again, puts the cursor where a rebuilt one does", async () => {
+    const element = await render();
+    await generate(element);
+    saveWeekOnServer.mockRejectedValueOnce({
+      body: {
+        message: DONE_UNSHOWN,
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    action(element, "Rebuild").click();
+    await settle(element);
+    expect(editorRoot(element).activeElement).toBe(buildMenu(element));
+  });
+
+  it("CORE-6.44: a rebuild done but not shown tells the other screens, and reads the versions, as a done one does", async () => {
+    const element = await render();
+    await generate(element);
+    const told = [];
+    element.addEventListener("scheduleschanged", (e) => told.push(e.detail));
+    saveWeekOnServer.mockRejectedValueOnce({
+      body: {
+        message: DONE_UNSHOWN,
+        exceptionType: "System.AuraHandledException"
+      }
+    });
+    action(element, "Rebuild").click();
+    await settle(element);
+    expect(told).toHaveLength(1);
+  });
+
+  it("CORE-6.44: a rebuild kept with the save's own answer, read again, is a rebuilt one: said, and the other screens told", async () => {
+    const element = await render();
+    await generate(element);
+    const told = [];
+    element.addEventListener("scheduleschanged", (e) => told.push(e.detail));
+    saveWeekOnServer.mockRejectedValueOnce({
+      doneUnshown: true,
+      cause: { body: { message: "Disconnected or Canceled" } },
+      answer: { conflict: false, scheduleId: SCHEDULE, versionId: "v9" }
+    });
+    action(element, "Rebuild").click();
+    await settle(element);
+    expect(told).toHaveLength(1);
+    expect(q(element, '[data-id="build-error"]')).toBeNull();
+    expect(q(element, '[data-id="announce"]').textContent).toMatch(/placed/);
+  });
+
+  it("CORE-6.44: a rebuild kept with only its version in the answer offers Undo, the rest taken from the read again", async () => {
+    const element = await render();
+    await generate(element);
+    saveWeekOnServer.mockRejectedValueOnce({
+      doneUnshown: true,
+      cause: { body: { message: "Disconnected or Canceled" } },
+      answer: { versionId: "v9" }
+    });
+    action(element, "Rebuild").click();
+    await settle(element);
+    expect(q(element, '[data-id="build-error"]')).toBeNull();
+    expect(q(element, '[data-id="started-over"]').textContent).toContain(
+      "Rebuilt Week 1"
+    );
+  });
+
+  /** The week as a read finds it, at this revision. */
+  const readAt = (revision) => ({
+    ...camp({ ...SMALL, scheduleId: SCHEDULE }),
+    revision
+  });
+
+  [
+    ["Rebuild", "Rebuilt Week 1"],
+    ["StartOver", "Started Week 1 over"]
+  ].forEach(([name, line]) => {
+    it(`CORE-6.44: a ${name} kept, read again as it was saved, offers Undo of that revision`, async () => {
+      const element = await render();
+      await generate(element);
+      getInputs.mockResolvedValue(readAt("as-saved"));
+      saveWeekOnServer.mockRejectedValueOnce({
+        doneUnshown: true,
+        cause: { body: { message: "Disconnected or Canceled" } },
+        answer: {
+          scheduleId: SCHEDULE,
+          revision: "as-saved",
+          versionId: "v9"
+        }
+      });
+      action(element, name).click();
+      await settle(element);
+      expect(q(element, '[data-id="build-error"]')).toBeNull();
+      expect(q(element, '[data-id="started-over"]').textContent).toContain(
+        line
+      );
+    });
+
+    // Someone else wrote between the save and the read again: Undo would lay the old week over it.
+    it(`CORE-6.44: a ${name} kept and then written over offers no Undo, and goes on from the week read again`, async () => {
+      const element = await render();
+      await generate(element);
+      getInputs.mockResolvedValue(readAt("theirs"));
+      saveWeekOnServer.mockRejectedValueOnce({
+        doneUnshown: true,
+        cause: { body: { message: "Disconnected or Canceled" } },
+        answer: { scheduleId: SCHEDULE, revision: "mine", versionId: "v9" }
+      });
+      action(element, name).click();
+      await settle(element);
+      expect(q(element, '[data-id="build-error"]')).toBeNull();
+      expect(q(element, '[data-id="started-over"]')).toBeNull();
+      saveWeekOnServer.mockImplementationOnce(keeping(savedAnswer(2)));
+      action(element, "TryAnother").click();
+      await settle(element);
+      expect(sent(2).revision).toBe("theirs");
+    });
+  });
+
+  ["Rebuild", "TryAnother", "StartOver"].forEach((name) =>
+    it(`CORE-6.43: a ${name} with no answer puts the cursor back on the Build menu, after the week is read again`, async () => {
+      const element = await render();
+      await generate(element);
+      saveWeekOnServer.mockRejectedValueOnce({
+        body: { message: "Disconnected or Canceled" }
+      });
+      getInputs.mockResolvedValue(readAt("as-was"));
+      const reads = getInputs.mock.calls.length;
+      jest.spyOn(console, "error").mockImplementation(() => {});
+      // A browser drops the cursor from a menu held while its work runs; jsdom keeps it there.
+      const away = document.createElement("button");
+      document.body.appendChild(away);
+      away.focus();
+      document.body.removeChild(away);
+      expect(editorRoot(element).activeElement).toBeNull();
+      action(element, name).click();
+      await settle(element);
+      await flush();
+      console.error.mockRestore();
+      expect(getInputs.mock.calls.length).toBe(reads + 1);
+      expect(editorRoot(element).activeElement).toBe(buildMenu(element));
+    })
+  );
+
+  it("CORE-6.44: a Try another kept with a version in its answer offers no Undo: only Rebuild and Start over do", async () => {
+    const element = await render();
+    await generate(element);
+    saveWeekOnServer.mockRejectedValueOnce({
+      doneUnshown: true,
+      cause: { body: { message: "Disconnected or Canceled" } },
+      answer: { scheduleId: SCHEDULE, revision: "r2", versionId: "v9" }
+    });
+    action(element, "TryAnother").click();
+    await settle(element);
+    expect(q(element, '[data-id="build-error"]')).toBeNull();
+    expect(q(element, '[data-id="started-over"]')).toBeNull();
+  });
+
+  it("CORE-6.44: a rebuild kept with no answer of its own keeps the Done line, so no Undo is taken as offered", async () => {
+    const element = await render();
+    await generate(element);
+    saveWeekOnServer.mockRejectedValueOnce({
+      doneUnshown: true,
+      cause: { body: { message: "Disconnected or Canceled" } }
+    });
+    action(element, "Rebuild").click();
+    await settle(element);
+    expect(q(element, '[data-id="build-error"]').textContent.trim()).toMatch(
+      /^Done, but the screen couldn't show it yet\. Reload the page\./
+    );
   });
 
   it("CORE-6.25: a rebuild Salesforce's limit stopped says it wasn't rebuilt", async () => {

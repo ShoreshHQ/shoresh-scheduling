@@ -45,10 +45,12 @@ jobs:
             ~/.cargo/git
             core/target
           key: real-screens-${{ hashFiles('core/rust-toolchain.toml', 'core/Cargo.lock') }}
-      - name: Build the browser's core, with no folder of the builder's inside
+      - name: Build both cores, the Worker's and the browser's, with no folder of the builder's inside
         env:
           DENY_WARNINGS: 1
-        run: core/build-wasm.sh --features live --target-dir target/live
+        run: |
+          core/build-wasm.sh
+          core/build-wasm.sh --features live --target-dir target/live
       - run: npm ci
       - run: npm ci
         working-directory: cloudflare

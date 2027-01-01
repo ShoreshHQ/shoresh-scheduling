@@ -2,8 +2,8 @@
 
 Citations: see `README.md`. **Five pieces are built** (`cloudflare/`, 2026-12-24): a Worker that
 builds one week with the Rust core; sign-in with roles in front of it; the camp's records, which
-open a week and save a built one for the people the camp let in; the first page, one week with
-Generate; and the open trial of that page, with made-up camps, for anyone and with no sign-in
+open a week and save a built one for the people the camp let in; the whole app, at the site's front;
+and the open trial of a first page, one week with Generate, with made-up camps, for anyone and with no sign-in
 (below). All run on a developer's own computer only. No camp can use them yet: it can't be put online. The rest of this page
 is the plan (P, "The shape" and step 6), not drawn from built code.
 
@@ -21,13 +21,13 @@ is the plan (P, "The shape" and step 6), not drawn from built code.
   yet (CORE-6.15).
 - **The Worker's own refusals** have the core's shape (`{"failure":{"kind":"refused","problem":{"says":...}}}`):
 
-  | `says`          | Status | When                                                                 |
-  | --------------- | ------ | -------------------------------------------------------------------- |
-  | `unknownCall`   | 400    | The request names a call other than `generate`                       |
-  | `requestTooBig` | 413    | Over 1 MB                                                            |
-  | `noSuchAddress` | 404    | Any address it doesn't have, inside the base path                    |
-  | `wrongMethod`   | 405    | Another method than the address takes                                |
-  | `notOnlineYet`  | 503    | It wasn't started on this computer (going online is Greg's decision) |
+  | `says`          | Status | When                                                                  |
+  | --------------- | ------ | --------------------------------------------------------------------- |
+  | `unknownCall`   | 400    | The request names a call other than `generate`                        |
+  | `requestTooBig` | 413    | Over 1 MB                                                             |
+  | `noSuchAddress` | 404    | Any address it doesn't have, inside the base path                     |
+  | `wrongMethod`   | 405    | Another method than the address takes                                 |
+  | `notOnlineYet`  | 503    | It wasn't started on this computer or put online by the deploy script |
 
 - **It stays as the proof that the core runs in workerd**, byte for byte on every week in the shared
   rulebook. A camp's week is not built here (next).
@@ -171,7 +171,7 @@ What Cloudflare gives (read 2026-12-24; none of it can be tried on this computer
 
 - **Going back:** an object can be put back to any moment of the last 30 days
   ([storage API](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)). It goes
-  back in place, the whole camp at once, and code has to ask for it: no screen does yet.
+  back in place, the whole camp at once, and code has to ask for it: "Putting a camp back", below.
 - **A copy:** `cf durable-objects export` downloads an object as an SQLite file
   ([limits](https://developers.cloudflare.com/durable-objects/platform/limits/)). It needs someone
   signed in to the account with edit rights, so it is for a rescue, not for a camp director.
@@ -180,6 +180,73 @@ Neither is a camp's own backup. **"Save and open a camp file" still has to be bu
 every table read into one file with its step number; opening one into an empty object, stepping it up
 if it is older and refusing it if it is newer; and a new revision on everything, so no open screen
 saves over it.
+
+#### Putting a camp back
+
+`POST /camp/go-back` (`src/requests/go-back.ts`, `src/storage/go-back.ts`). There is no screen yet, so nothing shows what will be
+taken back. So it is **off unless the Worker's `GO_BACK` setting is `on`**, and then answers **only the
+owner named in the settings**, not other admins. Everything done since the chosen time is taken back.
+
+- **The People list goes back too.** Anyone removed since then can get in again, and anyone added since
+  then can't. Read the list afterwards and take off again whoever had left. The owner always gets in.
+- It opens none of the camp's records first, so it works when they are newer than the code or can't be
+  read, which is when a bad update has to be taken back.
+
+1. Turn `GO_BACK` on in the Worker's settings. The owner opens Shoresh, signed in, and agrees on the
+   time (say "yesterday at 2 in the afternoon"). Turn it off again afterwards.
+2. In the browser's console on that page, with the time written with its zone (`Z`, or such as `-04:00`):
+
+   ```js
+   await (
+     await fetch(new URL("/camp/go-back", location.origin), {
+       method: "POST",
+       headers: { "content-type": "application/json" },
+       body: JSON.stringify({ to: "2026-07-06T14:00:00-04:00" })
+     })
+   ).json();
+   ```
+
+   A Shoresh that lives under a base path has it before `/camp/go-back`.
+
+3. The answer, `{"answer":{"reverse":{"undo":"…"},"words":"…"}}`, says in `words` what was undone and
+   holds how to take it back: sending `{"undo":"…"}` to the same address puts back what was just taken
+   away, within the same 30 days.
+4. A page opened before is refused at its next save, and has to read the camp again.
+
+One at a time: a second request made while one is under way is refused. One that died lets the next
+through after two minutes. A save or a read that arrives while the camp is going back fails, and has to be
+sent again.
+
+**If an answer is lost,** send `{"list": true}`. Before anything is restored, Shoresh keeps the way back in
+a second object, `way-back`, which no restore of the camp touches, and changes nothing if it can't. The
+list is newest first, each with when it was asked for (`at`), its `undo`, and `done`. A request Cloudflare
+refused is not listed. `done: false` means Shoresh never learned whether the camp went back: open it and
+look. **After a request that was sent twice, take the older entry**: the newer one leads back only to where
+the first had already put the camp. The list agrees with the upkeep design
+(`docs/conversion/ai-install.md`, section 6, on `design/ai-install`), whose note lives there too.
+
+What Cloudflare says, and what it means here:
+
+- The time must be within the last 30 days, and the bookmark it gives is for "approximately" that
+  time ([storage API, point in time recovery](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api)).
+- The restore happens when the object next starts
+  ([storage API](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api)).
+  That page names no way to cancel one that has been asked for, and waiting for a later start would take
+  back everything saved until then. So the camp's object asks for it and restarts itself (`ctx.abort()`,
+  [abort](https://developers.cloudflare.com/durable-objects/api/state/#abort)) in one step, letting nothing
+  else reach it in between
+  ([blockConcurrencyWhile](https://developers.cloudflare.com/durable-objects/api/state/#blockconcurrencywhile)).
+  That call never returns, so the object first notes in `way-back` what happened; the Worker reads it there
+  and asks again with a new stub
+  ([a broken stub](https://developers.cloudflare.com/durable-objects/best-practices/error-handling/)).
+  Only then does it give everything new revisions: written any earlier, they would go back too.
+- No page can save over a restored camp with something it saw later, whether or not that second call gets
+  through: weeks and seasons have revisions never repeated, and the whole camp's revision is at least the
+  time of its save. The new revisions add one thing: a save the restore took back, sent again because its
+  reply was lost, isn't done again.
+- "The PITR API is not supported in local development" (the same storage API page). The tests use a
+  stand-in (`local/history.ts`), so **that the camp really goes back is unproven until the online
+  rehearsal does it once**, and reverses it.
 
 ### What Generate reads, and where it is kept
 
@@ -375,10 +442,36 @@ A Worker that can't reach its records answers 502 with nothing, which the browse
 person and their role are checked. The Worker tells the object who is saving, from the checked sign-in;
 nothing in the request can. Only the saver's email is kept.
 
+## Built: the whole camp's records
+
+The object can keep everything a camp has, not only setup and one built week (docs/adr/0036). Nothing
+in the app uses it yet: a week saved through `/records/` and one saved here are two separate homes until
+they are made one, so no real camp may use it before then.
+
+- `POST /camp/read` (`seeCamp`) answers the camp's revision, the camp itself (its words, seasons' setup,
+  weeks) and every family's rows, each in the order first kept; one deleted and saved again (an Undo)
+  comes last. It is streamed from the object to the Worker, so a camp past 32 MiB still opens.
+- `POST /camp/save` (`changeCamp`) takes what changed, the revision it was made from and the save's own
+  id. All or none. A revision is the time of its save, never one the camp has had; it is not a count of
+  saves. Another revision than the camp's is refused (`campChangedSince`); the same id again is answered again
+  and done once, for the last 50 saves, and after that refused as changed since. The sign-in says who saved.
+  A seat or choice must name its own run as its bundle, and is deleted only from the bundle it is in.
+- The tables are `keptCamp`, `keptSeason`, `keptWeek` and `keptRow` (`src/storage/kept-camp.ts`). Seats and
+  campers' choices are stored a run at a time, so a 600-camper camp's Assign of 3,000 seats writes a few
+  rows. No stored row passes 1.5 MB; a request is still at most 2 MB, which that Assign comes close to.
+
+## Built: the whole app behind sign-in
+
+The Worker gives out the whole app (`cloudflare/app`) at `/`, on one camp of its own that starts
+empty: no choice of camps, no made-up camp and no day limit. Its one page and every file it asks for are
+answered by `src/requests/requests.ts` after the same sign-in and role checks as any address. Its records
+are kept by the camp's own object (`app/door/web-shelf.ts`), so they are there in another tab, browser or
+day. What it is made of: `cloudflare/app/README.md`, "On a camp's own site".
+
 ## Built: the first page, one week
 
-`GET /?season=…&program=…&week=…` opens it (screens-shape.md, slice 1). `cloudflare/README.md` says how
-to run it and what is tested; `screens/README.md`, "`week/`", what decides what it shows.
+The open trial's page (below); the Worker no longer gives it out, as the app took its place at `/`
+(screens-shape.md, slice 1). `screens/README.md`, "`week/`", says what decides what it shows.
 
 - **The look is today's:** the grid, rail, checks and progress bar use the Salesforce screens' own
   style files and tokens, read when the page is built, so the two can't drift apart.
@@ -397,7 +490,7 @@ to run it and what is tested; `screens/README.md`, "`week/`", what decides what 
 
 ## Built: the open trial
 
-The same first page with made-up camps, for anyone: no sign-in, no account, nothing of anyone's
+The first page with made-up camps, for anyone: no sign-in, no account, nothing of anyone's
 kept anywhere but their own browser tab. It is a build of its own (`cloudflare/build/trial.ts`,
 `npm run trial:build`), not the real page switched into another mode, and runs on this computer only
 until Greg has it put online. `cloudflare/README.md`, "The open trial", says how to run it.
@@ -459,9 +552,9 @@ until Greg has it put online. `cloudflare/README.md`, "The open trial", says how
 - **The settings for uploading it later** are a file of their own (`cloudflare/trial/wrangler.jsonc`):
   static files only, no web address of its own (`workers_dev` and `preview_urls` stay off), no routes,
   no `main`, bindings, `vars` or observability, no account, domain, address or secret (the repository
-  is public). It is the one settings file that may be put online, by Greg's decision: the real
-  Worker's settings keep their guard against every upload, and `test/trial-build.test.ts` holds both
-  facts and the trial's exact list of settings. Names in it and in the page's storage key carry no old
+  is public). It may be put online by Greg's decision. The real Worker's settings keep their guard
+  against every upload but the one `skills/install-cloudflare/deploy-camp.sh` makes, and
+  `test/trial-build.test.ts` holds that the guard is there and the trial's exact list of settings. Names in it and in the page's storage key carry no old
   name.
 - **Going online, when Greg decides** has one home, the skill `skills/put-trial-online/SKILL.md`, in
   working order: look first without changing anything, prepare, set, check straight after, take it down
@@ -487,7 +580,7 @@ Gates, not advice: until each is true, no real camp's data goes in.
   would bind every other page on a shared hostname too.
 - **A week brought over from Salesforce goes through the same join as an import** (INGEST-4.20), since
   an old week there can hold one time block or group twice. From then on, and from the first import here,
-  a Restore must list what had no room (`noRoomSaid` in `cloudflare/app/door/restore.ts` answers none).
+  a Restore must list what had no room (`noRoomSaid` in `cloudflare/app/door/published/restore.ts` answers none).
 - **Which limit a free account's object has is measured** ("What it costs"): 10 ms of processor time a request, or
   30 seconds. Cloudflare's pages say both. At 10 ms the largest weeks, and one hand edit of every cell, don't fit.
 

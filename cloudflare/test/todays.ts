@@ -295,7 +295,7 @@ export async function todaysCode(
             if (apex !== undefined) {
               // As on the page (app/build.ts): refused, unless the test answers it (answerWith).
               return {
-                contents: `import { apexCall } from "${REPO}/cloudflare/app/door/calls.ts"; export default apexCall(${JSON.stringify(apex)});`,
+                contents: `import { apexCall } from "${REPO}/cloudflare/app/door/shared/calls.ts"; export default apexCall(${JSON.stringify(apex)});`,
                 resolveDir: REPO
               };
             }

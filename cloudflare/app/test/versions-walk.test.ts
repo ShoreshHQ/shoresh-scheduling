@@ -5,13 +5,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Page } from "playwright-core";
-import { focused, picture, useChrome } from "./chrome.ts";
+import { focused, picture, useChrome, type Size } from "./chrome.ts";
 import { keptIn } from "./kept-in-tab.ts";
 import { publishMenu } from "./week-screens.ts";
 import { downloaded } from "./workbook.ts";
 import { menuGo } from "./menu-go.ts";
 
-const DESK = { width: 1440, height: 900 };
+const DESK: Size = { width: 1440, height: 900 };
 const CELL = "c-schedule-grid [data-cell]";
 
 const on = (page: Page, screen: string) => {

@@ -27,19 +27,20 @@ async function readOfferings(capability, input, { read, answer, load }) {
   };
 }
 
-/** What the row now marks; none if it can't be read just now: what was saved is saved. */
-async function lookAfter(input, { read, load }) {
-  try {
+const MARKS_UNREAD =
+  "What the list now marks on it couldn't be read this time: read_electives_list says it";
+
+/** What the row now marks, or that it couldn't be read just now: what was saved is saved. */
+async function lookAfter(input, { extra, load }) {
+  return extra(MARKS_UNREAD, async ({ read }) => {
     const got = await read("electives_list", fieldsOf(input));
-    if (got.status !== 200) return null;
+    if (got.status !== 200) return MARKS_UNREAD;
     const { offerings } = (await load()).offeringsForAgent(
       JSON.parse(got.body),
       { activity: input.activity }
     );
     return offerings && offerings[0] ? offerings[0].look : null;
-  } catch {
-    return null;
-  }
+  });
 }
 
 async function changeOffering(capability, input, at) {

@@ -6,19 +6,95 @@
  *
  * `x-local-camp` names which made-up camp a request is about, so each test has its own.
  */
+import { campSave } from "../../screens/records/kept-camp.ts";
 import { whatToRead } from "../../screens/records/records.ts";
 import { changeSent } from "../../screens/records/sent.ts";
+import { printOf } from "../../screens/records/setup-store.ts";
 import { forOtherPrograms } from "../src/storage/camp-setup.ts";
 import { CampWeeks } from "../src/storage/camp-week.ts";
 import { Camp, type SetupAction } from "../src/storage/camp.ts";
 import { core } from "../src/core/engine.ts";
+import {
+  askedOfHistory,
+  fail,
+  fails,
+  keepCopy,
+  restoreWaiting,
+  standInHistory,
+  type Failing
+} from "./history.ts";
+import { WholeCampRows } from "../src/storage/kept-camp.ts";
 import { migrate } from "../src/storage/migrations.ts";
 import type { Listed, Person } from "../src/access/people.ts";
 import { answering, ROUTES } from "../src/requests/requests.ts";
 import type { Env } from "../src/settings.ts";
+import type { Asked, GoingTo, History } from "../src/storage/go-back.ts";
 import type { Statement } from "./tables.ts";
 
 class LocalCamp extends Camp {
+  /** Whether this start is the one a restore happened at. */
+  readonly #restored: boolean;
+
+  constructor(state: DurableObjectState, env: object) {
+    // Before the camp looks at its tables, as Cloudflare does it.
+    const restored = restoreWaiting(state.storage);
+    super(state, env);
+    this.#restored = restored;
+  }
+
+  fail(how: Failing): void {
+    fail(this.ctx.storage, how);
+  }
+
+  override finishGoingBack(person: Person): boolean {
+    if (this.#restored && fails(this.ctx.storage, "after-restore")) {
+      throw new Error("the camp is not answering");
+    }
+    return super.finishGoingBack(person);
+  }
+
+  override async keepReverse(reverse: Asked): Promise<void> {
+    if (fails(this.ctx.storage, "keeping")) {
+      throw new Error("the way back can't be kept");
+    }
+    await super.keepReverse(reverse);
+  }
+
+  override async release(id: string): Promise<void> {
+    if (fails(this.ctx.storage, "releasing")) {
+      throw new Error("the claim is never let go");
+    }
+    await super.release(id);
+  }
+
+  /** Each made-up camp has its own second object, as the Worker's wrapper below names it. */
+  protected override ways(): DurableObjectStub<LocalCamp> {
+    const { CAMP } = this.env as LocalEnv;
+    return CAMP.getByName(`${this.ctx.id.name ?? ""}.way-back`);
+  }
+
+  kvPut(value: string): void {
+    this.ctx.storage.kv.put("kept-by-key", value);
+  }
+
+  kvGet(): string {
+    return String(this.ctx.storage.kv.get("kept-by-key"));
+  }
+
+  /** Stands in for Cloudflare's history (history.ts). */
+  protected override history(): History {
+    return standInHistory(this.ctx.storage);
+  }
+
+  /** Keeps a copy of the camp as it is now, to go back to. */
+  keepNow(): void {
+    keepCopy(this.ctx.storage, Date.now());
+  }
+
+  askedOfHistory(): string[] {
+    return askedOfHistory(this.ctx.storage);
+  }
+
   /** Runs these in order, all or none, and gives back each one's rows and what it cost. */
   run(statements: string): string {
     const { sql } = this.ctx.storage;
@@ -39,7 +115,7 @@ class LocalCamp extends Camp {
   }
 
   /** The rows a request reads and writes, as Cloudflare counts them, doing it as Camp does. */
-  count(action: string, request: string): string {
+  async count(action: string, request: string): Promise<string> {
     const { storage } = this.ctx;
     const cursors: { rowsRead: number; rowsWritten: number }[] = [];
     const counted = {
@@ -54,13 +130,24 @@ class LocalCamp extends Camp {
     } as unknown as DurableObjectStorage;
     const weeks = new CampWeeks(counted, core, forOtherPrograms(counted));
     const asked: unknown = JSON.parse(request);
-    const reply =
-      action === "read"
-        ? weeks.read(whatToRead(asked, ""))
-        : weeks.save(changeSent(asked, ""), {
-            email: "scheduler@camp.example",
-            role: "scheduler"
-          });
+    const person: Person = {
+      email: "scheduler@camp.example",
+      role: "scheduler"
+    };
+    let reply: object;
+    if (action === "keep") {
+      const print = await printOf(request);
+      reply = new WholeCampRows(counted).save(
+        campSave(asked, ""),
+        print,
+        person
+      );
+    } else {
+      reply =
+        action === "read"
+          ? weeks.read(whatToRead(asked, ""))
+          : weeks.save(changeSent(asked, ""), person);
+    }
     return JSON.stringify({
       reply,
       rowsRead: cursors.reduce((sum, { rowsRead }) => sum + rowsRead, 0),
@@ -124,12 +211,26 @@ async function local(
       return new Response(await camp.run(await request.text()));
     case "count-read":
     case "count-save":
+    case "count-keep":
       return new Response(
         await camp.count(action.slice("count-".length), await request.text())
       );
     case "start-at":
       await camp.startAt(Number(await request.text()));
       return new Response("done");
+    case "kv-put":
+      await camp.kvPut(await request.text());
+      return new Response("done");
+    case "kv-get":
+      return new Response(await camp.kvGet());
+    case "keep-now":
+      await camp.keepNow();
+      return new Response("done");
+    case "fail":
+      await camp.fail((await request.text()) as Failing);
+      return new Response("done");
+    case "history":
+      return Response.json(await camp.askedOfHistory());
     case "restart":
       // The call that stops it never hears back.
       await Promise.resolve(camp.restart()).catch(() => undefined);
@@ -141,28 +242,60 @@ async function local(
 
 /**
  * Stands in for the camp's binding: the made-up camp this request is about, under the one name the
- * Worker may ask for, with the made-up people in place of its list when there are some.
+ * Worker may ask for, with the made-up people in place of its list when there are some. `cut` loses
+ * the connection to the camp before or after it is asked to go back, for good; "the-ask" loses that
+ * one call alone.
  */
 function onlyThe(
-  camp: DurableObjectStub<LocalCamp>,
-  madeUp: string | undefined
+  made: () => DurableObjectStub<LocalCamp>,
+  madeWayBack: () => DurableObjectStub<LocalCamp>,
+  madeUp: string | undefined,
+  cut: string | null
 ): LocalEnv["CAMP"] {
-  const reached =
-    madeUp === undefined
-      ? camp
-      : {
-          read: (request: string) => camp.read(request),
-          save: (request: string, person: Person) => camp.save(request, person),
-          setup: (action: SetupAction, request: string, person: Person) =>
-            camp.setup(action, request, person),
-          people: () => Promise.resolve(JSON.parse(madeUp) as Listed[])
-        };
+  const reached = (): unknown => {
+    const camp = made();
+    const lost = (): Promise<never> =>
+      Promise.reject(new Error("the connection to the camp was lost"));
+    return {
+      read: (request: string) => camp.read(request),
+      save: (request: string, person: Person) => camp.save(request, person),
+      readWhole: (request: string) => camp.readWhole(request),
+      saveWhole: (request: string, person: Person) =>
+        camp.saveWhole(request, person),
+      setup: (action: SetupAction, request: string, person: Person) =>
+        camp.setup(action, request, person),
+      findPoint: (to: GoingTo) => camp.findPoint(to),
+      goBackTo: async (bookmark: string, id: string) => {
+        if (cut === null) {
+          await camp.goBackTo(bookmark, id);
+          return;
+        }
+        if (cut === "after-arming") {
+          await Promise.resolve(camp.goBackTo(bookmark, id)).catch(
+            () => undefined
+          );
+        }
+        await lost();
+      },
+      finishGoingBack: (person: Person) =>
+        cut === null || cut === "the-ask"
+          ? camp.finishGoingBack(person)
+          : lost(),
+      people: () =>
+        madeUp === undefined
+          ? camp.people()
+          : Promise.resolve(JSON.parse(madeUp) as Listed[])
+    };
+  };
   return {
     getByName: (name: string) => {
+      if (name === "way-back") {
+        return madeWayBack();
+      }
       if (name !== "camp") {
         throw new Error("asked for another object than the camp's");
       }
-      return reached;
+      return reached();
     }
   } as unknown as LocalEnv["CAMP"];
 }
@@ -194,7 +327,12 @@ export default {
     }
     return worker.fetch(signedIn, {
       ...env,
-      CAMP: onlyThe(camp, env.LOCAL_PEOPLE)
+      CAMP: onlyThe(
+        () => env.CAMP.getByName(named ?? "camp"),
+        () => env.CAMP.getByName(`${named ?? "camp"}.way-back`),
+        env.LOCAL_PEOPLE,
+        request.headers.get("x-local-cut")
+      )
     });
   }
 } satisfies ExportedHandler<LocalEnv>;

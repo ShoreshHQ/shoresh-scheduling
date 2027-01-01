@@ -3,8 +3,15 @@ import type { Camp } from "./storage/camp.ts";
 import { emailOf } from "./access/people.ts";
 
 export interface Env {
-  /** Set only by local/server.ts, when it starts the Worker on this computer. */
+  /**
+   * "this computer", set by local/server.ts, or "cloudflare", set by the upload
+   * skills/install-cloudflare/deploy-camp.sh makes. Anything else and every request is refused.
+   */
   readonly RUNS_ON?: string;
+  /** The commit the upload was built from, set by deploy-camp.sh and said on every answer. */
+  readonly SCHEDULER_COMMIT?: string;
+  /** The address given at the first install, set by deploy-camp.sh so it can say it again. */
+  readonly SCHEDULER_ADDRESS?: string;
   /** Where on its site the Worker lives (wrangler.jsonc; base-path.ts). */
   readonly BASE_PATH: string;
   /** The camp's Cloudflare Access address, `https://<team>.cloudflareaccess.com`. */
@@ -13,6 +20,8 @@ export interface Env {
   readonly ACCESS_AUD?: string;
   /** The first person let in, always an admin. */
   readonly OWNER_EMAIL?: string;
+  /** "on" lets the owner put the camp back to an earlier time (requests/go-back.ts); else off. */
+  readonly GO_BACK?: string;
   /** The camp's records and its list of people (camp.ts). */
   readonly CAMP: DurableObjectNamespace<Camp>;
 }

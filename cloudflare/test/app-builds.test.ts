@@ -1,5 +1,5 @@
 /**
- * What a build may save by setup as it is when it is saved, on the app's page (app/door/built-by-setup.ts):
+ * What a build may save by setup as it is when it is saved, on the app's page (app/door/week/built-by-setup.ts):
  * what GeneratedChecks, GeneratedCellRules, GeneratedClosures and GeneratedStartOver refuse.
  */
 import assert from "node:assert/strict";

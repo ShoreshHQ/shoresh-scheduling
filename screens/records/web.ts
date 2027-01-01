@@ -30,7 +30,10 @@ const WAIT_MS = 30_000;
 /** A reply of the camp's own: what it answered, not yet read, or why not. */
 type Reply = { readonly answered: unknown } | { readonly failure: Failure };
 
-function asking(base: string, send: Send) {
+const browserSends: Send = (url, init) => fetch(url, init);
+
+/** Posts to one of the camp's addresses, under `base`. */
+export function asking(base: string, send: Send = browserSends) {
   return async (address: string, body: object): Promise<Reply> => {
     let reply: unknown;
     try {
@@ -77,8 +80,6 @@ function done<T>(shape: Shape<T>, answered: unknown): Done<T> {
 function asSaved<T>(shape: Shape<T>, reply: Reply): Saving<T> {
   return "failure" in reply ? reply : done(shape, reply.answered);
 }
-
-const browserSends: Send = (url, init) => fetch(url, init);
 
 export function recordsOnTheWeb(
   base: string,

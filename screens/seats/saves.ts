@@ -6,6 +6,7 @@
  * changes nothing there, and a failure is said by those seats' own name. What was done is never said as
  * not done (CORE-6.25). One at a time is the page's to hold: Clear waits for it too.
  */
+import { isDoneUnshown } from "../records/failure.ts";
 import {
   seating,
   type AskedView,
@@ -86,6 +87,8 @@ export interface SavesPage<Info, View> {
   ) => string;
   /** That it was done, and couldn't be shown. */
   readonly unshown: (error: unknown) => string;
+  /** Whether what failed is known not to have been done: not so while it may still be on its way. */
+  readonly known: (error: unknown) => boolean;
   readonly counted: (view: View) => {
     readonly placed: number;
     readonly total: number;
@@ -142,6 +145,8 @@ interface Save<View> {
   readonly refused?: () => Promise<string | null>;
   /** Said when it is on screen. */
   readonly shown: (view: View) => string;
+  /** What it made isn't the run on screen, so reading that again doesn't show it. */
+  readonly showsAnotherRun?: true;
   /** The season's runs are others for it: read again. */
   readonly changesRuns: boolean;
   /** Told once they are. */
@@ -202,9 +207,32 @@ export function seatSaves<Info extends RunInfo, View extends SavedView<Info>>(
       }
       save.after?.(view);
     } catch (error) {
+      if (isDoneUnshown(error)) {
+        // Done, with nothing to show of it: the seats are read again, and what was done by hand is let go.
+        isDone = true;
+        history.clear();
+        if (isHere()) {
+          const before = viewNow();
+          await open.read(page.unshown);
+          const now = viewNow();
+          // Read again, these seats show what was done: said as an ordinary save is.
+          if (
+            save.showsAnotherRun !== true &&
+            now !== null &&
+            now !== before &&
+            now.run.id === run.id
+          ) {
+            page.says(save.shown(now));
+            save.after?.(now);
+            return;
+          }
+        }
+      }
       const words = isDone
         ? page.unshown(error)
-        : ((await save.refused?.()) ??
+        : // Why is asked only of what was refused: asked while it may still be on its way, setup
+          // could seem to say it wasn't done (CORE-6.25).
+          ((page.known(error) ? await save.refused?.() : null) ??
           page.failed(notDone, error, { sent, whether }));
       page.problem(
         isHere()
@@ -424,6 +452,7 @@ export function seatSaves<Info extends RunInfo, View extends SavedView<Info>>(
         notDone: `${p("Seats")} not reopened.`,
         whether: `a new version of ${name} was started`,
         ready: () => () => place.newVersion(id),
+        showsAnotherRun: true,
         shown: () =>
           `A new draft of these ${pIn("Seats")}, with the choices, locks and moves made by hand.`
       });

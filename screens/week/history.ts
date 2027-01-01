@@ -71,19 +71,26 @@ export class History<Step extends { readonly id: number } = KeptStep> {
   }
 
   /**
-   * A change that may not be the person's own to take back: gone, and so is the newest step before
-   * it that `isOnIt` picks, with all before that, as undoing those would reach the same cells. Gives
-   * the ids gone. Ids are in the order the changes were made.
+   * A change that may not be the person's own to take back: gone, and so is each earlier step that
+   * reaches one of its cells, itself or through a later one that is gone, as undoing it would too.
+   * The rest stay. `cellsOfStep` names a step's cells; `cells` are the change's. Gives the ids gone.
+   * Ids are in the order the changes were made.
    */
-  forgetUnsure(id: number, isOnIt: (step: Step) => boolean): Set<number> {
-    const before = [...this.#undos, ...this.#redos].filter(
-      (step) => step.id < id && isOnIt(step)
-    );
-    const newest = Math.max(0, ...before.map((step) => step.id));
+  forgetUnsure(
+    id: number,
+    cells: readonly string[],
+    cellsOfStep: (step: Step) => readonly string[]
+  ): Set<number> {
+    const reached = new Set(cells);
     const gone = new Set([id]);
-    for (const step of [...this.#undos, ...this.#redos]) {
-      if (step.id <= newest) {
+    const newestFirst = [...this.#undos, ...this.#redos]
+      .filter((step) => step.id < id)
+      .sort((one, other) => other.id - one.id);
+    for (const step of newestFirst) {
+      const its = cellsOfStep(step);
+      if (its.some((cell) => reached.has(cell))) {
         gone.add(step.id);
+        its.forEach((cell) => reached.add(cell));
       }
     }
     gone.forEach((one) => {

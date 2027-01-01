@@ -4,8 +4,8 @@ import type { Day } from "../../../screens/records/records.ts";
 import type { SeasonSetup } from "../../../screens/records/setup.ts";
 import type { ElectiveTime } from "../../../screens/seats/reading.ts";
 import { CoreNotStarted } from "../../../screens/week/open-week.ts";
-import type { CampInTab } from "./camp.ts";
-import { thrown } from "./errors.ts";
+import type { CampInTab } from "./shared/camp.ts";
+import { thrown } from "./shared/errors.ts";
 
 /** The core's answer, or why it refused. */
 export async function asked<T>(

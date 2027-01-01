@@ -31,6 +31,8 @@ const CODE = /\.(ts|js|mjs|cjs)$/;
 /** A word that is also a folder's name, in a file that means the word or skips that folder. */
 const WORDS = new Set([
   "cloudflare/test/not-online.test.ts connect",
+  // Its own module, connect/skills.js; connect/ is on the list.
+  "connect/mcp.js skills",
   "scripts/build-connect.js scripts/apex",
   "scripts/style-drift.js scripts/__tests__"
 ]);
@@ -110,6 +112,22 @@ describe("CI-13: the online app's tests run when anything they read changes", ()
     expect(
       filterOf("screens-changes").test(".github/workflows/walk-screens.yml")
     ).toBe(true);
+  });
+
+  it("builds both cores before the walk: one walk starts the Worker, which needs the plain one", () => {
+    const { steps } = yaml.load(read(".github/workflows/walk-screens.yml")).jobs
+      .walk;
+    const walk = steps.findIndex((s) => s.run === "npm run app:test");
+    expect(walk).toBeGreaterThan(0);
+    const builds = steps
+      .slice(0, walk)
+      .flatMap((s) => (s.run || "").split("\n"))
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith("core/build-wasm.sh"));
+    expect(builds).toEqual([
+      "core/build-wasm.sh",
+      "core/build-wasm.sh --features live --target-dir target/live"
+    ]);
   });
 
   it("a path that starts with a variable is still found", () => {

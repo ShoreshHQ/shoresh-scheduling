@@ -97,3 +97,9 @@ export function statementsFor(camp: CampWeek): Statement[] {
     )
   ];
 }
+
+/** Puts a person on a camp's list. */
+export const onTheList = (email: string, role: string): Statement => ({
+  query: `INSERT INTO "person" ("email", "role") VALUES (?, ?)`,
+  values: [email, role]
+});

@@ -77,6 +77,8 @@ const PARTS = {
           "No old name in internal names": "check:old-name",
           "The old-name allowlist only shrinks":
             "old-name allowlist only shrinks",
+          "No limit is loosened unsaid": "no limit loosened unsaid",
+          "A fix says what stops it coming back": "stops recurrence said",
           "No Apex test expects words the rulebook has changed":
             "check:old-words",
           "The connector's version only goes up with what it ships":
@@ -120,6 +122,7 @@ const PARTS = {
       "cloudflare-checks": {
         name: "Cloudflare, types, lint and what a week costs",
         steps: {
+          [PINNED_RUST]: null,
           [REPO_PACKAGES]: null,
           "Strict TypeScript": "cloudflare types",
           "Strict lint, every warning an error": "cloudflare lint",
@@ -153,7 +156,7 @@ const PARTS = {
         name: "The real screens, walked",
         steps: {
           "The Rust pinned in core/rust-toolchain.toml": null,
-          "Build the browser's core, with no folder of the builder's inside":
+          "Build both cores, the Worker's and the browser's, with no folder of the builder's inside":
             "walk",
           "Build the app, and walk it": "walk"
         }

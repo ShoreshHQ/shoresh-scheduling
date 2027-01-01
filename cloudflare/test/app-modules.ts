@@ -64,11 +64,11 @@ export interface AppModules {
 
 const ENTRY = `
 import { guideSteps } from "${APP}/words/guide.ts";
-import { answerWith, apexCall } from "${APP}/door/calls.ts";
-import { campInThisTab } from "${APP}/door/camp.ts";
+import { answerWith, apexCall } from "${APP}/door/shared/calls.ts";
+import { campInThisTab } from "${APP}/door/shared/camp.ts";
 import { doorOver } from "${APP}/door/door.ts";
-import { hereIn } from "${APP}/door/here.ts";
-import { forgetful } from "${APP}/door/shelf.ts";
+import { hereIn } from "${APP}/door/shared/here.ts";
+import { forgetful } from "${APP}/door/shared/shelf.ts";
 import { buildsFrom } from "${APP}/core/request.ts";
 export { requestFor, weekIn } from "${APP}/core/request.ts";
 import { buildInputOf, loadedOf } from "${LWC}/generatedWeek/build.js";
@@ -87,7 +87,7 @@ export function stepsShown(answered) {
   return guideSteps(buildTerms([])).map((step) => step.key);
 }
 export async function inputOver(camp, file, askCore, option) {
-  const held = campInThisTab("data:application/json," + encodeURIComponent(JSON.stringify(file)), forgetful(false), askCore);
+  const held = campInThisTab({ kind: "preview", file: "data:application/json," + encodeURIComponent(JSON.stringify(file)) }, forgetful(false), askCore);
   answerWith(doorOver(held));
   buildsFrom(hereIn(held).opened);
   for (const date of camp.replacedDates) {

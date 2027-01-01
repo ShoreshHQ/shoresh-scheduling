@@ -1,0 +1,60 @@
+# To settle in the rehearsal
+
+Nothing on a computer can answer these. Try each on the real account and write down what happened.
+
+1. Does a key limited to one Worker work for the first upload, and see nothing else? (Trial A.)
+2. Can Access sit in front of a free `workers.dev` address? (Trial B.)
+3. Can sign-in for programs (Cloudflare's Managed OAuth) be turned on for one path alone?
+4. After a change to the camp's tables, do the code and the records both come back?
+5. After a change of address in the dashboard ([SKILL.md](SKILL.md), "A new address"), are the records
+   there, and does the next update leave the new address as it is?
+
+Also: how a sign-in ends (step 7).
+
+## From bringing records back
+
+What the piece that restores records could not prove:
+
+- Go back: the camp really returns to the chosen time, and sending the reverse puts it back.
+- Go back: how close the restored time is to the time asked for.
+- Go back: the way-back object is untouched by a restore of the camp.
+- Go back: a bad, too-old or before-the-camp-existed bookmark fails at the request, changes nothing
+  and leaves nothing waiting.
+- Go back: asking for the restore, noting it in way-back and restarting all complete in one call,
+  while other requests are held.
+- Go back: which of two requested restores wins, if two ever get through.
+- Go back: whether four quick tries outlast a large camp's restart.
+- Go back: how a requested restore behaves if the camp is not restarted, and whether it can be
+  cancelled.
+
+## The trials
+
+Both trials are by hand: the scripts here use a full sign-in and refuse a `workers.dev` address. Use a
+second made-up name, such as `camp-scheduling-trial`, never `camp-scheduling`, and delete it afterwards. Each needs
+the person's yes first, and the key and the delete are the person's own clicks.
+
+## Trial A: a key for one Worker
+
+1. The person makes an empty Worker `camp-scheduling-trial` in the dashboard. Creating one needs
+   [more than a one-Worker key has](https://developers.cloudflare.com/workers/authorization/workers/).
+2. The person makes an API token for that Worker only, role **Editor**, ending in one day. It is
+   never typed into a chat, a file or a command line that is kept.
+3. With it, try a first upload that also creates the camp's storage (`cloudflare/wrangler.jsonc`
+   under the trial name). Write down whether it works. Custom domains
+   [can't be limited to one Worker](https://developers.cloudflare.com/workers/authorization/workers/),
+   so note what the address needs.
+4. With the same key, try to list or read another Worker. It should be refused.
+5. The person deletes the key and the Worker.
+
+## Trial B: Access on `workers.dev`
+
+It could spare a camp from getting a domain. Cloudflare says Access
+[can protect a `workers.dev` address](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/),
+and also recommends a domain of one's own for anything that matters.
+
+1. On the trial Worker, the person turns on its `workers.dev` address and Access for it.
+2. Write down: is a team domain and AUD tag given, for the three settings in [sign-in.md](sign-in.md)?
+   Does One-time PIN work? Is a stranger sent to sign in, at the preview addresses too?
+3. To build on it, the upload would have to keep `workers.dev` on (`cloudflare/wrangler.jsonc` turns
+   it off, so each upload closes it) and the scripts would have to accept the address. Until then they
+   refuse it.

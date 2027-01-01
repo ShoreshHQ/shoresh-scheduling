@@ -15,6 +15,7 @@ import {
   terms,
   findSamplesFrom
 } from "./data/samples";
+import { LEAVE_OUT_ANSWER } from "../questions";
 
 findSamplesFrom(__dirname);
 
@@ -232,7 +233,7 @@ describe("adding to a season that has setup already", () => {
     expect(card.options.map((o) => o.label)).toEqual([
       "Same: use “Music”",
       "Different: add “Musik”",
-      "Leave it out for now"
+      LEAVE_OUT_ANSWER
     ]);
     const same = planFor(propose(existing, { [card.id]: "b" }), existing, "s");
     expect(same.activities.map((a) => a.name)).not.toContain("Musik");

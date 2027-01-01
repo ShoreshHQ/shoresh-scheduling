@@ -1,0 +1,412 @@
+/**
+ * A whole camp as its object keeps it (screens/records/kept-camp.ts, docs/adr/0036): one row for the
+ * camp's words and recent saves, one for each season's setup and each week, and the families' rows.
+ *
+ * A stored row of `keptRow` holds a list of the families' rows: one for most kinds, and a whole bundle's
+ * for seats and choices, split into parts so none grows too big to store. So a large camp's Assign writes
+ * a few rows, not thousands. Each thing keeps the place it first had while it is kept, which is the order
+ * it is read in; one deleted and saved again is read last.
+ */
+import {
+  changedSince,
+  refused,
+  type Answer,
+  type Failure
+} from "../../../screens/records/failure.ts";
+import {
+  BUNDLED_KINDS,
+  bytesIn,
+  KEPT_FORMAT,
+  KEPT_KINDS,
+  MOST_STORED,
+  type CampSave,
+  type KeptCampRow,
+  type WholeCamp
+} from "../../../screens/records/kept-camp.ts";
+import type { Person } from "../access/people.ts";
+
+/** The most a part holds, unless one row alone is bigger. */
+const PART_BYTES = 1_000_000;
+/** How many of the last saves are known again when sent again. One older is refused as changed since. */
+const SAVES_KNOWN = 50;
+
+interface Done {
+  readonly id: string;
+  readonly print: string;
+  readonly revision: number;
+}
+interface Head {
+  readonly revision: number;
+  /** The next place to give out. */
+  readonly nextPlace: number;
+  readonly format: number;
+  /** The camp's words and setup saves, as JSON; null until the camp itself was saved. */
+  readonly words: string | null;
+  readonly done: string;
+}
+const NEW_CAMP: Head = {
+  revision: 0,
+  nextPlace: 1,
+  format: KEPT_FORMAT,
+  words: null,
+  done: "[]"
+};
+
+/** A family's row as stored, in a part. */
+interface Entry {
+  readonly place: number;
+  readonly format: number;
+  readonly id: string;
+  readonly row: object;
+}
+
+type Changed = KeptCampRow & { readonly place: number };
+
+const NEWER = refused("savedByNewerVersion");
+
+/** Thrown to stop a read or a save before anything is written. */
+class Stop extends Error {
+  readonly reply: { readonly failure: Failure };
+  constructor(reply: { readonly failure: Failure }) {
+    super("stopped");
+    this.reply = reply;
+  }
+}
+
+function entriesOf(kind: string, text: string): Entry[] {
+  const entries = JSON.parse(text) as Entry[];
+  if (
+    !(KEPT_KINDS as readonly string[]).includes(kind) ||
+    entries.some(({ format }) => format !== KEPT_FORMAT)
+  ) {
+    throw new Stop(NEWER);
+  }
+  return entries;
+}
+
+/** The list as the fewest parts that hold it, each a JSON list. */
+function partsOf(entries: readonly Entry[]): string[] {
+  const parts: string[][] = [];
+  let bytes = PART_BYTES;
+  for (const entry of entries) {
+    const text = JSON.stringify(entry);
+    // With the comma or bracket beside it.
+    const size = bytesIn(entry) + 1;
+    if (bytes + size >= PART_BYTES) {
+      parts.push([]);
+      bytes = 1;
+    }
+    parts.at(-1)?.push(text);
+    bytes += size;
+  }
+  return parts.map((part) => `[${part.join(",")}]`);
+}
+
+/** Throws when two of them name the same thing. */
+function eachOnce<T>(
+  all: readonly T[],
+  nameOf: (one: T) => readonly string[],
+  about: (one: T) => Record<string, string>
+): void {
+  const seen = new Set<string>();
+  for (const one of all) {
+    const name = JSON.stringify(nameOf(one));
+    if (seen.has(name)) {
+      throw new Stop(refused("sentTwice", about(one)));
+    }
+    seen.add(name);
+  }
+}
+
+export class WholeCampRows {
+  readonly #storage: DurableObjectStorage;
+
+  constructor(storage: DurableObjectStorage) {
+    this.#storage = storage;
+  }
+
+  read(): Answer<WholeCamp> {
+    return this.#atOnce(() => {
+      const head = this.#head();
+      /** Each with the place it is read in. */
+      const rows: [number, KeptCampRow][] = [];
+      for (const { kind, name, entries } of this.#storage.sql.exec<{
+        kind: string;
+        name: string;
+        entries: string;
+      }>(`SELECT "kind", "name", "entries" FROM "keptRow"`)) {
+        for (const { place, id, row } of entriesOf(kind, entries)) {
+          const known = kind as KeptCampRow["kind"];
+          rows.push([
+            place,
+            {
+              format: KEPT_FORMAT,
+              kind: known,
+              id,
+              bundle: BUNDLED_KINDS.includes(known) ? name : null,
+              row: row as Record<string, unknown>
+            }
+          ]);
+        }
+      }
+      rows.sort(([a], [b]) => a - b);
+      return {
+        revision: head.revision,
+        camp: head.words === null ? null : this.#camp(head.words),
+        rows: rows.map(([, row]) => row)
+      };
+    });
+  }
+
+  /** `print` is `printOf` the request as it came. All of it is written, or none. */
+  save(
+    save: CampSave,
+    print: string,
+    person: Person
+  ): Answer<{ readonly revision: number }> {
+    return this.#atOnce(() => {
+      const head = this.#head();
+      const done = JSON.parse(head.done) as Done[];
+      const before = done.find(({ id }) => id === save.saveId);
+      if (before !== undefined) {
+        if (before.print !== print) {
+          throw new Stop(refused("saveIdUsed"));
+        }
+        return { revision: before.revision };
+      }
+      if (save.from !== head.revision) {
+        throw new Stop(changedSince("campChangedSince", {}));
+      }
+      // Never one the camp has had. A restore takes the count back (go-back.ts), so it is the time,
+      // or one past the last where the clock is behind that or hasn't moved.
+      const revision = Math.max(head.revision + 1, Date.now());
+      const by = [person.email, new Date().toISOString()] as const;
+      let place = head.nextPlace;
+      const next = (): number => place++;
+      const words =
+        save.camp === null ? head.words : this.#saveCamp(save.camp, next, by);
+      this.#saveRows(save.rows, next, by);
+      this.#storage.sql.exec(
+        `INSERT OR REPLACE INTO "keptCamp"
+           ("one", "revision", "nextPlace", "format", "words", "done", "savedBy", "savedAt")
+         VALUES (1, ?, ?, ?, ?, ?, ?, ?)`,
+        revision,
+        place,
+        KEPT_FORMAT,
+        words,
+        JSON.stringify(
+          [...done, { id: save.saveId, print, revision }].slice(-SAVES_KNOWN)
+        ),
+        ...by
+      );
+      return { revision };
+    });
+  }
+
+  /** In one transaction: a `Stop` or anything else thrown takes back all that was written. */
+  #atOnce<T>(work: () => T): Answer<T> {
+    try {
+      return { answer: this.#storage.transactionSync(work) };
+    } catch (error) {
+      if (error instanceof Stop) {
+        return error.reply;
+      }
+      throw error;
+    }
+  }
+
+  #head(): Head {
+    const [head] = this.#storage.sql
+      .exec<Head & Record<string, SqlStorageValue>>(
+        `SELECT "revision", "nextPlace", "format", "words", "done" FROM "keptCamp"`
+      )
+      .toArray();
+    if (head !== undefined && head.format !== KEPT_FORMAT) {
+      throw new Stop(NEWER);
+    }
+    return head ?? NEW_CAMP;
+  }
+
+  #camp(words: string): NonNullable<WholeCamp["camp"]> {
+    const inOrder = <T>(table: "keptSeason" | "keptWeek"): T[] =>
+      this.#storage.sql
+        .exec<{ kept: string }>(
+          `SELECT "kept" FROM "${table}" ORDER BY "place"`
+        )
+        .toArray()
+        .map(({ kept }) => JSON.parse(kept) as T);
+    return {
+      format: KEPT_FORMAT,
+      ...(JSON.parse(words) as Pick<
+        NonNullable<WholeCamp["camp"]>,
+        "campWords" | "saves"
+      >),
+      seasons: inOrder("keptSeason"),
+      schedules: inOrder("keptWeek")
+    };
+  }
+
+  /** Gives the words as they are to be kept in the camp's own row. */
+  #saveCamp(
+    camp: NonNullable<CampSave["camp"]>,
+    next: () => number,
+    by: readonly [string, string]
+  ): string {
+    const { campWords, saves, seasons, schedules } = camp;
+    const { goneSeasons, goneSchedules } = camp;
+    const words = { campWords, saves };
+    if (bytesIn(words) > MOST_STORED) {
+      throw new Stop(refused("requestTooBig", { field: "camp" }));
+    }
+    eachOnce(
+      [...seasons.map(({ setup }) => setup.season.id), ...goneSeasons],
+      (season) => [season],
+      (season) => ({ season })
+    );
+    eachOnce(
+      [...schedules, ...goneSchedules],
+      ({ season, program, week }) => [season, program, week],
+      ({ week }) => ({ week })
+    );
+    const gone = new Set(goneSeasons);
+    const left = schedules.find(({ season }) => gone.has(season));
+    if (left !== undefined) {
+      // Saved after its season's weeks are taken, it would be left with no season.
+      throw new Stop(refused("sentTwice", { week: left.week }));
+    }
+    const { sql } = this.#storage;
+    for (const season of goneSeasons) {
+      sql.exec(`DELETE FROM "keptSeason" WHERE "id" = ?`, season);
+      sql.exec(`DELETE FROM "keptWeek" WHERE "season" = ?`, season);
+    }
+    for (const { season, program, week } of goneSchedules) {
+      sql.exec(
+        `DELETE FROM "keptWeek" WHERE "season" = ? AND "program" = ? AND "week" = ?`,
+        season,
+        program,
+        week
+      );
+    }
+    // A conflict leaves the place as it was.
+    for (const season of seasons) {
+      sql.exec(
+        `INSERT INTO "keptSeason" ("id", "place", "kept", "savedBy", "savedAt")
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT DO UPDATE SET "kept" = excluded."kept",
+           "savedBy" = excluded."savedBy", "savedAt" = excluded."savedAt"`,
+        season.setup.season.id,
+        next(),
+        JSON.stringify(season),
+        ...by
+      );
+    }
+    for (const week of schedules) {
+      sql.exec(
+        `INSERT INTO "keptWeek"
+           ("season", "program", "week", "place", "kept", "savedBy", "savedAt")
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT DO UPDATE SET "kept" = excluded."kept",
+           "savedBy" = excluded."savedBy", "savedAt" = excluded."savedAt"`,
+        week.season,
+        week.program,
+        week.week,
+        next(),
+        JSON.stringify(week),
+        ...by
+      );
+    }
+    return JSON.stringify(words);
+  }
+
+  #saveRows(
+    rows: readonly KeptCampRow[],
+    next: () => number,
+    by: readonly [string, string]
+  ): void {
+    eachOnce(
+      rows,
+      ({ kind, id }) => [kind, id],
+      ({ kind, id }) => ({ kind, id })
+    );
+    // By where they are stored, so each bundle is read and written once. A new row's place is by where
+    // it came in the save, whichever bundle is written first; one kept already stays where it was.
+    const stored = new Map<string, Changed[]>();
+    for (const one of rows) {
+      const at = JSON.stringify([one.kind, one.bundle ?? one.id]);
+      const changed = { ...one, place: next() };
+      const there = stored.get(at);
+      if (there === undefined) {
+        stored.set(at, [changed]);
+      } else {
+        there.push(changed);
+      }
+    }
+    for (const [at, changed] of stored) {
+      const [kind, name] = JSON.parse(at) as [string, string];
+      this.#saveStored(kind, name, changed, by);
+    }
+  }
+
+  #saveStored(
+    kind: string,
+    name: string,
+    changed: readonly Changed[],
+    by: readonly [string, string]
+  ): void {
+    const { sql } = this.#storage;
+    const were = sql
+      .exec<{ part: number; entries: string }>(
+        `SELECT "part", "entries" FROM "keptRow"
+         WHERE "kind" = ? AND "name" = ? ORDER BY "part"`,
+        kind,
+        name
+      )
+      .toArray();
+    const entries = new Map(
+      were
+        .flatMap((part) => entriesOf(kind, part.entries))
+        .map((entry) => [entry.id, entry])
+    );
+    for (const { id, row, place } of changed) {
+      if (row === null) {
+        // Under another bundle it would stay, though the save was answered as done.
+        if (!entries.delete(id) && BUNDLED_KINDS.some((one) => one === kind)) {
+          throw new Stop(refused("requestMissing", { kind, id }));
+        }
+      } else {
+        entries.set(id, {
+          place: entries.get(id)?.place ?? place,
+          format: KEPT_FORMAT,
+          id,
+          row
+        });
+      }
+    }
+    const parts = partsOf(
+      [...entries.values()].sort((a, b) => a.place - b.place)
+    );
+    parts.forEach((part, n) => {
+      // One that is as it was isn't written.
+      if (were[n]?.entries !== part) {
+        sql.exec(
+          `INSERT OR REPLACE INTO "keptRow"
+             ("kind", "name", "part", "entries", "savedBy", "savedAt")
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          kind,
+          name,
+          n,
+          part,
+          ...by
+        );
+      }
+    });
+    if (were.length > parts.length) {
+      sql.exec(
+        `DELETE FROM "keptRow" WHERE "kind" = ? AND "name" = ? AND "part" >= ?`,
+        kind,
+        name,
+        parts.length
+      );
+    }
+  }
+}

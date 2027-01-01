@@ -1,17 +1,18 @@
 /**
  * The preview holds up to 10 weeks in a season, whichever way weeks are added. It is this copy's own
- * setting (app/door/camp.ts): the camp's records and the real site have no limit.
+ * setting (app/door/shared/camp.ts): the camp's records and the real site have no limit.
  */
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { campWithTimes } from "../app/camps.ts";
-import type { CampInTab } from "../app/door/camp.ts";
+import type { CampInTab } from "../app/door/shared/camp.ts";
 import {
   answerWith,
   ask,
   campInThisTab,
   doorOver,
   fileOf,
+  ownCampInThisTab,
   tab,
   OPEN_SEASON
 } from "./app-doors.ts";
@@ -225,5 +226,34 @@ describe("the preview's ten weeks", () => {
       ({ season }) => season.name === "Next summer"
     );
     assert.equal(copies[0]?.weeks.length, 10);
+  });
+});
+
+describe("a camp of its own", () => {
+  it("has no limit on its weeks, filled in together or one by one, and has them all after a reload", async () => {
+    camp = ownCampInThisTab(storage);
+    answerWith(doorOver(camp));
+    const [season] = (await ask("SeasonSetupController.saveRecords", {
+      records: [
+        {
+          sobjectType: "Season__c",
+          Camp__c: "camp",
+          Status__c: "Planning",
+          Name: "Long summer",
+          StartDate__c: "2031-06-02",
+          EndDate__c: "2031-09-26"
+        }
+      ]
+    })) as string[];
+    assert.ok(season);
+    await ask("SeasonSetupController.addWeeksFromSeasonDates", {
+      seasonId: season
+    });
+    const filled = await countOf(season);
+    assert.ok(filled > 10);
+    await saveRow(week(1, season));
+    assert.equal(await countOf(season), filled + 1);
+    camp = ownCampInThisTab(storage);
+    assert.equal(await countOf(season), filled + 1);
   });
 });

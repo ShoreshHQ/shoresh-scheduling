@@ -20,7 +20,15 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { remember } from "../app/keep-last.ts";
+import {
+  remember,
+  LEADS_NOWHERE,
+  NOT_FULL_PATH,
+  NOT_KEPT_COPY,
+  NOT_OWN_FOLDER,
+  NOT_THOSE_FILES,
+  NO_KEPT_COPY
+} from "../app/keep-last.ts";
 import { CAMPS, makeBuild } from "./keep-build.ts";
 
 const REPO = path.resolve(import.meta.dirname, "../..");
@@ -713,14 +721,8 @@ describe("the preview's update keeps the build that is live beside the new one",
   it("stops with a sentence when the kept copy is missing, and Wrangler never starts", () => {
     live("old");
     rmSync(kept(), { recursive: true });
-    refused(
-      /There is no kept copy of the build that is live/,
-      ...ask("update", "go")
-    );
-    refused(
-      /There is no kept copy of the build that is live/,
-      ...ask("update")
-    );
+    refused(new RegExp(NO_KEPT_COPY), ...ask("update", "go"));
+    refused(new RegExp(NO_KEPT_COPY), ...ask("update"));
   });
 
   it("stops with a sentence when a file of the kept copy was altered, or is missing, or is one more", () => {
@@ -728,13 +730,13 @@ describe("the preview's update keeps the build that is live beside the new one",
     const file = path.join(kept(), "v", oldId, "engine.wasm");
     const was = readFileSync(file);
     writeFileSync(file, "tampered");
-    refused(/not the files that build was made of/, ...ask("update", "go"));
+    refused(new RegExp(NOT_THOSE_FILES), ...ask("update", "go"));
     writeFileSync(file, was);
     rmSync(file);
-    refused(/not the files that build was made of/, ...ask("update", "go"));
+    refused(new RegExp(NOT_THOSE_FILES), ...ask("update", "go"));
     writeFileSync(file, was);
     writeFileSync(path.join(kept(), "v", oldId, "more.js"), "x");
-    refused(/not the files that build was made of/, ...ask("update", "go"));
+    refused(new RegExp(NOT_THOSE_FILES), ...ask("update", "go"));
   });
 
   it("stops when the kept copy is not what is live: another build, or a page that differs", () => {
@@ -822,7 +824,7 @@ describe("the folder of the kept copy, judged before Wrangler starts, on every r
     ]) {
       refusedWith(
         folder,
-        /precious\.txt.*which is not part of a kept copy/,
+        new RegExp(`precious\\.txt.*which is ${NOT_KEPT_COPY}`),
         ...args
       );
       assert.equal(
@@ -833,8 +835,8 @@ describe("the folder of the kept copy, judged before Wrangler starts, on every r
   });
 
   it("refuses a relative path, the root, the home folder, a folder inside the repository, and a link to any", () => {
-    const why = /must be a full path|root, the home folder or a repository/;
-    refusedWith("kept", /must be a full path/, ...ask("go"));
+    const why = new RegExp(`${NOT_FULL_PATH}|${NOT_OWN_FOLDER}`);
+    refusedWith("kept", new RegExp(NOT_FULL_PATH), ...ask("go"));
     refusedWith("/", why, ...ask("go"));
     refusedWith(path.join(dir, "home"), why, ...ask("go"));
     refusedWith(path.join(repo, "cloudflare/trial/kept"), why, ...ask("go"));
@@ -847,7 +849,7 @@ describe("the folder of the kept copy, judged before Wrangler starts, on every r
   it("refuses a link that leads nowhere, with nothing uploaded", () => {
     const link = path.join(dir, "hanging");
     symlinkSync(path.join(dir, "not-there"), link);
-    refusedWith(link, /link that leads nowhere/, ...ask("go"));
+    refusedWith(link, new RegExp(LEADS_NOWHERE), ...ask("go"));
     assert.equal(existsSync(path.join(dir, "not-there")), false);
   });
 
@@ -869,6 +871,6 @@ describe("the folder of the kept copy, judged before Wrangler starts, on every r
       env: { PATH: "/usr/bin:/bin", HOME: path.join(dir, "home") }
     });
     assert.equal(done.status, 1, done.stderr);
-    assert.match(done.stderr, /root, the home folder or a repository/);
+    assert.match(done.stderr, new RegExp(NOT_OWN_FOLDER));
   });
 });

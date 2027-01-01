@@ -6,7 +6,7 @@
  * Start over's version, and saying plainly what the screen has no Undo for. No Salesforce here:
  * the sf command line is a stand-in.
  */
-const { call: callAs } = require("../client");
+const { frontDoor, door, DECIDES, DECIDES_ONLY } = require("./data/frontDoor");
 const { forgetAll } = require("../undo");
 const { main, NO_UNDO_HERE } = require("../cli");
 
@@ -58,12 +58,10 @@ inputs.days = inputs.days.map((day) => ({
 const READ = `HTTP/1.1 200\n\n${JSON.stringify({ inputs, setup: {}, labels: [] })}`;
 const WEEK = { season: "Summer 2026", week: "Week 1", program: "Main" };
 
-const call = (name, input, options) =>
-  callAs(name, input, {
-    camp: async () => ({ namespace: "", version: null }),
-    edits,
-    ...options
-  });
+const call = frontDoor({
+  camp: async () => ({ namespace: "", version: null }),
+  edits
+});
 
 /** sf answering each request in turn, every request recorded. */
 function sfAnswering(answers) {
@@ -211,7 +209,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     ).toEqual({
       ok: false,
       status: 409,
-      text: "Changed by someone else: Bunk 1 · Monday · Period 2 holds Art now. Nothing was changed."
+      text: `Changed by someone else: Bunk 1 · Monday · Period 2 holds Art now. Nothing was changed. ${DECIDES_ONLY}`
     });
     expect(
       await asked({
@@ -223,7 +221,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     ).toEqual({
       ok: false,
       status: 400,
-      text: "Locked: Bunk 2 · Monday · Period 2"
+      text: `Locked: Bunk 2 · Monday · Period 2. ${DECIDES}`
     });
     const unknown = await asked({
       group: "Bunk 1",
@@ -233,7 +231,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     });
     expect(unknown.status).toBe(400);
     expect(unknown.text).toBe(
-      'There is no activity or elective set called "Archery" in this season. The activities and elective sets: Art, Soccer, Swim.'
+      `There is no activity or elective set called "Archery" in this season. The activities and elective sets: Art, Soccer, Swim. ${DECIDES}`
     );
   });
 
@@ -292,7 +290,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     expect(unsure.done).toEqual({
       ok: false,
       status: 400,
-      text: '"Swim" and "S.W.I.M." are both activities with that name, so Shoresh can\'t tell which you mean. Nothing was changed.'
+      text: `"Swim" and "S.W.I.M." are both activities with that name, so Shoresh can't tell which you mean. Nothing was changed. ${DECIDES_ONLY}`
     });
 
     // Exact spelling wins across activities and elective sets alike.
@@ -326,7 +324,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     expect(done).toEqual({
       ok: false,
       status: 409,
-      text: "Changed by someone else: Bunk 1 · Monday · Period 1 holds Swim now. Nothing was changed."
+      text: `Changed by someone else: Bunk 1 · Monday · Period 1 holds Swim now. Nothing was changed. ${DECIDES_ONLY}`
     });
     const punctuation = await call(
       "change_schedule_cell",
@@ -352,6 +350,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     const sf = sfAnswering([
       READ,
       answer({ message: `${label}.`, undo: undoAnswer("edit", label) }),
+      answer(ASKS),
       answer(ASKS),
       answer({
         message: `Undone: ${label}.`,
@@ -380,8 +379,11 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     );
     // What Undo needs stays here; the person's AI hears only the answer.
     expect(done.text).toBe(`${label}.`);
-    const asked = await call("undo_last_change", WEEK, sf);
-    expect(asked.asksFirst).toBe(true);
+    const asked = await call("undo_last_change", WEEK, { ...sf, answer: "no" });
+    expect(asked.text).toBe(
+      `Nothing was done: the person said no on their screen to: This undoes it. ${DECIDES}`
+    );
+    expect(sf.seen).toHaveLength(3);
     expect(sf.seen[2].args[3]).toBe("/services/apexrest/v1/undo_last_change");
     const held = sf.seen[2].body.held[SCHEDULE];
     expect(held).toEqual(
@@ -396,11 +398,132 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
         locksAfter: ["", ""]
       })
     ]);
-    await call("undo_last_change", { ...WEEK, confirm: "yes" }, sf);
+    await call(
+      "undo_last_change",
+      { ...WEEK, confirm: "yes" },
+      { ...sf, answer: "yes" }
+    );
     expect(sf.seen[3].body.held[SCHEDULE].seen).toBe("after");
+    expect(sf.seen[4].body.confirm).toBe("u1");
     // Undone: nothing left to take back in that week.
-    await call("undo_last_change", WEEK, sf);
-    expect(sf.seen[4].body.held).toEqual({});
+    await call("undo_last_change", WEEK, { ...sf, answer: "no" });
+    expect(sf.seen[5].body.held).toEqual({});
+    door.shows("undo_last_change", {
+      no: {
+        sent: [
+          [
+            "POST",
+            "/services/apexrest/v1/undo_last_change",
+            {
+              season: "Summer 2026",
+              week: "Week 1",
+              program: "Main",
+              held: {
+                a0S000000000001AAA: {
+                  schedule: "a0S000000000001AAA",
+                  kind: "edit",
+                  label: "Placed Soccer · Bunk 1 · Monday · Period 2",
+                  made: null,
+                  seen: "after",
+                  version: null,
+                  version_name: null,
+                  runs: [
+                    {
+                      day: "2026-06-29",
+                      groupId: "a0G000000000001AAA",
+                      firstBlockId: "a0B000000000003AAA",
+                      before: ["A:a0A000000000003AAA", "^A:a0A000000000003AAA"],
+                      after: ["A:a0A000000000002AAA", ""],
+                      blockIds: ["a0B000000000003AAA", "a0B000000000004AAA"],
+                      locksBefore: ["2", "2"],
+                      locksAfter: ["", ""]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        ],
+        told: [
+          "Nothing was done: the person said no on their screen to: This undoes it. Nothing else was changed. This is for the person to decide: tell them, and don't change anything to work around it."
+        ],
+        asked: "In Salesforce: Pine Hollow (made up)\n\nThis undoes it."
+      },
+      yes: {
+        sent: [
+          [
+            "POST",
+            "/services/apexrest/v1/undo_last_change",
+            {
+              season: "Summer 2026",
+              week: "Week 1",
+              program: "Main",
+              held: {
+                a0S000000000001AAA: {
+                  schedule: "a0S000000000001AAA",
+                  kind: "edit",
+                  label: "Placed Soccer · Bunk 1 · Monday · Period 2",
+                  made: null,
+                  seen: "after",
+                  version: null,
+                  version_name: null,
+                  runs: [
+                    {
+                      day: "2026-06-29",
+                      groupId: "a0G000000000001AAA",
+                      firstBlockId: "a0B000000000003AAA",
+                      before: ["A:a0A000000000003AAA", "^A:a0A000000000003AAA"],
+                      after: ["A:a0A000000000002AAA", ""],
+                      blockIds: ["a0B000000000003AAA", "a0B000000000004AAA"],
+                      locksBefore: ["2", "2"],
+                      locksAfter: ["", ""]
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          [
+            "POST",
+            "/services/apexrest/v1/undo_last_change",
+            {
+              season: "Summer 2026",
+              week: "Week 1",
+              program: "Main",
+              confirm: "u1",
+              held: {
+                a0S000000000001AAA: {
+                  schedule: "a0S000000000001AAA",
+                  kind: "edit",
+                  label: "Placed Soccer · Bunk 1 · Monday · Period 2",
+                  made: null,
+                  seen: "after",
+                  version: null,
+                  version_name: null,
+                  runs: [
+                    {
+                      day: "2026-06-29",
+                      groupId: "a0G000000000001AAA",
+                      firstBlockId: "a0B000000000003AAA",
+                      before: ["A:a0A000000000003AAA", "^A:a0A000000000003AAA"],
+                      after: ["A:a0A000000000002AAA", ""],
+                      blockIds: ["a0B000000000003AAA", "a0B000000000004AAA"],
+                      locksBefore: ["2", "2"],
+                      locksAfter: ["", ""]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        ],
+        told: [
+          "Undone: Placed Soccer · Bunk 1 · Monday · Period 2.",
+          "Season used: Summer 2026."
+        ],
+        asked: "In Salesforce: Pine Hollow (made up)\n\nThis undoes it."
+      }
+    });
   });
 
   it("aCellChangedByHandIsTheAIsToChange: it isn't refused or named locked, the save names the mark seen, and Undo asks for it back", async () => {
@@ -427,7 +550,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     );
     expect(done.text).toBe(`${label}.`);
     expect(sf.seen[1].body.runs[0].locksBefore).toEqual(["2", ""]);
-    await call("undo_last_change", WEEK, sf);
+    await call("undo_last_change", WEEK, { ...sf, answer: "no" });
     expect(sf.seen[2].body.held[SCHEDULE].runs).toEqual([
       expect.objectContaining({
         after: [`A:${art}`, ""],
@@ -444,7 +567,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     expect(refused).toEqual({
       ok: false,
       status: 400,
-      text: "Locked: Bunk 2 · Monday · Period 2"
+      text: `Locked: Bunk 2 · Monday · Period 2. ${DECIDES}`
     });
   });
 
@@ -480,7 +603,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
       },
       sf
     );
-    await call("undo_last_change", WEEK, sf);
+    await call("undo_last_change", WEEK, { ...sf, answer: "no" });
     expect(sf.seen[2].body.held[SCHEDULE].runs[0]).toMatchObject({
       after: [`A:${art}`, ""],
       locksBefore: ["2", "2"],
@@ -499,10 +622,12 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
         message: "2",
         undo: undoAnswer("edit", second, { seen: "r3" })
       }),
+      answer(ASKS),
       answer({
         message: "Undone.",
         undo: undoAnswer("undone", second, { seen: "r4" })
       }),
+      answer(ASKS),
       answer({ message: "Undone." })
     ]);
     const cell = { ...WEEK, day: "Monday", group: "Bunk 1", seen: "r1" };
@@ -516,10 +641,18 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
       { ...cell, time: "Period 1", was: "Swim", activity: "Open" },
       sf
     );
-    await call("undo_last_change", { ...WEEK, confirm: "c" }, sf);
+    await call(
+      "undo_last_change",
+      { ...WEEK, confirm: "c" },
+      { ...sf, answer: "yes" }
+    );
     expect(sf.seen[4].body.held[SCHEDULE].label).toBe(second);
-    await call("undo_last_change", { ...WEEK, confirm: "c" }, sf);
-    expect(sf.seen[5].body.held[SCHEDULE]).toEqual(
+    await call(
+      "undo_last_change",
+      { ...WEEK, confirm: "c" },
+      { ...sf, answer: "yes" }
+    );
+    expect(sf.seen[6].body.held[SCHEDULE]).toEqual(
       expect.objectContaining({ label: first, seen: "r4" })
     );
   });
@@ -550,19 +683,24 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     for (let i = 0; i < LIMIT; i += 1) {
       const label = labels[labels.length - 1 - i];
       answers.push(
+        answer(ASKS),
         answer({
           message: "Undone.",
           undo: undoAnswer("undone", label, { seen: `u${i}` })
         })
       );
       const at = sf.seen.length;
-      await call("undo_last_change", { ...WEEK, confirm: "c" }, sf);
+      await call(
+        "undo_last_change",
+        { ...WEEK, confirm: "c" },
+        { ...sf, answer: "yes" }
+      );
       undone.push(sf.seen[at].body.held[SCHEDULE].label);
     }
     // The newest LIMIT, newest first; the first edit left Undo when the one past the limit came.
     expect(undone).toEqual(labels.slice(1).reverse());
     const at = sf.seen.length;
-    await call("undo_last_change", WEEK, sf);
+    await call("undo_last_change", WEEK, { ...sf, answer: "no" });
     expect(sf.seen[at].body.held).toEqual({});
   });
 
@@ -588,7 +726,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     ]);
     const done = await call("start_over_week", WEEK, { ...sf, checks });
     expect(done.text).toBe(`${started}. 3 of 4 placed.`);
-    await call("undo_last_change", WEEK, sf);
+    await call("undo_last_change", WEEK, { ...sf, answer: "no" });
     expect(sf.seen[2].body.held).toEqual({
       [SCHEDULE]: expect.objectContaining({
         kind: "build",
@@ -613,7 +751,10 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
       )
     ]);
     await call("fill_open_cells", WEEK, { ...fill, checks });
-    const refused = await call("undo_last_change", WEEK, fill);
+    const refused = await call("undo_last_change", WEEK, {
+      ...fill,
+      answer: "no"
+    });
     expect(fill.seen[2].body.held[SCHEDULE]).toEqual(
       expect.objectContaining({ kind: "none", label: filled })
     );
@@ -682,7 +823,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
       "/services/apexrest/v1/week_checks?season=Summer+2026&week=Week+1&program=Main"
     );
     expect(sf.seen[3].args[3]).toBe("/services/apexrest/v1/lock_cells");
-    await call("undo_last_change", WEEK, sf);
+    await call("undo_last_change", WEEK, { ...sf, answer: "no" });
     const held = sf.seen[4].body.held[SCHEDULE];
     // Still the edit, from the week as the Lock left it.
     expect(held).toEqual(
@@ -729,7 +870,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
       { ...WEEK, kind: "special event", name: "Carnival" },
       sf
     );
-    await call("undo_last_change", WEEK, sf);
+    await call("undo_last_change", WEEK, { ...sf, answer: "no" });
     expect(sf.seen[3].body.held[SCHEDULE]).toEqual(
       expect.objectContaining({ kind: "edit", label, seen: "set up" })
     );
@@ -782,7 +923,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     ]);
     await call("start_over_week", WEEK, { ...sf, checks });
     await call("lock_cells", lock, sf);
-    await call("undo_last_change", WEEK, sf);
+    await call("undo_last_change", WEEK, { ...sf, answer: "no" });
     expect(sf.seen[4].body.held[SCHEDULE]).toEqual(
       expect.objectContaining({
         kind: "none",
@@ -790,6 +931,24 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
         version_name: "Before Start over"
       })
     );
+    door.shows("lock_cells", {
+      sent: [
+        [
+          "POST",
+          "/services/apexrest/v1/lock_cells",
+          {
+            season: "Summer 2026",
+            week: "Week 1",
+            program: "Main",
+            day: "Monday",
+            group: "Bunk 1",
+            time: "Period 1",
+            seen: "s"
+          }
+        ]
+      ],
+      told: ["Locked.", "Season used: Summer 2026."]
+    });
   });
 
   // API-1.77, SPECIAL-1.3: an event's cells don't take elective sets, as its page offers none.
@@ -977,7 +1136,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
         })
       ]
     });
-    await call("undo_last_change", special, sf);
+    await call("undo_last_change", special, { ...sf, answer: "no" });
     expect(sf.seen[2].body).toEqual({
       ...special,
       held: {
@@ -998,10 +1157,41 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
       { ...special, action: "add_station", name: "Purple", seen: "4" },
       sf
     );
-    await call("undo_last_change", special, sf);
+    await call("undo_last_change", special, { ...sf, answer: "no" });
     expect(sf.seen[4].body.held[ITEM]).toEqual(
       expect.objectContaining({ kind: "none", label: "add station" })
     );
+    door.shows("change_special_schedule_cell", {
+      sent: [
+        [
+          "GET",
+          "/services/apexrest/v1/change_special_schedule_cell?season=Summer+2026&special=Color+War"
+        ],
+        [
+          "POST",
+          "/services/apexrest/v1/change_special_schedule_cell",
+          {
+            season: "Summer 2026",
+            special: "Color War",
+            change: "Placed Swim · Blue · Color War · Opening",
+            runs: [
+              {
+                day: "2000-01-01",
+                groupId: "g1",
+                firstBlockId: "b1",
+                before: ["", ""],
+                after: ["A:a1", "^A:a1"],
+                blockIds: ["b1", "b2"]
+              }
+            ]
+          }
+        ]
+      ],
+      told: [
+        "Placed Swim · Blue · Color War · Opening.",
+        "Season used: Summer 2026."
+      ]
+    });
   });
 
   it("aLockOnAWeekThisConversationHasntChangedKeepsNothing: Undo there still has nothing to undo", async () => {
@@ -1048,7 +1238,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
       { ...WEEK, day: "Monday", group: "Bunk 1", seen: "s" },
       sf
     );
-    await call("undo_last_change", WEEK, sf);
+    await call("undo_last_change", WEEK, { ...sf, answer: "no" });
     expect(Object.keys(sf.seen[4].body.held)).toEqual([OTHER]);
   });
 
@@ -1079,8 +1269,8 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
       sf
     );
     // A new chat, the same connector: nothing is forgotten in between.
-    const asked = await call("undo_last_change", WEEK, sf);
-    expect(asked.asksFirst).toBe(true);
+    const asked = await call("undo_last_change", WEEK, { ...sf, answer: "no" });
+    expect(asked.text).toContain("the person said no on their screen");
     expect(sf.seen[2].body.held[SCHEDULE]).toEqual(
       expect.objectContaining({ kind: "edit", label, made })
     );
@@ -1088,7 +1278,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
 
   it("aConnectorStartedAgainHoldsNothing: and the command line says it can't undo", async () => {
     const sf = sfAnswering([answer({ message: "Nothing to undo." }, 400)]);
-    await call("undo_last_change", WEEK, sf);
+    await call("undo_last_change", WEEK, { ...sf, answer: "no" });
     expect(sf.seen[0].body).toEqual({ ...WEEK, held: {} });
 
     let said = "";

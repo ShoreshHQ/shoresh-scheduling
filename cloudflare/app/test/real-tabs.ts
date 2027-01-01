@@ -14,7 +14,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import type { Writable } from "node:stream";
 import type { BrowserContext, Page } from "playwright-core";
-import { CHROMES } from "../../local/browser.ts";
+import { CHROMES, sandboxFlags } from "../../local/browser.ts";
 import {
   deleteFolder,
   startProgram,
@@ -191,6 +191,7 @@ export class RealTabs {
       chrome,
       [
         "--headless=new",
+        ...sandboxFlags(),
         "--window-size=1280,900",
         "--remote-debugging-port=0",
         // Only over this may an extension be loaded.

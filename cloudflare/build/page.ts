@@ -1,9 +1,10 @@
 /**
- * Makes the page's files (page/) into the one file the Worker carries, page/built/page.bin, which
- * src/page/page.ts reads.
- * `npm run page` runs it; `npm run dev`, the tests and the measuring do it themselves.
+ * Packs what the Worker carries into its one file, page/built/page.bin, which src/page/page.ts reads:
+ * the app (carried.ts), and the page a refusal is. `npm run page` runs it; `npm run dev`, the tests
+ * and the measuring do it themselves. Also makes the parts the open trial's own page and the app are
+ * built from (trial.ts, ../app/build.ts).
  *
- * How the page looks has one source, today's screens: their tokens, their styles for the grid, the
+ * How a page looks has one source, today's screens: their tokens, their styles for the grid, the
  * rail, the counter and the progress bar, and their fonts are read from force-app as they are.
  */
 import { createHash } from "node:crypto";
@@ -49,6 +50,28 @@ const STYLES: readonly (readonly [file: string, host: string])[] = [
   ["dotField", ".field"]
 ];
 const SCRIPT = "text/javascript; charset=utf-8";
+
+/** What a browser is told each kind of file is, by how its name ends. */
+export const KINDS: Readonly<Record<string, string>> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": SCRIPT,
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json",
+  ".wasm": "application/wasm",
+  ".txt": "text/plain; charset=utf-8",
+  ".csv": "text/csv; charset=utf-8",
+  ".woff2": "font/woff2",
+  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+};
+
+/** An address's kind; a folder's is its page. A kind never said here stops the build. */
+function kindOf(address: string): string {
+  const kind = KINDS[address.endsWith("/") ? ".html" : path.extname(address)];
+  if (kind === undefined) {
+    throw new Error(`Nothing says what kind of file ${address} is.`);
+  }
+  return kind;
+}
 
 function todays(name: string, host: string): string {
   return (
@@ -160,41 +183,23 @@ export async function pageStyles(...more: string[]): Promise<string> {
   );
 }
 
-export async function buildPage(): Promise<void> {
+/** Packs these files, each by its address, and the page a refusal is. */
+export async function buildPage(
+  files: ReadonlyMap<string, string | Uint8Array>
+): Promise<void> {
   const refusal = await small(todays("tokens", ":root") + own("refusal.css"));
   // The policy allows this one style by the hash of exactly what is between its tags.
   const refusalPage = own("refusal.html").replace(
     /<style>[^]*<\/style>/,
     () => `<style>${refusal}</style>`
   );
-  const file = (
-    address: string,
-    type: string,
-    content: Uint8Array | string
-  ): PageFile => {
+  const file = (address: string, content: Uint8Array | string): PageFile => {
     const body = new Uint8Array(Buffer.from(content));
     const hash = createHash("sha256").update(body).digest("base64url");
-    return { address, type, etag: `"${hash}"`, body };
+    return { address, type: kindOf(address), etag: `"${hash}"`, body };
   };
   const packed = pack({
-    files: [
-      file("/", "text/html; charset=utf-8", own("index.html")),
-      file("/page.css", "text/css; charset=utf-8", await pageStyles()),
-      file("/page.js", SCRIPT, await pageScript('import "./page.ts";')),
-      file(
-        "/core-worker.js",
-        SCRIPT,
-        await pageScript('import "./core-worker.ts";')
-      ),
-      file("/engine.wasm", "application/wasm", coreForPage()),
-      ...fonts().files.map((name) =>
-        file(`/${name}`, "font/woff2", contents(name))
-      ),
-      // The fonts' licence goes wherever they do.
-      ...LICENCES.map((name) =>
-        file(`/files/${name}`, "text/plain; charset=utf-8", contents(name))
-      )
-    ],
+    files: [...files].map(([address, content]) => file(address, content)),
     refusal: {
       html: refusalPage,
       styleHash: createHash("sha256").update(refusal).digest("base64")
@@ -202,8 +207,4 @@ export async function buildPage(): Promise<void> {
   });
   mkdirSync(path.dirname(BUILT), { recursive: true });
   writeFileSync(BUILT, packed);
-}
-
-if (process.argv[1] === import.meta.filename) {
-  await buildPage();
 }

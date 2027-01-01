@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Shoresh from the command line: the same actions as the MCP server, by the same names
- * (API-1.10), signed in as the person through the sf CLI.
+ * (API-1.10), as the person (place.js).
  *
  *   node connect/cli.js read_group_schedule --season "Summer 2026" --week "Week 2" [--csv]
  *   node connect/cli.js change_schedule_cell --season "Summer 2026" --week "Week 2" --group "Bunk 3"
@@ -11,7 +11,7 @@
  *   node connect/cli.js delete_version --season "Summer 2026" --week "Week 2" --version "Option 2"
  *     (Shoresh asks first: exit 3, nothing done; only after the person says yes, the same
  *     command again with --confirm "<what Shoresh gave>")
- *   (--org <alias> picks a sf CLI sign-in; otherwise CONNECTOR_ORG, then the sf CLI's default.)
+ *   (--org <alias> picks a sign-in; otherwise CONNECTOR_ORG, then the place's default.)
  * The rules: docs/protocol/api.md, Command line (API-1.109 to API-1.113).
  */
 const { CAPABILITIES, byName } = require("./capabilities");
@@ -122,7 +122,10 @@ async function main(
   oneCommandAtATime(true);
   try {
     const { name, input, org } = parse(argv);
-    let said = await callFn(name, input, { org: org ?? env.CONNECTOR_ORG });
+    let said = await callFn(name, input, {
+      org: org ?? env.CONNECTOR_ORG,
+      settings: { env }
+    });
     if (
       name === "undo_last_change" &&
       !said.ok &&
@@ -134,8 +137,9 @@ async function main(
     const lines = toolResult(said).content.map((part) => part.text);
     if (said.ok && input.as_csv) {
       // The file stays a file: only the CSV on standard output, the rest beside it.
-      out.write(`${lines[0]}\n`);
-      if (lines.length > 1) err.write(`${lines.slice(1).join("\n")}\n`);
+      const [csv] = lines.splice(said.about ? 1 : 0, 1);
+      out.write(`${csv}\n`);
+      if (lines.length) err.write(`${lines.join("\n")}\n`);
     } else (said.ok ? out : err).write(`${lines.join("\n")}\n`);
     if (!said.ok) return EXIT.refused;
     return said.asksFirst ? EXIT.asksFirst : EXIT.done;

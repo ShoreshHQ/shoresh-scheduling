@@ -2,11 +2,16 @@
  * Shoresh's Worker. Every request goes through `respond`: a genuine Access sign-in, then a person
  * Shoresh knows, then a role that may do what the address does. Nothing is answered before that.
  *
- * It answers only on the computer it runs on: `RUNS_ON` below, and README.md, "It can't go online
- * by accident".
+ * It answers only where it was told it runs, on this computer or put online by the deploy script:
+ * `RUNS_ON` below, and README.md, "It can't go online by accident".
  */
 import { insideBase } from "./base-path.ts";
-import { theCamp, type Camp, type SetupAction } from "../storage/camp.ts";
+import {
+  theCamp,
+  theWayBack,
+  type Camp,
+  type SetupAction
+} from "../storage/camp.ts";
 import type { Ask } from "../access/keys.ts";
 import { logFailure } from "../log.ts";
 import { fromOwnPage } from "../access/own-page.ts";
@@ -18,6 +23,7 @@ import {
   type People,
   type Person
 } from "../access/people.ts";
+import { goBack, type Back } from "./go-back.ts";
 import { answerRecords } from "./records-door.ts";
 import { answer, refusal, refusalInWords, unexplained } from "./replies.ts";
 import { rightsOf, type Action } from "../access/roles.ts";
@@ -39,7 +45,11 @@ interface Route {
     request: Request,
     /** From the checked sign-in, never from the request. */
     person: Person,
-    kept: { readonly people: People; readonly camp: DurableObjectStub<Camp> }
+    kept: {
+      readonly people: People;
+      readonly camp: DurableObjectStub<Camp>;
+      readonly back: Back;
+    }
   ) => Response | Promise<Response>;
 }
 
@@ -79,6 +89,37 @@ export const ROUTES: Routes = new Map<string, Route>([
       needs: "changeCamp",
       reply: (request, person, { camp }) =>
         answerRecords(request, (text) => camp.save(text, person))
+    }
+  ],
+  [
+    // The whole camp: a POST, though it changes nothing, as `/records/read` is.
+    "/camp/read",
+    {
+      method: "POST",
+      needs: "seeCamp",
+      reply: (request, _person, { camp }) =>
+        answerRecords(request, async (text) => {
+          using streamed = await camp.readWhole(text);
+          return await streamed.text();
+        })
+    }
+  ],
+  [
+    "/camp/save",
+    {
+      method: "POST",
+      needs: "changeCamp",
+      reply: (request, person, { camp }) =>
+        answerRecords(request, (text) => camp.saveWhole(text, person))
+    }
+  ],
+  [
+    // The owner alone, and only when turned on: ./go-back.ts says both.
+    "/camp/go-back",
+    {
+      method: "POST",
+      needs: "choosePeople",
+      reply: (request, person, { back }) => goBack(request, person, back)
     }
   ],
   ["/setup/read", setupRoute("read", "seeCamp")],
@@ -124,7 +165,7 @@ async function respond<E extends Env>(
   place: Place<E>,
   signIn: SignIn
 ): Promise<Response> {
-  if (env.RUNS_ON !== "this computer") {
+  if (env.RUNS_ON !== "this computer" && env.RUNS_ON !== "cloudflare") {
     return refusal(503, "notOnlineYet");
   }
   const settings = settingsOf(env);
@@ -188,7 +229,14 @@ async function respond<E extends Env>(
   }
   return route.reply(request, person, {
     people: withOwner(settings.owner, listed),
-    camp
+    camp,
+    back: {
+      setting: env.GO_BACK,
+      owner: settings.owner,
+      now: () => place.now(request),
+      camp: () => theCamp(env),
+      ways: () => theWayBack(env)
+    }
   });
 }
 

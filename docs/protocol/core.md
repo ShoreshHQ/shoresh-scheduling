@@ -410,7 +410,8 @@ These never bend for Shoresh.
   versions.test.js), weekEditor (saveQueue.test.js, specialDays.test.js),
   specialSchedule, learned, copySeason, listImport,
   choicesImport, weekChecks, campLabels; cloudflare/test/web.test.ts, open-week.test.ts and by-hand.test.ts "… (CORE-6.25)" (the
-  Worker's own week screen); the exception: cloudflare/test/page.test.ts "no answer to the save … Save Again settles it (CORE-6.25)".
+  one-week page the open trial builds); the exception: cloudflare/test/web-shelf.test.ts, where a camp's own site sends a save
+  that got no answer once more, which the server does once.
 
 ### Nothing overwritten unseen (architecture review 2026-11-30, #4)
 
@@ -617,3 +618,13 @@ These never bend for Shoresh.
   part that does this, `c/pressed`, and tests press as a person does with `press()`
   (`jest/press.js`), which fails when the cursor is on nothing during the work or after it. Tests:
   Jest "CORE-6.43" (`pressed`, `learned`).
+- **CORE-6.44** Every save ends saved, done but not shown, can't tell or refused, and each screen handles all four. A save done but not shown MUST count as done: never said as not saved, never sent
+  again, and the screen read again once. Read, it MUST be a saved one, heard once as a save shown
+  at once is (with the save's own answer when the door gave one); a save that needs its own answer
+  (one that adds a record) and has none, or whose read failed, stays done but not shown, the Done
+  line kept. A save that adds a
+  record and gets no answer MUST NOT be offered again until a read shows it isn't there. Enforced by
+  `c/saveSender` sendSave (it refuses a screen missing an outcome or a fallback). Tests: Jest
+  "CORE-6.44" (`saveSender`, `errors`, `editableTable`; `campSetup` campSetup.test.js and
+  electives.test.js; `campLabels`; `generatedSchedule` generatedSchedule.test.js and
+  lockScreen.test.js; `specialSchedule`; `manualBuild`).

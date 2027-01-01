@@ -8,10 +8,10 @@ import { registerHooks } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { asFile, withElectivesOpen, type Camp } from "../app/camps.ts";
-import type { CampInTab } from "../app/door/camp.ts";
-import type { KeptRow } from "../app/door/kept.ts";
-import type { Shelf } from "../app/door/shelf.ts";
-import { nameOf } from "../app/door/tab.ts";
+import type { CampInTab } from "../app/door/shared/camp.ts";
+import type { KeptRow } from "../app/door/shared/kept.ts";
+import type { Shelf } from "../app/door/shared/shelf.ts";
+import { nameOf } from "../app/door/shared/tab.ts";
 import { replyTo } from "./engine.ts";
 
 export { withElectivesOpen };
@@ -56,17 +56,17 @@ registerHooks({
       : next(url, context)
 });
 const { answerWith, apexCall, isAnswered } =
-  await import("../app/door/calls.ts");
-const door = await import("../app/door/camp.ts");
+  await import("../app/door/shared/calls.ts");
+const door = await import("../app/door/shared/camp.ts");
 /** Said where a test means the season the screens open on. */
 export const OPEN_SEASON = door.OPEN_SEASON;
 const { doorOver, FAMILIES } = await import("../app/door/door.ts");
-const { hereIn } = await import("../app/door/here.ts");
+const { hereIn } = await import("../app/door/shared/here.ts");
 const { rootsSeats } = await import("../app/door/seat-counts.ts");
 const { learned } = await import("../app/door/learned.ts");
 const { FILES } = await import("../app/door/table.ts");
 /**
- * The shelf (door/shelf.ts) as a test's tab has it: one text. It holds each save to its word, that what
+ * The shelf (door/shared/shelf.ts) as a test's tab has it: one text. It holds each save to its word, that what
  * it gives makes all there is; the browser's own is walked in app/test/shelf-walk.test.ts.
  */
 function shelfIn(storage: Storage, where: string): Shelf {
@@ -140,8 +140,20 @@ function shelfIn(storage: Storage, where: string): Shelf {
 
 /** The camp over a shelf of the test's own. */
 export const campOver = (file: string, shelf: Shelf): CampInTab =>
-  door.campInThisTab(file, shelf, (request) =>
+  door.campInThisTab({ kind: "preview", file }, shelf, (request) =>
     Promise.resolve(replyTo(request))
+  );
+/** A camp of its own over a shelf of the test's own. */
+export const ownCampOver = (shelf: Shelf): CampInTab =>
+  door.campInThisTab({ kind: "own" }, shelf, (request) =>
+    Promise.resolve(replyTo(request))
+  );
+/** A camp of its own in a tab; opening again is a reload. */
+export const ownCampInThisTab = (storage: Storage): CampInTab =>
+  door.campInThisTab(
+    { kind: "own" },
+    shelfIn(storage, "app-kept own"),
+    (request) => Promise.resolve(replyTo(request))
   );
 
 /** The camp in a tab, over the core itself unless the test gives another. */
@@ -150,7 +162,11 @@ export const campInThisTab = (
   storage: Storage,
   askCore = (request: string) => Promise.resolve(replyTo(request))
 ): ReturnType<typeof door.campInThisTab> =>
-  door.campInThisTab(file, shelfIn(storage, `app-kept ${file}`), askCore);
+  door.campInThisTab(
+    { kind: "preview", file },
+    shelfIn(storage, `app-kept ${file}`),
+    askCore
+  );
 /** A camp opened in a tab, and every family of the door answering over it, as a screen's page opens it. */
 export const openCamp = (
   file: string,
@@ -168,7 +184,11 @@ export const campKeptAs = (
   storage: Storage,
   askCore = (request: string) => Promise.resolve(replyTo(request))
 ): ReturnType<typeof door.campInThisTab> =>
-  door.campInThisTab(file, shelfIn(storage, nameOf(key)), askCore);
+  door.campInThisTab(
+    { kind: "preview", file },
+    shelfIn(storage, nameOf(key)),
+    askCore
+  );
 export { answerWith, doorOver, FAMILIES, FILES, hereIn, learned, rootsSeats };
 
 /** Once all kept so far is written; else it refuses, as the door does. */

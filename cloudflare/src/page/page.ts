@@ -9,14 +9,27 @@ import { HEADERS, NOTHING_ELSE, POLICY } from "./policy.ts";
 
 const { files, refusal } = unpack(built);
 
-/** The page's addresses, each with its reply. */
+/** A page is a folder's address: its own links are looked for inside it. */
+const isPage = (address: string): boolean => address.endsWith("/");
+
+/** The page's addresses, each with its reply; a page's without its last / goes to the one with it. */
 export const PAGE_FILES: ReadonlyMap<string, (request: Request) => Response> =
-  new Map(files.map((file) => [file.address, replyWith(file)]));
+  new Map(
+    files.flatMap((file): [string, (request: Request) => Response][] => {
+      const reply = replyWith(file);
+      return isPage(file.address) && file.address !== "/"
+        ? [
+            [file.address.slice(0, -1), reply],
+            [file.address, reply]
+          ]
+        : [[file.address, reply]];
+    })
+  );
 
 function replyWith(file: PageFile): (request: Request) => Response {
   return (request) => {
     const { pathname, search } = new URL(request.url);
-    if (file.address === "/" && !pathname.endsWith("/")) {
+    if (isPage(file.address) && !pathname.endsWith("/")) {
       // At /try the page's own files would be looked for beside it, not inside it.
       return new Response(null, {
         status: 302,
@@ -31,10 +44,10 @@ function replyWith(file: PageFile): (request: Request) => Response {
       ...HEADERS,
       "content-security-policy": POLICY,
       "content-type": file.type,
-      // The page itself is never kept, so Back can't show a camp's week after signing out. Its
+      // A page itself is never kept, so Back can't show a camp's week after signing out. Its
       // files, which say nothing of any camp, are kept but asked about each time: sign-in is
       // checked, and an update is seen at once.
-      "cache-control": file.address === "/" ? "no-store" : "private, no-cache",
+      "cache-control": isPage(file.address) ? "no-store" : "private, no-cache",
       etag: file.etag
     };
     // Cloudflare marks the tag weak when it compresses the answer on its way.

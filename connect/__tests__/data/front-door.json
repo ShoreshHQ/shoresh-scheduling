@@ -1,0 +1,356 @@
+{
+  "list_seasons": [
+    "connect.test.js",
+    "API-1.168: every request has a time limit; past it sf is stopped and the person hears Salesforce didn't answer, so whether it was done can't be told"
+  ],
+  "create_camp": ["connect.test.js", "aCampIsMadeByItsName"],
+  "create_season": ["connect.test.js", "aSeasonIsMadeWithItsDates"],
+  "delete_season": ["connect.test.js", "aSeasonIsDeletedOnlyOnTheYes"],
+  "archive_season": ["connect.test.js", "aSeasonIsArchivedAndBroughtBack"],
+  "bring_back_season": ["connect.test.js", "aSeasonIsArchivedAndBroughtBack"],
+  "read_final_elective_seats": [
+    "connect.test.js",
+    "theFinalElectiveSeatsAreRead"
+  ],
+  "change_schedule_cell": [
+    "connect.test.js",
+    "draftNamesSameNamedGroupsAsItsScreen: two groups of one name are named with their divisions, are asked for by those names, and a cell edit finds them so"
+  ],
+  "move_cell": [
+    "connect.test.js",
+    "manualBuildAsItsScreen: on a Manual Build week, read_week_checks measures the draft as its week editor does, and move_cell works the edit out with the editor's own module and sends it without locks"
+  ],
+  "change_cell_length": [
+    "connect.test.js",
+    "severalCellsAsTheGridDoes: move_cell, take_out_cell and copy_cells work the edit out with the week editor's own module and send its runs and words to their own addresses"
+  ],
+  "take_out_cell": [
+    "connect.test.js",
+    "severalCellsAsTheGridDoes: move_cell, take_out_cell and copy_cells work the edit out with the week editor's own module and send its runs and words to their own addresses"
+  ],
+  "copy_cells": [
+    "connect.test.js",
+    "severalCellsAsTheGridDoes: move_cell, take_out_cell and copy_cells work the edit out with the week editor's own module and send its runs and words to their own addresses"
+  ],
+  "rainy_day": [
+    "connect.test.js",
+    "rainyDayAsTheScreensEditor: rainy_day works the day out with the week editor's own rainy day and sends its runs, marks, words and the day's marks as read"
+  ],
+  "build_week": [
+    "connect.test.js",
+    "buildsHereSavesThere: build_week reads what Generate reads, builds the week on this computer and saves it through the screen's save"
+  ],
+  "try_another_option": [
+    "connect.test.js",
+    "theBuildMenuBuildsHereSavesThere: each action asks the screen's Build menu and saves through build_week"
+  ],
+  "bring_back_option": [
+    "connect.test.js",
+    "theBuildMenuBuildsHereSavesThere: each action asks the screen's Build menu and saves through build_week"
+  ],
+  "fill_open_cells": [
+    "connect.test.js",
+    "theBuildMenuBuildsHereSavesThere: each action asks the screen's Build menu and saves through build_week"
+  ],
+  "start_over_week": [
+    "connect.test.js",
+    "theBuildMenuBuildsHereSavesThere: each action asks the screen's Build menu and saves through build_week"
+  ],
+  "read_electives_list": [
+    "connect.test.js",
+    "offeringsReadAndSaveThroughTheList: reads with its module and says the row's mark"
+  ],
+  "change_elective": [
+    "connect.test.js",
+    "offeringsReadAndSaveThroughTheList: reads with its module and says the row's mark"
+  ],
+  "delete_elective": ["connect.test.js", "anElectiveIsDeletedOnlyOnTheYes"],
+  "read_linked_choices": [
+    "connect.test.js",
+    "linkedChoicesReadAndSaveThroughTheEditor: reads with its module, proposes its name and says its marks"
+  ],
+  "make_linked_choice": [
+    "connect.test.js",
+    "linkedChoicesReadAndSaveThroughTheEditor: reads with its module, proposes its name and says its marks"
+  ],
+  "delete_linked_choice": [
+    "connect.test.js",
+    "aLinkedChoiceIsDeletedOnlyOnTheYes"
+  ],
+  "read_week_draft": [
+    "connect.test.js",
+    "draftDaysNotReadAreNeverRefused: when no day can be read the answer says so, for any group or day asked for, instead of refusing the group"
+  ],
+  "read_week_checks": [
+    "connect.test.js",
+    "checksHereAcceptThere: read_week_checks reads what the counter reads and answers the counter's words; accept_line keeps only a line it lists, through /v1/accept_line"
+  ],
+  "accept_line": [
+    "connect.test.js",
+    "checksHereAcceptThere: read_week_checks reads what the counter reads and answers the counter's words; accept_line keeps only a line it lists, through /v1/accept_line"
+  ],
+  "start_manual_week": ["connect.test.js", "aWeekIsStartedByHandFromAnother"],
+  "list_versions": [
+    "connect.test.js",
+    "versionsInThePanelsWords: list_versions reads the panel's own list and says each version in the panel's words"
+  ],
+  "save_version": [
+    "connect.test.js",
+    "versionActionsAreThePanels: save, restore, rename and delete send the person's fields to their own addresses and pass on Shoresh's sentence"
+  ],
+  "restore_version": [
+    "connect.test.js",
+    "versionActionsAreThePanels: save, restore, rename and delete send the person's fields to their own addresses and pass on Shoresh's sentence"
+  ],
+  "rename_version": [
+    "connect.test.js",
+    "versionActionsAreThePanels: save, restore, rename and delete send the person's fields to their own addresses and pass on Shoresh's sentence"
+  ],
+  "publish_week": [
+    "connect.test.js",
+    "API-1.168: every request has a time limit; past it sf is stopped and the person hears Salesforce didn't answer, so whether it was done can't be told"
+  ],
+  "unpublish_week": [
+    "connect.test.js",
+    "theSeasonUsedIsSaid: an answer naming its season carries it, and the tool result says it"
+  ],
+  "unlock_cells": [
+    "connect.test.js",
+    "unpublishAndLocksAreTheScreens: unpublish_week, lock_cells and unlock_cells send the person's fields to their own addresses and pass on Shoresh's sentence"
+  ],
+  "read_elective_seats_now": [
+    "connect.test.js",
+    "electiveSeatsAsTheSeatsScreen: the seats are read with their fields in the web address, assigned with the screen's own modules and the seats seen, and a move sends what was seen"
+  ],
+  "assign_elective_seats": [
+    "connect.test.js",
+    "electiveSeatsAsTheSeatsScreen: the seats are read with their fields in the web address, assigned with the screen's own modules and the seats seen, and a move sends what was seen"
+  ],
+  "move_elective_seat": [
+    "connect.test.js",
+    "electiveSeatsAsTheSeatsScreen: the seats are read with their fields in the web address, assigned with the screen's own modules and the seats seen, and a move sends what was seen"
+  ],
+  "lock_elective_seat": [
+    "connect.test.js",
+    "restOfElectiveSeatsWithWhatWasSeen: a lock, a new version and the Clear send what was seen, the Clear's picture is read with the season in the web address, and the Clear asks first through Shoresh alone"
+  ],
+  "change_seats": [
+    "connect.test.js",
+    "restOfElectiveSeatsWithWhatWasSeen: a lock, a new version and the Clear send what was seen, the Clear's picture is read with the season in the web address, and the Clear asks first through Shoresh alone"
+  ],
+  "read_electives_to_clear": [
+    "connect.test.js",
+    "restOfElectiveSeatsWithWhatWasSeen: a lock, a new version and the Clear send what was seen, the Clear's picture is read with the season in the web address, and the Clear asks first through Shoresh alone"
+  ],
+  "rename_in_setup": [
+    "connect.test.js",
+    "setupRecordsAsCampSetup: renaming and deleting a setup record send its kind, name and program to their own web address, with no week"
+  ],
+  "read_delete_question": [
+    "connect.test.js",
+    "askBeforeDeleteAsCampSetup: Camp Setup's question before a delete is read from the delete's own web address, by name"
+  ],
+  "read_from_setup": [
+    "connect.test.js",
+    "setupFieldsAsCampSetup: changing a setup record's fields and adding one send kind, name, program and fields to their own web address, with no week"
+  ],
+  "read_activity_details": [
+    "connect.test.js",
+    "activityRulesAndWeeksAsCampSetup: an activity's details are read by name in the web address and changed with what was seen; filling in weeks sends the season's dates as seen"
+  ],
+  "change_activity_details": [
+    "connect.test.js",
+    "activityRulesAndWeeksAsCampSetup: an activity's details are read by name in the web address and changed with what was seen; filling in weeks sends the season's dates as seen"
+  ],
+  "fill_in_weeks": [
+    "connect.test.js",
+    "activityRulesAndWeeksAsCampSetup: an activity's details are read by name in the web address and changed with what was seen; filling in weeks sends the season's dates as seen"
+  ],
+  "read_camp_words": [
+    "connect.test.js",
+    "campWordsSeasonAndMergeAsCampSetup: camp words and the season are changed with what was seen, the matching places are read by name in the web address, and a merge asks the person first and sends each place as seen"
+  ],
+  "change_camp_words": [
+    "connect.test.js",
+    "campWordsSeasonAndMergeAsCampSetup: camp words and the season are changed with what was seen, the matching places are read by name in the web address, and a merge asks the person first and sends each place as seen"
+  ],
+  "change_season": [
+    "connect.test.js",
+    "campWordsSeasonAndMergeAsCampSetup: camp words and the season are changed with what was seen, the matching places are read by name in the web address, and a merge asks the person first and sends each place as seen"
+  ],
+  "read_same_locations": [
+    "connect.test.js",
+    "campWordsSeasonAndMergeAsCampSetup: camp words and the season are changed with what was seen, the matching places are read by name in the web address, and a merge asks the person first and sends each place as seen"
+  ],
+  "read_setup_guesses": [
+    "connect.test.js",
+    "guessesReadAndConfirmedWithTheValueSeen: the guesses are read by season in the web address, and Looks right sends the guess's kind, name, field and value as seen"
+  ],
+  "mark_looks_right": [
+    "connect.test.js",
+    "guessesReadAndConfirmedWithTheValueSeen: the guesses are read by season in the web address, and Looks right sends the guess's kind, name, field and value as seen"
+  ],
+  "read_guessed_electives": [
+    "connect.test.js",
+    "guessedReadAndLooksRightWithGuessedSeen: the guessed electives are read by season in the web address, and Looks right sends the activity, its elective set and seen guessed"
+  ],
+  "elective_looks_right": [
+    "connect.test.js",
+    "guessedReadAndLooksRightWithGuessedSeen: the guessed electives are read by season in the web address, and Looks right sends the activity, its elective set and seen guessed"
+  ],
+  "read_season_copy": [
+    "connect.test.js",
+    "copySeasonAndUpdateToMatchWithWhatWasSeen: the copy and the setup changes are read with their fields in the web address, and the copy and the update send what was seen"
+  ],
+  "read_setup_changes": [
+    "connect.test.js",
+    "copySeasonAndUpdateToMatchWithWhatWasSeen: the copy and the setup changes are read with their fields in the web address, and the copy and the update send what was seen"
+  ],
+  "read_special_days": [
+    "connect.test.js",
+    "specialDaysWithWhatWasSeen: special days are read by season in the web address, put on and taken off a day with what the day had as seen, and a replace is asked by Shoresh, never given by the AI"
+  ],
+  "take_special_day_off_day": [
+    "connect.test.js",
+    "specialDaysWithWhatWasSeen: special days are read by season in the web address, put on and taken off a day with what the day had as seen, and a replace is asked by Shoresh, never given by the AI"
+  ],
+  "place_special_event": [
+    "connect.test.js",
+    "specialEventAsTheScreensEditor: place_special_event works the cells out with the week editor's own special events and sends its runs and words"
+  ],
+  "read_special_schedule": [
+    "connect.test.js",
+    "specialSchedulesWithWhatWasSeen: a special schedule is read by name in the web address, a cell needs what it held, a frame change sends the seen and says ask first before taking cells away, and Set it up sends the noted name"
+  ],
+  "set_it_up": [
+    "connect.test.js",
+    "specialSchedulesWithWhatWasSeen: a special schedule is read by name in the web address, a cell needs what it held, a frame change sends the seen and says ask first before taking cells away, and Set it up sends the noted name"
+  ],
+  "import_list": [
+    "connect.test.js",
+    "aSpecialDayListSaysWhatItLeftOut: an AI hears what new special days left out of the regular day, as the screen's summary says it"
+  ],
+  "import_choices": [
+    "connect.test.js",
+    "importChoicesCountsDayOneFromThisCamp: a sheet's Day 1 is this camp's first day, whatever camp was read before"
+  ],
+  "import_last_year": [
+    "connect.test.js",
+    "lastYearAndSpecialFilesAsTheScreens: Import last year reviews with the screen's own steps and saves its own plan only with the seen; a special schedule's file is read with its page's own module"
+  ],
+  "read_last_imports": [
+    "connect.test.js",
+    "importsAsTheScreens: a file is reviewed with the import screen's own modules and saved with its own plan only with the seen, and undo asks first and says the screen's words"
+  ],
+  "read_failed_sends": [
+    "connect.test.js",
+    "failedSendsAsSettings: the failed sends are read with a GET of the season and nothing else"
+  ],
+  "read_learned_answers": [
+    "connect.test.js",
+    "learnedAsTheScreen: What Shoresh has learned is read with one GET and listed with the screen's own modules; each change is sent with what was read as seen, and forgetting tells the AI to ask first"
+  ],
+  "change_learned_answer": [
+    "connect.test.js",
+    "learnedUndoLastsWhileTheConnectorRuns: only a change or forget made while this connector runs can be undone, each once; anything else is nothing to undo, with nothing asked"
+  ],
+  "forget_learned_answer": [
+    "connect.test.js",
+    "forgettingNamesTheLineAsTheScreenDoes: forget_learned_answer's question and answer name the answer by its line on What Shoresh Has Learned, never by what is stored"
+  ],
+  "undo_learned_answer": [
+    "connect.test.js",
+    "learnedUndoLastsWhileTheConnectorRuns: only a change or forget made while this connector runs can be undone, each once; anything else is nothing to undo, with nothing asked"
+  ],
+  "read_group_schedule": [
+    "chat.test.js",
+    "twinsAreNamedWithTheirDivisions: the group schedule's rows, JSON or CSV, name two groups of one name in a program as the screens head them, program by program, the others as they came"
+  ],
+  "read_activity_schedule": [
+    "chat.test.js",
+    "activityTwinsKeepTheCsvGuardAndOddNames: a cell kept as text with a leading ' keeps it, and a name with a comma or a quote is matched whole"
+  ],
+  "undo_last_change": [
+    "screenUndo.test.js",
+    "aCellEditIsUndoneByItsRunsBack: Undo sends the edit's runs back with the locks from before it, through the same save, and then holds nothing"
+  ],
+  "lock_cells": [
+    "screenUndo.test.js",
+    "aLockWithNothingHeldIsOneRequest: and a Lock after Start over ends its Undo, as the screen's"
+  ],
+  "change_special_schedule_cell": [
+    "screenUndo.test.js",
+    "aSpecialCellIsTypedAndUndoneAsItsPage: full length through the page's own editor, its runs back held for that plan; a frame change ends it"
+  ],
+  "download_schedule": [
+    "files.test.js",
+    "aScheduleFileIsTheScreensExcelAndPrintout: the Schedules screen's Excel and Print of the version read, saved as the screen names them"
+  ],
+  "download_special_schedule": [
+    "files.test.js",
+    "aSpecialScheduleFileIsItsPagesDownload: the page's one sheet, named for the item"
+  ],
+  "download_elective_files": [
+    "files.test.js",
+    "anElectiveFileIsTheDownloadMenusFile: each of a final run's files and its rosters on paper, as the menu makes them"
+  ],
+  "download_setup": [
+    "files.test.js",
+    "aSetupFileIsTheScreensListOrWorksheet: Download this list and Download worksheet, as the screens make them, from times as the web address gives them"
+  ],
+  "delete_version": ["connect.test.js", "asksFirst delete_version"],
+  "apply_to_other_weeks": ["connect.test.js", "asksFirst apply_to_other_weeks"],
+  "finalize_electives": ["connect.test.js", "asksFirst finalize_electives"],
+  "clear_electives": ["connect.test.js", "asksFirst clear_electives"],
+  "delete_from_setup": ["connect.test.js", "asksFirst delete_from_setup"],
+  "change_in_setup": ["connect.test.js", "asksFirst change_in_setup"],
+  "add_to_setup": ["connect.test.js", "asksFirst add_to_setup"],
+  "merge_locations": ["connect.test.js", "asksFirst merge_locations"],
+  "copy_season": ["connect.test.js", "asksFirst copy_season"],
+  "update_to_match_setup": [
+    "connect.test.js",
+    "asksFirst update_to_match_setup"
+  ],
+  "put_special_day_on_day": [
+    "connect.test.js",
+    "asksFirst put_special_day_on_day"
+  ],
+  "change_special_schedule_frame": [
+    "connect.test.js",
+    "asksFirst change_special_schedule_frame"
+  ],
+  "read_electives_offered": [
+    "connect.test.js",
+    "electivesOfferedAreReadForTheWeek"
+  ],
+  "change_linked_choice": ["connect.test.js", "aLinkedChoiceIsRenamed"],
+  "read_support_code": ["connect.test.js", "aSupportCodeIsReadForItsDetail"],
+  "run_script": [
+    "script.test.js",
+    "aScriptsCallsReachTheCampAndComeBack: each call is the tool's own request, and what the script prints is what the AI is told"
+  ],
+  "clear_day": [
+    "connect.test.js",
+    "manualBuildAsItsScreen: on a Manual Build week, read_week_checks measures the draft as its week editor does, and move_cell works the edit out with the editor's own module and sends it without locks"
+  ],
+  "clear_week": [
+    "connect.test.js",
+    "manualBuildAsItsScreen: on a Manual Build week, read_week_checks measures the draft as its week editor does, and move_cell works the edit out with the editor's own module and sends it without locks"
+  ],
+  "forget_learned_pattern": [
+    "connect.test.js",
+    "forgetPatternIsAskedInWords: the person's question names the pattern as What Shoresh has learned shows it, never its stored key"
+  ],
+  "import_special_schedule": [
+    "connect.test.js",
+    "lastYearAndSpecialFilesAsTheScreens: Import last year reviews with the screen's own steps and saves its own plan only with the seen; a special schedule's file is read with its page's own module"
+  ],
+  "undo_import": [
+    "connect.test.js",
+    "importsAsTheScreens: a file is reviewed with the import screen's own modules and saved with its own plan only with the seen, and undo asks first and says the screen's words"
+  ],
+  "import_worksheet": [
+    "connect.test.js",
+    "importsAsTheScreens: a file is reviewed with the import screen's own modules and saved with its own plan only with the seen, and undo asks first and says the screen's words"
+  ]
+}

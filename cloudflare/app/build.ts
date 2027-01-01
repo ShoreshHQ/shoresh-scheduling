@@ -38,7 +38,7 @@ import {
   VARIANT
 } from "../build/trial.ts";
 import { appCamps, testCamps, type AppCamp } from "./camps.ts";
-import { STARTS_OVER } from "./door/tab.ts";
+import { STARTS_OVER } from "./door/shared/tab.ts";
 import { ASSETS, BUILD_ID } from "./page/assets.ts";
 import { asText, partsOf } from "./licences.ts";
 
@@ -348,7 +348,7 @@ const typescript: Plugin = {
   name: "typescript",
   resolveId(id, from) {
     if (id === "app/calls") {
-      return path.join(HERE, "door/calls.ts");
+      return path.join(HERE, "door/shared/calls.ts");
     }
     if (id === "app/read-workbook") {
       return path.join(HERE, "page/read-workbook.ts");
@@ -378,6 +378,36 @@ const typescript: Plugin = {
     return id.endsWith(".ts")
       ? (await transform(code, { loader: "ts", target: "es2024" })).code
       : null;
+  }
+};
+
+/** On a camp's own site About doesn't say the camp is made up (words/made-up.ts). */
+const itsOwnCamp: Plugin = {
+  name: "its own camp",
+  resolveId: (id) =>
+    id === "./made-up.ts" ? path.join(HERE, "words/not-made-up.ts") : null
+};
+
+/**
+ * A camp's own page is at its site's front, where a preview camp's page is one folder in: so its files
+ * and the camp's addresses are beside it. One folder up would leave a site that lives under a path.
+ */
+const ASSETS_FILE = path.join(HERE, "page/assets.ts");
+const ONE_FOLDER_UP = "`../v/";
+const fromTheFront: Plugin = {
+  name: "from the front",
+  transform(code, id) {
+    // Salesforce's resources, whose addresses are made as the build runs.
+    if (id.startsWith("\0@salesforce/resourceUrl/")) {
+      return code.replace(ASSETS, `v/${BUILD_ID}/`);
+    }
+    if (id !== ASSETS_FILE) {
+      return null;
+    }
+    if (code.split(ONE_FOLDER_UP).length !== 2) {
+      this.error(`${id} no longer has, once: ${ONE_FOLDER_UP}`);
+    }
+    return code.replace(ONE_FOLDER_UP, "`v/");
   }
 };
 
@@ -435,11 +465,13 @@ function forABrowser(input: string, from: readonly string[]): void {
 
 async function bundled(
   input: string,
-  more: string[] = []
+  more: string[] = [],
+  first: readonly Plugin[] = []
 ): Promise<{ readonly code: string; readonly from: string[] }> {
   const bundle = await rollup({
     input,
     plugins: [
+      ...first,
       typescript,
       salesforce,
       stylesByScript,
@@ -479,12 +511,16 @@ const small = async (code: string): Promise<string> =>
     })
   ).code;
 
-/** `more`: components beside the app's, as `c/…` (the stand-ins' own test has some). */
+/**
+ * `more`: components beside the app's, as `c/…` (the stand-ins' own test has some). `first`: what this
+ * page's build has in place of the others'.
+ */
 export async function script(
   input: string,
-  more: string[] = []
+  more: string[] = [],
+  first: readonly Plugin[] = []
 ): Promise<Script> {
-  const { code: ours, from } = await bundled(input, more);
+  const { code: ours, from } = await bundled(input, more, first);
   for (const todays of [...GIVE_WAY.map((one) => one.todays), ...GONE]) {
     if (from.some((id) => id.startsWith(todays))) {
       throw new Error(`This page still has today's ${todays}.`);
@@ -492,10 +528,10 @@ export async function script(
   }
   // The imitation must be in place before the engine's first line.
   const imitation = engine("@lwc/synthetic-shadow");
-  const first = readFileSync(imitation, "utf8")
+  const shadow = readFileSync(imitation, "utf8")
     .replace(/process\.env\.NODE_ENV/g, '"production"')
     .replace(/^export .*$/gm, "");
-  const whole = `(()=>{${first}})();\n${ours}`;
+  const whole = `(()=>{${shadow}})();\n${ours}`;
   return {
     code: `/*! Others' work in this file, and its licences: licences.txt */\n${await small(whole)}`,
     from: [...from, imitation],
@@ -508,7 +544,7 @@ const CHOICE = 'import "../trial/choice.ts"; import "../app/page/first.ts";';
 const WITH_KEPT: Variant = {
   ...VARIANT,
   allowed: new RegExp(
-    `${VARIANT.allowed.source}|${/^app\/(page\/first|door\/(shelf|tab))\.ts$/.source}`
+    `${VARIANT.allowed.source}|${/^app\/(page\/first|door\/shared\/(shelf|tab))\.ts$/.source}`
   )
 };
 
@@ -550,8 +586,11 @@ export function nameOf(
   return hash.digest("hex").slice(0, 12);
 }
 
-/** What every build of the app has the same: the files the camps and their pages are laid beside. */
-export async function everythingButCamps(): Promise<{
+/** The files of the app itself, whichever page opens it: `start` is that page's script (page/). */
+async function appFiles(
+  start: string,
+  first: readonly Plugin[] = []
+): Promise<{
   kept: Map<string, string | Uint8Array>;
   code: string;
 }> {
@@ -561,7 +600,7 @@ export async function everythingButCamps(): Promise<{
     kept.set(name, content);
   };
   const core = coreForPage();
-  const made = await script(path.join(HERE, "page/start.ts"));
+  const made = await script(path.join(HERE, "page", start), [], first);
   const parts = partsOf({
     files: made.from,
     script: made.whole,
@@ -595,15 +634,6 @@ export async function everythingButCamps(): Promise<{
     text(path.join(HERE, "page/page.css")) +
       text(path.join(HERE, "seats/paper.css"))
   );
-  // The choice of camp is the trial's own page, with its own files.
-  put("choice.js", await pageScript(CHOICE, WITH_KEPT));
-  put(
-    "page.css",
-    await pageStyles(
-      text(path.join(HERE, "../trial/trial.css")) +
-        text(path.join(HERE, "page/first.css"))
-    )
-  );
   for (const name of fonts().files) {
     put(name, contents(name));
   }
@@ -630,6 +660,54 @@ export async function everythingButCamps(): Promise<{
     }
   }
   return { kept, code };
+}
+
+/** What every build of the preview has the same: the files the camps and their pages are laid beside. */
+export async function everythingButCamps(): Promise<{
+  kept: Map<string, string | Uint8Array>;
+  code: string;
+}> {
+  const { kept, code } = await appFiles("start.ts");
+  // The choice of camp is the trial's own page, with its own files.
+  kept.set("choice.js", await pageScript(CHOICE, WITH_KEPT));
+  kept.set(
+    "page.css",
+    await pageStyles(
+      text(path.join(HERE, "../trial/trial.css")) +
+        text(path.join(HERE, "page/first.css"))
+    )
+  );
+  return { kept, code };
+}
+
+/** A file's content with the build's name put in, where it carries it. */
+const named = (
+  content: string | Uint8Array,
+  file: string,
+  id: string
+): string | Uint8Array =>
+  typeof content === "string" && (WORDS.test(file) || file.endsWith(".json"))
+    ? content.replaceAll(BUILD_ID, id)
+    : content;
+
+/**
+ * The app on a camp's own site, by its addresses inside the site: its one page at `/`, and in
+ * `/v/<build>/` the files that page asks for. No choice of camps and no made-up camp's file. The
+ * Worker carries these and gives each out only after sign-in (../build/carried.ts).
+ */
+export async function campSite(): Promise<
+  ReadonlyMap<string, string | Uint8Array>
+> {
+  const { kept } = await appFiles("camp-start.ts", [itsOwnCamp, fromTheFront]);
+  const id = nameOf(kept);
+  const page = text(path.join(HERE, "page/camp.html"));
+  return new Map([
+    ["/", named(page, "index.html", id)],
+    ...[...kept].map(([file, content]): [string, string | Uint8Array] => [
+      `/v/${id}/${file.split(path.sep).join("/")}`,
+      named(content, file, id)
+    ])
+  ]);
 }
 
 /**
@@ -661,22 +739,15 @@ export function laidOut(
     choicePage(camps, `v/${BUILD_ID}/`, STARTS_OVER, PREVIEW_MARKER)
   );
   const id = nameOf(kept);
-  const named = (
-    content: string | Uint8Array,
-    file: string
-  ): string | Uint8Array =>
-    typeof content === "string" && (WORDS.test(file) || file.endsWith(".json"))
-      ? content.replaceAll(BUILD_ID, id)
-      : content;
   for (const [file, content] of kept) {
     const to = path.join(out, "v", id, file);
     mkdirSync(path.dirname(to), { recursive: true });
-    writeFileSync(to, named(content, file));
+    writeFileSync(to, named(content, file, id));
   }
   for (const [file, content] of pages) {
     const to = path.join(out, file);
     mkdirSync(path.dirname(to), { recursive: true });
-    writeFileSync(to, named(content, file));
+    writeFileSync(to, named(content, file, id));
   }
   if (hasEmptyPage) {
     writeFileSync(path.join(out, "empty.txt"), "");

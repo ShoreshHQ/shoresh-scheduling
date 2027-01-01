@@ -1,33 +1,25 @@
 /**
  * The seats screen's bar in a real Chrome, in the medium made-up camp: its menus by key (arrows, Escape, the
  * cursor back on the word), closed by a press elsewhere or by another opening, and kept inside the window,
- * from a computer to a phone, with a menu open. (That the bar is one line is electives-walk's.)
+ * from a wide window to the narrowest, with a menu open. (That the bar is one line is electives-walk's.)
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
-import { focused, picture, useChrome } from "./chrome.ts";
+import { focused, picture, useChrome, NARROWEST, type Size } from "./chrome.ts";
+import { menuGo } from "./menu-go.ts";
 
-const DESK = { width: 1440, height: 900 };
-const PHONE = { width: 390, height: 844, touch: true };
+const DESK: Size = { width: 1440, height: 900 };
 const id = (name: string): string => `[data-id="${name}"]:visible`;
 
 async function assigned(page: Page): Promise<void> {
-  const go = async (screen: string): Promise<void> => {
-    // A phone's menu is one row until it is opened.
-    const row = page.getByRole("button", { name: /^Menu/ });
-    if (await row.isVisible()) {
-      await row.tap();
-    }
-    await page.locator(`c-menu [data-screen="${screen}"]`).click();
-  };
   await page.locator('c-roots [data-card="weeks"]').waitFor();
   await page.waitForTimeout(900);
-  await go("generatedSchedule");
+  await menuGo(page, "generatedSchedule");
   await page.locator('[data-id="generate"]').click();
   await page.locator('[data-id="publish-menu"]:visible').waitFor();
   await page.waitForTimeout(900);
-  await go("electiveSeats");
+  await menuGo(page, "electiveSeats");
   await page.locator(id("primary")).click();
   await page
     .locator(id("status"))
@@ -189,7 +181,7 @@ describe("the seats bar, walked", () => {
       assert.ok(await hasCursor(word(page, "primary")), await focused(page));
     }));
 
-  for (const size of [DESK, PHONE]) {
+  for (const size of [DESK, NARROWEST]) {
     it(`keeps Build and the main button's menus inside the window at ${String(size.width)}`, () =>
       chrome.walked(size, async (page) => {
         await assigned(page);
