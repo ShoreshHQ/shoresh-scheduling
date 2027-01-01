@@ -57,6 +57,14 @@ export async function loadWeek(programId, weekId) {
 }
 
 /**
+ * Whether notes were sent with a week (sent) and the week as kept has none (kept: the server's
+ * engineNotes, from its reply or a read again): Why then has no reasons for it (GEN-10.11).
+ */
+export function notesDropped(sent, kept) {
+  return !!sent && !kept;
+}
+
+/**
  * Saves the week the engine built (its result's days) over what was loaded, with what the engine
  * said about it (engineNotes: notesOf of its result; null for Start over, which builds nothing).
  * Resolves to one of
@@ -97,7 +105,7 @@ export async function saveWeek(
     revision: result.revision,
     versionId: result.versionId || null,
     published: result.published || null,
-    notesDropped: !!engineNotes && !result.engineNotes,
+    notesDropped: notesDropped(engineNotes, result.engineNotes),
     // The week to go on with: what was built, at the new revision, with the locks the server
     // kept (none after Start over), replaced together.
     loaded: {

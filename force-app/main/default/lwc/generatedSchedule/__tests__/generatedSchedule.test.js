@@ -537,6 +537,43 @@ describe("c-generated-schedule", () => {
       ).toEqual(asSent(sent(1)));
     });
 
+    it("CORE-6.44: a rebuild kept whose read again has none of the notes sent says so, as a saved one does", async () => {
+      const spec = {
+        ...SMALL,
+        activities: [{ name: "Hike", min: 0, max: 5, atOnce: 2, length: 2 }]
+      };
+      const blankAtOnce = (inputs) => {
+        const atOnce = Object.keys(inputs.activities[0]).find((k) =>
+          /GroupsAtOnce__c$/.test(k)
+        );
+        inputs.activities = inputs.activities.map((a) => ({
+          ...a,
+          [atOnce]: null
+        }));
+        return inputs;
+      };
+      const element = await render(blankAtOnce({ ...camp(spec), ...ids }));
+      saveWeekOnServer.mockImplementationOnce(keeping(savedAnswer()));
+      q(element, '[data-id="generate"]').click();
+      await settle(element);
+      saveWeekOnServer.mockRejectedValueOnce({
+        doneUnshown: true,
+        cause: { body: { message: "Disconnected or Canceled" } },
+        answer: { versionId: "v9" }
+      });
+      getInputs.mockResolvedValueOnce(blankAtOnce(reloaded(spec, null)));
+      action(element, "Rebuild").click();
+      await settle(element);
+      await until(
+        () =>
+          q(element, '[data-id="notice"]').textContent ===
+          "Week 1 was saved without the reasons for how it was built."
+      );
+      expect(q(element, '[data-id="notice"]').textContent).toBe(
+        "Week 1 was saved without the reasons for how it was built."
+      );
+    });
+
     it("notes the server dropped: the Why list is the one a reload shows, and the quiet line says so", async () => {
       // Hike's groups at once is blank: a note only the engine makes.
       const spec = {
@@ -1305,6 +1342,57 @@ describe("c-generated-schedule", () => {
     expect(told).toHaveLength(1);
     expect(q(element, '[data-id="build-error"]')).toBeNull();
     expect(q(element, '[data-id="announce"]').textContent).toMatch(/placed/);
+  });
+
+  it("CORE-6.44: a rebuild kept with only its version in the answer offers Undo, the rest taken from the read again", async () => {
+    const element = await render();
+    await generate(element);
+    saveWeekOnServer.mockRejectedValueOnce({
+      doneUnshown: true,
+      cause: { body: { message: "Disconnected or Canceled" } },
+      answer: { versionId: "v9" }
+    });
+    action(element, "Rebuild").click();
+    await settle(element);
+    expect(q(element, '[data-id="build-error"]')).toBeNull();
+    expect(q(element, '[data-id="started-over"]').textContent).toContain(
+      "Rebuilt Week 1"
+    );
+  });
+
+  [
+    ["Rebuild", "Rebuilt Week 1"],
+    ["StartOver", "Started Week 1 over"]
+  ].forEach(([name, line]) =>
+    it(`CORE-6.44: a ${name} kept goes on from the read again, not the answer's own revision: Undo still offered`, async () => {
+      const element = await render();
+      await generate(element);
+      saveWeekOnServer.mockRejectedValueOnce({
+        doneUnshown: true,
+        cause: { body: { message: "Disconnected or Canceled" } },
+        answer: { scheduleId: "a0Xstale", revision: "stale", versionId: "v9" }
+      });
+      action(element, name).click();
+      await settle(element);
+      expect(q(element, '[data-id="build-error"]')).toBeNull();
+      expect(q(element, '[data-id="started-over"]').textContent).toContain(
+        line
+      );
+    })
+  );
+
+  it("CORE-6.44: a Try another kept with a version in its answer offers no Undo: only Rebuild and Start over do", async () => {
+    const element = await render();
+    await generate(element);
+    saveWeekOnServer.mockRejectedValueOnce({
+      doneUnshown: true,
+      cause: { body: { message: "Disconnected or Canceled" } },
+      answer: { scheduleId: SCHEDULE, revision: "r2", versionId: "v9" }
+    });
+    action(element, "TryAnother").click();
+    await settle(element);
+    expect(q(element, '[data-id="build-error"]')).toBeNull();
+    expect(q(element, '[data-id="started-over"]')).toBeNull();
   });
 
   it("CORE-6.44: a rebuild kept with no answer of its own keeps the Done line, so no Undo is taken as offered", async () => {

@@ -15,6 +15,7 @@ import {
   removeAddedActivity,
   builtWeekOf,
   loadWeek,
+  notesDropped,
   saveEdits,
   saveWeek,
   setLocks
@@ -1016,7 +1017,8 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
         {
           whenDone: () => this.tellSchedulesChanged(!loaded.scheduleId, week),
           // Rebuild and Start over offer Undo from their own reply: with none, Done but not shown.
-          needsAnswer: UNDOABLE.has(action)
+          needsAnswer: UNDOABLE.has(action),
+          notesSent: built ? built.notes : null
         }
       );
       if (!saved) {
@@ -1402,7 +1404,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     send,
     notDone,
     ticket,
-    { whenDone = () => {}, needsAnswer = false } = {}
+    { whenDone = () => {}, needsAnswer = false, notesSent = null } = {}
   ) {
     let answer = null;
     // The week as read again after a kept save: what the screen goes on from, never the raw reply.
@@ -1442,8 +1444,12 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
           }
           reread = {
             status: SAVED,
+            scheduleId: this.loaded.scheduleId,
+            revision: this.loaded.revision,
             loaded: this.loaded,
             published: this.publishState,
+            // As saveWeek says it: notes sent, and the week as kept has none.
+            notesDropped: notesDropped(notesSent, this.loaded.engineNotes),
             reread: this.loadTicket
           };
           return reread;
@@ -1459,16 +1465,11 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
       },
       {
         saved: (result) => {
-          // Read again: the week as read, with what only the save's own reply holds (its version
-          // for Undo, notes it couldn't keep).
+          // Read again: the week as read, with only what the save's own reply alone holds: the
+          // version kept first, for Undo.
           answer =
             reread && result !== reread
-              ? {
-                  ...reread,
-                  versionId: result && result.versionId,
-                  revision: result && result.revision,
-                  notesDropped: result && result.notesDropped
-                }
+              ? { ...reread, versionId: (result && result.versionId) || null }
               : result;
         },
         doneUnshown: async ({ error, read }) => {
