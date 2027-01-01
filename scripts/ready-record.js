@@ -122,6 +122,7 @@ const PARTS = {
       "cloudflare-checks": {
         name: "Cloudflare, types, lint and what a week costs",
         steps: {
+          [PINNED_RUST]: null,
           [REPO_PACKAGES]: null,
           "Strict TypeScript": "cloudflare types",
           "Strict lint, every warning an error": "cloudflare lint",

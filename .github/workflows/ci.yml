@@ -286,7 +286,10 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
-          git fetch --no-tags --unshallow origin "$GITHUB_SHA"
+          # The steps above cut the history short; a whole one refuses to be made whole.
+          if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+            git fetch --no-tags --unshallow origin "$GITHUB_SHA"
+          fi
           node scripts/stops-recurrence.js "$GITHUB_SHA^1"
       - name: No Apex test expects words the rulebook has changed
         # scripts/old-words.js (#932): found here in seconds, not in a batch's hour of Apex tests.

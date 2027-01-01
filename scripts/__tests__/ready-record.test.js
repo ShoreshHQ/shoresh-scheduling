@@ -595,7 +595,7 @@ describe("CI-15: ready does here what the jobs it stands in for do", () => {
 describe("CI-15: a step that changes what it runs is noticed", () => {
   // Only names are listed, so a step could keep its name and do more. When this fails: make
   // ready.js do what the changed step now does (or move the job to STAYS), then put the new value.
-  const SEEN = "70cdb40e0bd2e2a0";
+  const SEEN = "a57e28e1e6c776d5";
 
   it("holds the covered steps, and the scripts they call, as last compared with ready.js", () => {
     const steps = covered.map(([, file, id]) => {
