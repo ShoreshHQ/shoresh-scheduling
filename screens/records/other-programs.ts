@@ -5,17 +5,10 @@
  */
 import type { Answer } from "./failure.ts";
 import type { CampWeek, Day } from "./records.ts";
-import {
-  SET_TIME_KINDS,
-  setTimesForCore,
-  type SetTimesOf
-} from "./set-times-for-core.ts";
+import { setTimesForCore, type SetTimesOf } from "./set-times-for-core.ts";
 import type { SeasonSetup } from "./setup.ts";
 
 export type OtherProgramUse = CampWeek["otherPrograms"][number];
-
-/** What of a season the question is made of. */
-export const OTHER_PROGRAM_KINDS = [...SET_TIME_KINDS, "activities"] as const;
 
 /** Another program's published schedule of the same week. */
 export interface PublishedWeek {
