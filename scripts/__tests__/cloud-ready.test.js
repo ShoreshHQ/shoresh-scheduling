@@ -53,7 +53,9 @@ const args = process.argv.slice(2);
 fs.appendFileSync(${JSON.stringify(calls)}, "npm " + args.join(" ") + " @" + require("path").basename(process.cwd()) + "\\n");
 const [mode] = (process.env.STATE || "pass").split(":");
 if (mode === "no-install" && args[0] === "ci") process.exit(1);
-if (args.join(" ") !== "run ready") process.exit(0);
+if (args[0] !== "run" || args[1] !== "ready") process.exit(0);
+const body = args[args.indexOf("--pr-body") + 1];
+if (args.includes("--pr-body")) fs.writeFileSync(${JSON.stringify(calls + ".body")}, fs.readFileSync(body));
 const git = (...a) => execFileSync("git", a, { encoding: "utf8" }).trim();
 if (mode === "hang") setInterval(() => {}, 1000);
 else {
@@ -159,6 +161,27 @@ describe("CI-15: the cloud machine's run", () => {
     expect(git("ls-tree", "--name-only", "FETCH_HEAD")).toBe("pass.json");
     expect(git("rev-list", "--count", "FETCH_HEAD")).toBe("1");
     expect(JSON.parse(git("show", "FETCH_HEAD:pass.json")).commit).toBe(sha);
+  });
+
+  it("hands ready the pull request's text sent with the commit", () => {
+    const text = "Title\n\nA line, `$(no)` \u00e9\n";
+    fs.writeFileSync(path.join(root, "body"), text);
+    const blob = git("hash-object", "-w", path.join(root, "body"));
+    const tree = run("bash", [
+      "-c",
+      `printf '100644 blob ${blob}\\tpr-body.md\\n' | git mktree`
+    ]).stdout.trim();
+    const made = git("commit-tree", tree, "-m", "text");
+    const name = branch().replace("check", "text");
+    git("push", "-q", "origin", `${made}:refs/heads/${name}`);
+    expect(ran().status).toBe(0);
+    expect(fs.readFileSync(`${calls}.body`, "utf8")).toBe(text);
+    expect(called().join()).toContain("npm run ready -- --pr-body");
+    // A later run with no text sent gives ready none.
+    git("push", "-q", "origin", `:refs/heads/${name}`);
+    fs.rmSync(calls);
+    expect(ran().status).toBe(0);
+    expect(called()).toContain("npm run ready @work");
   });
 
   it("a failed run pushes nothing and says what failed", () => {

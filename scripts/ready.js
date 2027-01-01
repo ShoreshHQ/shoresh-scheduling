@@ -17,7 +17,7 @@
  *   npm run ready -- --piece           a piece's quick run on this Mac: no weekly cost, only the
  *                                      Worker tests that name what changed; records no pass
  *   npm run ready -- --plan            only list it
- *   npm run ready -- --pr-body <file>  the pull request's text, for the old-name allowlist guard
+ *   npm run ready -- --pr-body <file>  the pull request's text, for the checks that read it
  *   npm run ready -- --push            pushes this branch with its record, so GitHub runs only what
  *                                      this computer didn't (--publish: the record alone)
  *   npm run ready -- --to-cloud        sends this commit to the cloud machine to be checked there;
@@ -1259,11 +1259,18 @@ async function main(argv, root, make = context, work = pieces) {
     return 2;
   }
   if (argv.some((arg) => PUBLISHING.includes(arg))) {
-    if (argv.length > 1) {
-      console.log(`Not done: ${PUBLISHING.join(", ")} each go alone.`);
+    const at = argv.indexOf("--pr-body");
+    const bodyFile = at >= 0 ? argv[at + 1] : "";
+    const rest = at >= 0 ? argv.toSpliced(at, 2) : argv;
+    if (rest.length > 1 || bodyFile === undefined) {
+      console.log(
+        `Not done: ${PUBLISHING.join(", ")} each go alone, but for --pr-body <file>.`
+      );
       return 2;
     }
-    return require("./ready-publish").main(argv[0], root, {
+    return require("./ready-publish").main(rest[0], root, {
+      bodyFile,
+      pieces,
       version: VERSION,
       versionOf,
       recordDir: recordDir(root)

@@ -479,3 +479,95 @@ describe("CI-15: taking the cloud machine's pass", () => {
     expect(tool("--to-cloud", "--only", "jest").stdout).toMatch(/alone/);
   });
 });
+
+// CI-15: some checks read the pull request's text. They are ready's own, run on main's copy of each
+// guard; here one stand-in guard wants a line whenever the tree holds `needs-text`.
+describe("CI-15: the pull request's text", () => {
+  const GUARD = "scripts/old-name-allowlist-guard.js";
+  const needsText = () => {
+    git("switch", "-q", "main");
+    fs.mkdirSync(path.join(work, "scripts"), { recursive: true });
+    fs.writeFileSync(
+      path.join(work, GUARD),
+      `const fs = require("fs");
+       if (fs.existsSync("needs-text") && !/SAID/.test(process.env.PR_BODY)) process.exit(1);`
+    );
+    git("add", "-A");
+    git("commit", "-qm", "guard");
+    git("push", "-q", "origin", "main");
+    git("switch", "-q", "batch/x");
+    git("merge", "-q", "--no-edit", "main");
+    commit("needs-text");
+  };
+  const text = (body) => {
+    const file = path.join(root, "body.md");
+    fs.writeFileSync(file, body);
+    return ["--pr-body", file];
+  };
+  const NEEDED = "Title\n\nSAID: yes, `$(no)` \u00e9\n";
+
+  it.each([
+    ["none", () => []],
+    ["one without the line", () => text("Title\n")]
+  ])(
+    "--to-cloud sends nothing when a check needs it and gets %s",
+    (n, more) => {
+      needsText();
+      expect(tool("--to-cloud", ...more()).status).toBe(2);
+      expect(wips()).toEqual([]);
+    }
+  );
+
+  it("travels on a branch of its own, the tested commit unchanged", () => {
+    needsText();
+    const sha = git("rev-parse", "HEAD");
+    expect(tool("--to-cloud", ...text(NEEDED)).status).toBe(0);
+    expect(wips().sort()).toEqual([
+      `refs/heads/wip/check-${HEX()}`,
+      `refs/heads/wip/text-${HEX()}`
+    ]);
+    expect(remote()[`refs/heads/wip/check-${HEX()}`]).toBe(sha);
+    git("fetch", "-q", "origin", `wip/text-${HEX()}`);
+    expect(git("ls-tree", "--name-only", "FETCH_HEAD")).toBe("pr-body.md");
+    expect(run("git", ["show", "FETCH_HEAD:pr-body.md"]).stdout).toBe(NEEDED);
+  });
+
+  it("an earlier run's text doesn't stay for one sent without", () => {
+    expect(tool("--to-cloud", ...text(NEEDED)).status).toBe(0);
+    expect(tool("--to-cloud").status).toBe(0);
+    expect(wips()).toEqual([`refs/heads/wip/check-${HEX()}`]);
+  });
+
+  it("goes with an earlier try's branches", () => {
+    expect(tool("--to-cloud", ...text(NEEDED)).status).toBe(0);
+    commit("c");
+    expect(tool("--to-cloud").status).toBe(0);
+    expect(wips()).toEqual([`refs/heads/wip/check-${HEX()}`]);
+  });
+
+  it("--from-cloud takes no pass under a text a check refuses, and deletes the text's branch", () => {
+    needsText();
+    expect(tool("--to-cloud", ...text(NEEDED)).status).toBe(0);
+    cloudPass();
+    expect(tool("--from-cloud", ...text("Title\n")).status).toBe(2);
+    expect(fs.existsSync(kept())).toBe(false);
+    expect(tool("--from-cloud", ...text(NEEDED)).status).toBe(0);
+    expect(wips()).toEqual([]);
+  });
+
+  it("--push reads it again: none, or one without the line, pushes nothing", () => {
+    needsText();
+    passes();
+    for (const more of [[], text("Title\n")])
+      expect(tool("--push", ...more).status).toBe(2);
+    expect(events()).toEqual([]);
+    expect(Object.keys(remote())).toEqual(["HEAD", "refs/heads/main"]);
+    expect(tool("--push", ...text(NEEDED)).status).toBe(0);
+    expect(remote()["refs/heads/batch/x"]).toBe(git("rev-parse", "HEAD"));
+  });
+
+  it("--pr-body with no file is refused", () => {
+    expect(tool("--to-cloud", "--pr-body").status).toBe(2);
+    expect(wips()).toEqual([]);
+  });
+});

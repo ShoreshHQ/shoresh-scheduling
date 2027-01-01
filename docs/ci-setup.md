@@ -239,7 +239,8 @@ can write here could set a false status by hand, as they could edit a workflow; 
 there (Linux) and, only on a full pass, pushes its record to `wip/pass-<12>`; `npm run ready --
 --from-cloud` keeps that record as this Mac's own, if it is of HEAD's files, today's main and this
 `ready`, and deletes both branches. `--push` then works as ever; GitHub runs the Mac jobs, which
-Linux can't claim. Anyone who can write here could forge that branch, as they could set the status.
+Linux can't claim. The checks that read the pull request's text run on the Mac, in seconds, before
+`--to-cloud` and `--push` (give `--pr-body <file>` when one asks); `--to-cloud` sends it along. Anyone who can write here could forge that branch, as they could set the status.
 
 **A new commit on a batch (CI-14).** The test org run takes over an hour, so `ci-org.yml` doesn't
 repeat it when it couldn't say anything new: an earlier run of the same pull request deployed and

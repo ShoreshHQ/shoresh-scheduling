@@ -15,15 +15,79 @@
  *   npm run ready -- --from-cloud  takes its pass from wip/pass-<12>, keeps it where a local pass
  *                                  is kept, and deletes both branches
  *
+ * Some checks read the pull request's text (--pr-body <file>). --to-cloud, --push and --publish
+ * run them here first, in seconds, and refuse if one fails; --from-cloud does when given the text.
+ * --to-cloud sends it on wip/text-<12>, for the cloud's ready.
+ *
  * Anyone who can write here could make that pass by hand, as they could set the status. It is read
  * as data: nothing in it is run, or becomes a path or a git argument.
  */
-const { execFileSync } = require("child_process");
+const { execFileSync, spawnSync } = require("child_process");
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const record = require("./ready-record");
 
-const CLOUD = { check: "wip/check-", pass: "wip/pass-", file: "pass.json" };
+const CLOUD = {
+  check: "wip/check-",
+  pass: "wip/pass-",
+  file: "pass.json",
+  text: "wip/text-",
+  body: "pr-body.md"
+};
+
+/** A commit, with no parent, holding only `file` as `name`. */
+function holding(root, file, name, message) {
+  const who = { NAME: "Cloud ready", EMAIL: "noreply@anthropic.com" };
+  const env = {
+    ...process.env,
+    GIT_AUTHOR_NAME: who.NAME,
+    GIT_AUTHOR_EMAIL: who.EMAIL,
+    GIT_COMMITTER_NAME: who.NAME,
+    GIT_COMMITTER_EMAIL: who.EMAIL
+  };
+  const git = (args, input) =>
+    execFileSync("git", args, {
+      cwd: root,
+      env,
+      input,
+      encoding: "utf8",
+      stdio: ["pipe", "pipe", "pipe"]
+    }).trim();
+  const blob = git(["hash-object", "-w", file]);
+  const tree = git(["mktree"], `100644 blob ${blob}\t${name}\n`);
+  return git(["commit-tree", tree, "-m", message]);
+}
+
+/**
+ * What a check that reads the pull request's text says against this one, or "". The checks are
+ * ready's own: each of its quick pieces whose command is handed the text.
+ */
+function textRefusal(root, { main, prBody, pieces }) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ready-text-"));
+  try {
+    const quick = pieces({ root, main, prBody, tmp, seconds: [] }).filter(
+      (piece) => !piece.heavy && piece.steps
+    );
+    for (const piece of quick) {
+      for (const [cmd, args, options] of piece.steps([piece.kind])) {
+        if (options?.env?.PR_BODY === undefined) continue;
+        if (!fs.existsSync(path.resolve(root, args[0]))) continue;
+        const ran = spawnSync(cmd, args, {
+          cwd: root,
+          env: { ...process.env, ...options.env },
+          encoding: "utf8",
+          timeout: 120000
+        });
+        if (ran.status !== 0)
+          return `the check "${piece.kind}" needs the pull request's text to say more (--pr-body <file>):\n${ran.stdout || ""}${ran.stderr || ""}`;
+      }
+    }
+    return "";
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
 
 const text = (value) => typeof value === "string";
 const texts = (value) => Array.isArray(value) && value.every(text);
@@ -101,7 +165,8 @@ function published(root, { git, version, recordDir }) {
   return { tree, main, parts: pass.parts };
 }
 
-function main(flag, root, { version, versionOf, recordDir }) {
+function main(flag, root, options) {
+  const { version, versionOf, recordDir, bodyFile, pieces } = options;
   const run = (cmd, args, stdio = ["ignore", "pipe", "pipe"]) =>
     (
       execFileSync(cmd, args, {
@@ -139,7 +204,8 @@ function main(flag, root, { version, versionOf, recordDir }) {
         "ls-remote",
         "origin",
         `refs/heads/${CLOUD.check}*`,
-        `refs/heads/${CLOUD.pass}*`
+        `refs/heads/${CLOUD.pass}*`,
+        `refs/heads/${CLOUD.text}*`
       )
         .split("\n")
         .filter(Boolean)
@@ -154,9 +220,12 @@ function main(flag, root, { version, versionOf, recordDir }) {
       return false;
     }
   };
+  const prBody = bodyFile ? fs.readFileSync(bodyFile, "utf8") : "";
+  const readText = (main) => textRefusal(root, { main, prBody, pieces });
   const short = sha.slice(0, 12);
   const check = CLOUD.check + short;
   const passName = CLOUD.pass + short;
+  const textName = CLOUD.text + short;
 
   if (flag === "--to-cloud") {
     if (git("status", "--porcelain") !== "")
@@ -167,6 +236,8 @@ function main(flag, root, { version, versionOf, recordDir }) {
       return refuse("main itself isn't checked this way");
     if (!isAncestor(main))
       return refuse("main isn't merged in: git merge origin/main");
+    const unsaid = readText(main);
+    if (unsaid) return refuse(unsaid);
     // Left by this branch's earlier tries: a failed run's, or a pass main has moved past. An old
     // pass of this very commit goes too, so --from-cloud can't take it for the new run's.
     const there = cloudBranches();
@@ -174,10 +245,17 @@ function main(flag, root, { version, versionOf, recordDir }) {
       if (!name.startsWith(CLOUD.check) || commit === sha) continue;
       if (!isAncestor(commit)) continue;
       drop(name);
-      const its = CLOUD.pass + name.slice(CLOUD.check.length);
-      if (there.has(its)) drop(its);
+      for (const kind of [CLOUD.pass, CLOUD.text]) {
+        const its = kind + name.slice(CLOUD.check.length);
+        if (there.has(its)) drop(its);
+      }
     }
-    if (there.has(passName)) drop(passName);
+    for (const name of [passName, textName]) if (there.has(name)) drop(name);
+    // Before the commit, so the cloud never finds the one without the other.
+    if (bodyFile) {
+      const made = holding(root, bodyFile, CLOUD.body, `text for ${sha}`);
+      push(`${made}:refs/heads/${textName}`);
+    }
     push(`${sha}:refs/heads/${check}`);
     console.log(
       `Sent ${sha}. Start the cloud task on ${check}; when it says PASSED: npm run ready -- --from-cloud`
@@ -203,6 +281,11 @@ function main(flag, root, { version, versionOf, recordDir }) {
     const tree = git("rev-parse", "HEAD^{tree}");
     const why = unfit(pass, { tree, sha, main: remoteMain(), versionOf });
     if (why) return refuse(why);
+    if (bodyFile) {
+      git("fetch", "--quiet", "origin", "main");
+      const unsaid = readText(pass.main);
+      if (unsaid) return refuse(unsaid);
+    }
     const to = path.join(recordDir, "pass", `${tree}.json`);
     fs.mkdirSync(path.dirname(to), { recursive: true });
     // Under this computer's own version of ready, so the push block and --push take it.
@@ -211,7 +294,8 @@ function main(flag, root, { version, versionOf, recordDir }) {
       JSON.stringify({ ...pass, version, from: "cloud" }, null, 1)
     );
     fs.renameSync(`${to}.new`, to);
-    for (const name of [check, passName]) if (there.has(name)) drop(name);
+    for (const name of [check, passName, textName])
+      if (there.has(name)) drop(name);
     console.log(
       `The cloud's pass of ${sha} is recorded (${pass.parts.join(", ") || "no part whole"}). Push it with: npm run ready -- --push`
     );
@@ -228,6 +312,8 @@ function main(flag, root, { version, versionOf, recordDir }) {
   }
   const answer = published(root, { git, version, recordDir });
   if (answer.why) return refuse(answer.why);
+  const unsaid = readText(answer.main);
+  if (unsaid) return refuse(unsaid);
 
   const there = () => {
     try {
@@ -289,4 +375,4 @@ function main(flag, root, { version, versionOf, recordDir }) {
   return 0;
 }
 
-module.exports = { CLOUD, main };
+module.exports = { CLOUD, holding, main };

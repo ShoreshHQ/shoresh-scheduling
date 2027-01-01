@@ -15,15 +15,14 @@ const { execFileSync, spawn, spawnSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { CLOUD } = require("./ready-publish");
+const { CLOUD, holding } = require("./ready-publish");
 
 const root = process.cwd();
-const git = (args, options = {}) =>
+const git = (args) =>
   execFileSync("git", args, {
     cwd: root,
     encoding: "utf8",
-    stdio: ["pipe", "pipe", "pipe"],
-    ...options
+    stdio: ["pipe", "pipe", "pipe"]
   }).trim();
 const home = () =>
   path.resolve(root, git(["rev-parse", "--git-dir"]), "cloud-ready");
@@ -105,6 +104,14 @@ function start(branch) {
   git(["checkout", "--quiet", "--detach", sha]);
   fs.rmSync(home(), { recursive: true, force: true });
   fs.mkdirSync(home(), { recursive: true });
+  const text = `refs/heads/${CLOUD.text}${name[1]}`;
+  if (git(["ls-remote", "origin", text]) !== "") {
+    git(["fetch", "--quiet", "origin", text]);
+    const body = execFileSync("git", ["show", `FETCH_HEAD:${CLOUD.body}`], {
+      cwd: root
+    });
+    fs.writeFileSync(at(CLOUD.body), body);
+  }
   const out = fs.openSync(at("log"), "w");
   const child = spawn(process.execPath, [__filename, "run", sha], {
     cwd: root,
@@ -170,25 +177,18 @@ function work(sha) {
   );
   // An earlier run's record of these files must not pass for this one's.
   fs.rmSync(record, { force: true });
-  step("npm", ["run", "ready"]);
+  step("npm", [
+    "run",
+    "ready",
+    ...(fs.existsSync(at(CLOUD.body))
+      ? ["--", "--pr-body", at(CLOUD.body)]
+      : [])
+  ]);
   const pass = readJson(record);
   if (pass?.commit !== sha || !pass.finished)
     throw new Error("ready ended well but wrote no record of this commit");
 
-  const blob = git(["hash-object", "-w", record]);
-  const holding = git(["mktree"], {
-    input: `100644 blob ${blob}\t${CLOUD.file}\n`
-  });
-  const who = { NAME: "Cloud ready", EMAIL: "noreply@anthropic.com" };
-  const made = git(["commit-tree", holding, "-m", `ready passed on ${sha}`], {
-    env: {
-      ...process.env,
-      GIT_AUTHOR_NAME: who.NAME,
-      GIT_AUTHOR_EMAIL: who.EMAIL,
-      GIT_COMMITTER_NAME: who.NAME,
-      GIT_COMMITTER_EMAIL: who.EMAIL
-    }
-  });
+  const made = holding(root, record, CLOUD.file, `ready passed on ${sha}`);
   step("git", [
     "push",
     "origin",
