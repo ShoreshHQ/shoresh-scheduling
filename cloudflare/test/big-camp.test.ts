@@ -186,6 +186,39 @@ describe("a large camp", () => {
     assert.equal((await open(local.send)).had, null);
   });
 
+  it("a large save that got no answer is sent again with as long to get there", async (t) => {
+    const local = place.camp();
+    const waits: number[] = [];
+    const shelf = await open((address, init) => {
+      if (!address.endsWith("/camp/save")) {
+        return local.send(address, init);
+      }
+      // The first is lost on the way.
+      return waits.length === 1
+        ? Promise.reject(new TypeError("the connection was lost"))
+        : local.send(address, init);
+    });
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    t.mock.method(AbortSignal, "timeout", (ms: number) => {
+      waits.push(ms);
+      return real(ms);
+    });
+    const text = "x".repeat(1_300_000);
+    await shelf.keep({
+      camp: null,
+      isCampNew: false,
+      rows: [
+        { kind: "importFiles", id: "import-1", row: { id: "import-1", text } }
+      ],
+      file: null,
+      all: () => []
+    });
+    const [first = 0, second] = waits;
+    assert.equal(waits.length, 2);
+    assert.ok(first > 30_000, String(first));
+    assert.equal(second, first);
+  });
+
   it("a save the server could not take is refused before it is sent", async () => {
     const local = place.camp();
     let sent = 0;

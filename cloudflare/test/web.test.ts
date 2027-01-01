@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
-import { describe, it } from "node:test";
+import { describe, it, type TestContext } from "node:test";
 import {
   campDays,
   whyOfBuilt,
@@ -254,24 +254,50 @@ describe("the days a camp runs (WEEK-1.2)", () => {
   }
 });
 
-it("nobody waits longer than 30 seconds to hear", async (t) => {
+/** How long each thing `asks` sends is waited for, with a server that never answers. */
+async function waitsOf(
+  t: TestContext,
+  asks: (send: Send) => Promise<unknown>
+): Promise<number[]> {
   const limits: number[] = [];
-  const over = new AbortController();
   t.mock.method(AbortSignal, "timeout", (ms: number) => {
     limits.push(ms);
-    return over.signal;
+    return AbortSignal.abort(new DOMException("timed out", "TimeoutError"));
   });
-  // A server that never answers, given up on as a browser does.
+  // Given up on as a browser does.
   const never: Send = (_address, { signal }) =>
-    new Promise((_resolve, reject) => {
-      signal?.addEventListener("abort", () => {
-        reject(new DOMException("timed out", "TimeoutError"));
-      });
-    });
-  const reply = readBack(never);
-  over.abort();
-  assert.deepEqual(await reply, { failure: { kind: "noAnswer" } });
-  assert.deepEqual(limits, [30_000]);
+    Promise.reject(signal?.reason as DOMException);
+  assert.deepEqual(await asks(never), { failure: { kind: "noAnswer" } });
+  return limits;
+}
+
+it("nobody waits longer than 30 seconds to hear of something small", async (t) => {
+  assert.deepEqual(await waitsOf(t, readBack), [30_000]);
+  assert.deepEqual(
+    await waitsOf(t, (send) =>
+      asking("/try", send)("camp/save", { note: "a".repeat(50_000) })
+    ),
+    [30_000]
+  );
+});
+
+it("a large save is given the time a slow line needs to send it, by its bytes", async (t) => {
+  const waitFor = async (note: string): Promise<number> => {
+    const [wait = 0] = await waitsOf(t, (send) =>
+      asking("/try", send)("camp/save", { note })
+    );
+    return wait;
+  };
+  // Half a megabit a second: the most one save may be takes 268 seconds, a large Import (5.3 MB) 85.
+  const most = await waitFor("a".repeat(16 * 1024 * 1024));
+  assert.ok(most >= 268_000 && most <= 330_000, String(most));
+  const anImport = await waitFor("a".repeat(5_300_000));
+  assert.ok(anImport >= 85_000 && anImport <= 130_000, String(anImport));
+  // A Hebrew letter is two bytes.
+  assert.equal(
+    await waitFor("ש".repeat(1_000_000)),
+    await waitFor("a".repeat(2_000_000))
+  );
 });
 
 describe("the placements a build is told the person locked", () => {
