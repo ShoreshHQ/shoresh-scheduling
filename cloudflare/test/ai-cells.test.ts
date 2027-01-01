@@ -341,9 +341,21 @@ describe("two people at once", () => {
     for (; ; at += 1) {
       const ai = await openedCamp();
       await asRead(ai, MANUAL, "change_schedule_cell", PUT_ARCHERY);
-      const { records } = ai.camps.camp;
+      const { camp } = ai.camps;
+      const { records, asSetUp } = camp;
       const { read } = records;
+      const versionsKept = () =>
+        camp.kept("schedules").filter(({ status }) => status === "Version");
       let reached = -1;
+      let wasFirst = true;
+      const theirsNow = async (): Promise<void> => {
+        reached += 1;
+        if (reached === at) {
+          mock.restoreAll();
+          wasFirst = versionsKept().length === 0;
+          await theyPut(ai, MANUAL, theirs, "Music");
+        }
+      };
       const heard = await asRead(
         ai,
         MANUAL,
@@ -355,12 +367,17 @@ describe("two people at once", () => {
             records,
             "read",
             async (...of: Parameters<typeof read>) => {
-              reached += 1;
-              if (reached === at) {
-                mock.restoreAll();
-                await theyPut(ai, MANUAL, theirs, "Music");
-              }
+              await theirsNow();
               return read(...of);
+            }
+          );
+          mock.method(
+            camp,
+            "asSetUp",
+            async (...of: Parameters<typeof asSetUp>) => {
+              const made = await asSetUp(...of);
+              await theirsNow();
+              return made;
             }
           );
           return "yes";
@@ -380,10 +397,15 @@ describe("two people at once", () => {
         holds,
         isLocked: false
       });
-      const kept = ai.camps.camp
-        .kept("schedules")
-        .filter(({ status }) => status === "Version");
-      assert.equal(kept.length, heard.isRefused ? 0 : 1);
+      const [version, ...more] = versionsKept();
+      assert.deepEqual(more, []);
+      assert.equal(version === undefined, heard.isRefused);
+      if (version !== undefined) {
+        // The week as it was just before the clear: with theirs, when theirs came first.
+        const day = version.days[1];
+        assert.ok(day);
+        assert.equal(slotsIn(day, 0)[0], wasFirst ? "A:a5" : "");
+      }
       outcomes.add(heard.isRefused);
     }
     assert.ok(at > 2, "theirs was saved at several places");
