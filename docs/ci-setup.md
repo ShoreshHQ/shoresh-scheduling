@@ -189,7 +189,7 @@ Linux can't claim. The checks that read the pull request's text run on the Mac, 
 is public from that moment. The machine needs Node 22, rustup, Java (for Code Analyzer), Google Chrome
 at `/opt/google/chrome/chrome` and `/usr/bin/google-chrome`, and leave to push `wip/` branches;
 `start` refuses unless both Chromes launch, Java 11 or newer answers and the pinned Rust builds for
-the web, and a run is ended after 3 hours. A run the machine's own restart stopped goes on at the next `status`, three times at most, keeping what `ready` had proved, once the stopped run's own processes are gone. As root on Linux, Chrome runs without its sandbox. Anyone who can write here could forge that branch, as they could set the status.
+the web, and a run is ended after 3 hours. A run the machine's own restart stopped goes on at the next `status`, three times at most, keeping what `ready` had proved, once the stopped run's own processes are gone. As root on Linux, Chrome runs without its sandbox, and wakes no sleeping tab: `tab-walk.test.ts` is listed as not checked there, so GitHub walks every screen itself. Anyone who can write here could forge that branch, as they could set the status.
 
 **`npm run ready`** (`scripts/ready.js`; its header has the options) runs whole, before a push, every
 check GitHub would run for the change that this computer can, lists every failure with the command that

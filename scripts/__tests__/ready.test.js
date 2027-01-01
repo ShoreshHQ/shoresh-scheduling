@@ -621,6 +621,19 @@ describe("CI-13: before a push, whole suites, as GitHub runs them (2026-12-31)",
     ]);
   });
 
+  it("leaves out the walk of sleeping tabs only on Linux as root, and no other walk", () => {
+    const left = (rootOnLinux) => {
+      const ctx = ready.context(ROOT, "HEAD", "");
+      made.push(ctx.tmp);
+      const walk = ready
+        .pieces({ ...ctx, rootOnLinux })
+        .find((p) => p.kind === "walk");
+      return [...walk.all()].filter((unit) => walk.unable(unit));
+    };
+    expect(left(true)).toEqual([`${T}/tab-walk.test.ts`]);
+    expect(left(false)).toEqual([]);
+  });
+
   it("both Jest suites and the engines' coverage, unless only words changed", () => {
     const f = "scripts/ready.js";
     const all = runs(false, "jest", f);
@@ -749,6 +762,7 @@ describe("CI-13: when a pass is recorded", () => {
     const chosen = (name) => (process.env[name] || "").split(",").filter(Boolean);
     const standIns = () => [
       piece("walk", { all: () => new Set(["w1", "w2"]), select: () => new Set(chosen("PICKED")),
+        unable: (u) => mode === "parts-unable" && u === "w2" ? "no such tab" : "",
         each: (u) => say("walk-" + u, mode === "parts-fail" && u === "w2" ? "process.exit(1)" : "") }),
       piece("cargo fmt", { all: () => new Set(["cargo fmt"]) }),
       piece("cargo clippy", { all: () => new Set(["cargo clippy"]) }),
@@ -915,6 +929,25 @@ describe("CI-13: when a pass is recorded", () => {
       arch: process.arch
     });
     expect(saved.version).toBe(ready.versionOf(saved.system));
+  });
+
+  it("lists one walk this machine can't do, and leaves the whole walk to GitHub", () => {
+    const out = drive("parts-unable", { env: { PICKED: "w1,w2" } });
+    expect(out.status).toBe(0);
+    expect(out.stdout).toContain("RAN walk-w1");
+    expect(out.stdout).not.toContain("RAN walk-w2");
+    expect(out.stdout).toMatch(/Not checked here:\n\s+- w2: no such tab/);
+    const saved = JSON.parse(
+      fs.readFileSync(
+        path.join(
+          work,
+          ".git/ready/pass",
+          `${git("rev-parse", "HEAD^{tree}")}.json`
+        ),
+        "utf8"
+      )
+    );
+    expect([saved.parts, saved.notChecked]).toEqual([[], ["w2"]]);
   });
 
   it("says which parts passed whole here, and no part that only partly did", () => {

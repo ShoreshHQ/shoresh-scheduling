@@ -543,9 +543,9 @@ async function runPiece(piece, units, sh) {
 }
 
 /**
- * Every piece of work: what `runPiece` reads, and `{ kind, heavy, select, here, cannot }`.
+ * Every piece of work: what `runPiece` reads, and `{ kind, heavy, select, here, cannot, unable }`.
  * `select(files)` is the set of units those files reach; `here` says why this computer can't run
- * it yet (no record until it can), `cannot` why it never will (listed, and recorded past); `all()`
+ * it yet (no record until it can), `cannot` why it never will (listed, and recorded past), `unable(unit)` the same of one unit; `all()`
  * is every unit there is, all of which must stand for the piece to have passed whole.
  * A piece reaches main's files and commit only through `against`, so its proof holds that commit.
  */
@@ -940,6 +940,12 @@ function pieces(ctx) {
             )
           )
         : ctx.allWalks(files),
+    // Chrome wakes no sleeping tab on the cloud machine, which runs as root; it does on the Mac and on
+    // GitHub's Linux, with the same Chrome (2027-01-01). Left out there, the walk runs whole on GitHub.
+    unable: (unit) =>
+      ctx.rootOnLinux && unit === `${WALKS}tab-walk.test.ts`
+        ? "a sleeping tab never wakes on this machine"
+        : "",
     steps: () => [...fresh, inApp("node", ["app/build.ts"])],
     // With pictures, as GitHub takes them: that is more code to fail.
     each: (unit) => {
@@ -1232,6 +1238,7 @@ function context(root, main, prBody) {
       ),
     allWorker: () => new Set(allWorker()),
     everyWalk: () => new Set(walks()),
+    rootOnLinux: process.platform === "linux" && process.getuid() === 0,
     allWalks: (files) => new Set(walksScreens(files, filters) ? walks() : []),
     hasAnalyzer: () => {
       if (analyzer === undefined)
@@ -1451,7 +1458,11 @@ async function main(argv, root, make = context, work = pieces) {
     const times = readJson(timesFile);
     const rows = [];
     for (const piece of chosen) {
-      const wanted = [...piece.select(changed)];
+      const picked = [...piece.select(changed)];
+      const wanted = picked.filter((unit) => !piece.unable?.(unit));
+      for (const unit of picked)
+        if (!wanted.includes(unit))
+          notHere.push({ label: unit, why: piece.unable(unit), blocks: false });
       if (!wanted.length) continue;
       const left = () => standing(piece, wanted);
       const name = (todo) =>

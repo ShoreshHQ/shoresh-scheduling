@@ -156,7 +156,7 @@ const PARTS = {
         name: "The real screens, walked",
         steps: {
           "The Rust pinned in core/rust-toolchain.toml": null,
-          "Build the browser's core, with no folder of the builder's inside":
+          "Build both cores, the Worker's and the browser's, with no folder of the builder's inside":
             "walk",
           "Build the app, and walk it": "walk"
         }
