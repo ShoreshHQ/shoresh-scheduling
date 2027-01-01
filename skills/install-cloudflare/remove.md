@@ -16,11 +16,14 @@ the account that use this one would stop working, and the script can't see wheth
 
 ## After deleting (the person)
 
-1. **Zero Trust**, **Applications**: delete the application for the address.
-2. The domain's **DNS** records: none left for the address. **SSL/TLS**, **Edge Certificates**:
+1. **Zero Trust**, **Access controls**, **Applications**: delete the application for the address.
+   Then **Access controls**, **Policies**: delete the policy made for it, if it is still listed. If
+   the team's session duration was changed ([sign-in.md](sign-in.md)), see it is back.
+2. **Durable Objects**: no `camp-scheduling` records left. The script doesn't look at them.
+3. The domain's **DNS** records: none left for the address. **SSL/TLS**, **Edge Certificates**:
    delete the address's certificate, which
    [stays behind](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).
-3. In `cloudflare/`: `node node_modules/wrangler/bin/wrangler.js logout`. If an API token was used
+4. In `cloudflare/`: `node node_modules/wrangler/bin/wrangler.js logout`. If an API token was used
    instead, delete it in the dashboard.
 
 ## If it says it won't touch something

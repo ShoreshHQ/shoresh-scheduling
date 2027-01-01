@@ -46,12 +46,14 @@ Made-up camps only. The Worker is `camp-scheduling`; that name is lasting, becau
    after the person's yes, the command it printed.
 5. **Check it's shut.** The upload prints the command,
    `sh skills/install-cloudflare/check-camp.sh <address> <commit>`. It should say that commit answered
-   and lets nobody in (2). A new address can take some minutes.
+   and lets nobody in (2). A new address can take some minutes; on "no answer", see whether
+   `dig @1.1.1.1 +short <address>` answers, and wait up to 30 minutes.
 6. **The sign-in** (the person): [sign-in.md](sign-in.md).
 7. **Check again**: `check-camp.sh <address>` ends 0. Then the person opens `https://<address>/` in a
-   private window and signs in. The camp starts empty. They name it, add a season, close the window and
+   private window and signs in: the check can't see the Worker's own settings, so only this shows
+   that anyone gets in. The camp starts empty. They name it, add a season, close the window and
    sign in again: both should still be there. Note how fast it opens and saves, and what happens when
-   the sign-in ends.
+   the sign-in ends ([sign-in.md](sign-in.md), "To see a sign-in end").
 
 Still to be found out on a real account: [to-settle.md](to-settle.md).
 

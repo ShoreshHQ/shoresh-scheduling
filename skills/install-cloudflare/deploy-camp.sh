@@ -64,12 +64,15 @@ check_account() {
   fi
 }
 
-# A first install: nothing is at the address.
+# A first install: nothing is at the address. Only an outside resolver is asked: this computer's would
+# remember "not there" for a while after the name exists.
 check_free() {
   [ "$update" -eq 0 ] || return 0
+  # Without this, curl says "no such name" for a resolver it can't reach.
+  curl -sS --max-time 20 -o /dev/null --doh-url "https://$resolver/dns-query" https://one.one.one.one/ >/dev/null 2>&1 || stop "the outside resolver couldn't be asked, so it can't be told whether '$address' is free." "check the connection, then run this again."
   taken="if this Shoresh is already at it, run 'update'; otherwise pick a name nothing uses."
   for kind in A AAAA CNAME; do
-    reply="$(dig +time=5 +tries=2 +noall +comments +answer "$address" "$kind" 2>/dev/null)" || stop "the DNS of '$address' couldn't be read, so it can't be told whether it is free." "check the connection, then run this again."
+    reply="$(dig "@$resolver" +time=5 +tries=2 +noall +comments +answer "$address" "$kind" 2>/dev/null)" || stop "the DNS of '$address' couldn't be read, so it can't be told whether it is free." "check the connection, then run this again."
     state="$(printf '%s\n' "$reply" | sed -n 's/.*status: \([A-Z]*\).*/\1/p' | head -1)"
     case "$state" in
       NXDOMAIN) ;;
@@ -77,7 +80,7 @@ check_free() {
       *) stop "the DNS of '$address' answered '${state:-nothing readable}', so it can't be told whether it is free." "try again in a few minutes." ;;
     esac
   done
-  curl -sS --max-time 20 -o /dev/null "https://$address/" >/dev/null 2>&1
+  curl -sS --max-time 20 -o /dev/null --doh-url "https://$resolver/dns-query" "https://$address/" >/dev/null 2>&1
   case $? in
     0) stop "something already answers at '$address'." "$taken" ;;
     6 | 7) ;;
