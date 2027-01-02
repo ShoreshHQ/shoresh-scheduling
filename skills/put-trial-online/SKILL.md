@@ -8,6 +8,9 @@ description: Put Shoresh's preview (the app over made-up camps) online at its ow
 Only made-up camps go on these addresses, never real ones, not even to rehearse. Nothing here names a host or an
 account: Greg signs in to Cloudflare; an agent never does, and never accepts terms or types a password.
 
+From the top folder, `./shoresh preview ...` runs `deploy-preview.sh` with the same words, and
+`./shoresh preview check <host>` runs `check-live.sh`.
+
 ## E. Retire the old one-week trial
 
 Its Worker, `open-trial`, may still be deployed on two routes of the main site (`/try` and `/try/*`), behind the

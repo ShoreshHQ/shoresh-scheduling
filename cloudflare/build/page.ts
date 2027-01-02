@@ -9,6 +9,7 @@
  */
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { build, transform } from "esbuild";
 import { pack, type PageFile } from "../src/page/packed.ts";
@@ -26,6 +27,11 @@ export const LIVE_CORE = path.join(
 
 /** The core, refused if it names a folder of whoever built it (it is public, and so is this page). */
 export function coreForPage(): Buffer {
+  (
+    createRequire(import.meta.url)(
+      "../../skills/helper-brief/engine-here.js"
+    ) as (file: string) => void
+  )(LIVE_CORE);
   const core = readFileSync(LIVE_CORE);
   if (/\/(?:Users|home)\//.test(core.toString("latin1"))) {
     throw new Error(

@@ -1,5 +1,6 @@
 /** The same core the Worker runs, here in Node: what a browser asks it before and after a save. */
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import {
   generateRequest,
@@ -18,6 +19,12 @@ const WASM = path.resolve(
   import.meta.dirname,
   "../../core/target/wasm32-unknown-unknown/release/engine.wasm"
 );
+// At once, not at the first ask: a door answers "Disconnected or Canceled" for a core it can't load.
+(
+  createRequire(import.meta.url)(
+    "../../skills/helper-brief/engine-here.js"
+  ) as (file: string) => void
+)(WASM);
 export const wasm = (): WebAssembly.Module =>
   new WebAssembly.Module(readFileSync(WASM));
 const core = new Core(() => startEngine(wasm()));

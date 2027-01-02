@@ -5,6 +5,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const engineHere = require("../../skills/helper-brief/engine-here");
 // jsdom (the LWC preset's test page) has no TextEncoder of its own.
 const { TextDecoder, TextEncoder } = require("util");
 
@@ -21,6 +22,7 @@ export function wasmFile() {
 
 /** A compiled module and a way to start instances of it. */
 export function loadModule(file = wasmFile()) {
+  engineHere(file);
   if (!fs.existsSync(file)) {
     throw new Error(
       `No engine WebAssembly at ${file}: build it first (rulebook/differential/README.md).`

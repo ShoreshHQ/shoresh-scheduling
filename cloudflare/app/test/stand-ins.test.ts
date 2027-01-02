@@ -1,6 +1,6 @@
 /**
  * Our lightning-* against Salesforce's own reference for the real ones (its bundled component docs,
- * .claude/skills/experience-lwc-base-components-integrate): what each takes, says, and does by key.
+ * .claude/salesforce/experience-lwc-base-components-integrate): what each takes, says, and does by key.
  */
 import assert from "node:assert/strict";
 import {
