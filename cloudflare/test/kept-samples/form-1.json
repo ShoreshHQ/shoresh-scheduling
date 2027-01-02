@@ -78,6 +78,20 @@
               "said": "Week 1 moved."
             }
           }
+        },
+        {
+          "season": "season-1",
+          "from": "r1",
+          "print": "print-2",
+          "answer": {
+            "seen": "seen-2",
+            "weeksFollowed": {
+              "left": "otherCount",
+              "now": 0,
+              "would": 0,
+              "said": "The weeks stayed as they are."
+            }
+          }
         }
       ]
     }
@@ -129,6 +143,12 @@
               "name": "Day Camp",
               "days": [],
               "sortOrder": 1
+            },
+            {
+              "id": "program-1-zero-110",
+              "name": "Day Camp",
+              "days": ["Monday", "Tuesday"],
+              "sortOrder": 0
             }
           ],
           "weeks": [
@@ -145,6 +165,13 @@
               "startDate": "2026-06-22",
               "endDate": "2026-06-26",
               "sortOrder": null
+            },
+            {
+              "id": "week-1-zero-111",
+              "name": "Week 1",
+              "startDate": "2026-06-22",
+              "endDate": "2026-06-26",
+              "sortOrder": 0
             }
           ],
           "divisions": [
@@ -167,6 +194,13 @@
               "name": "Juniors",
               "noDivision": true,
               "sortOrder": 1,
+              "program": "program-1"
+            },
+            {
+              "id": "division-1-zero-112",
+              "name": "Juniors",
+              "noDivision": false,
+              "sortOrder": 0,
               "program": "program-1"
             }
           ],
@@ -191,6 +225,13 @@
               "division": "division-1",
               "availability": "AfternoonOnly",
               "sortOrder": 1
+            },
+            {
+              "id": "group-1-zero-113",
+              "name": "Bunk 1",
+              "division": "division-1",
+              "availability": "AllDay",
+              "sortOrder": 0
             }
           ],
           "timeBlocks": [
@@ -211,6 +252,15 @@
               "partOfDay": "Afternoon",
               "sortOrder": null,
               "program": "program-1"
+            },
+            {
+              "id": "block-1-zero-114",
+              "name": "Period 1",
+              "startTime": "09:00",
+              "endTime": "09:45",
+              "partOfDay": "Morning",
+              "sortOrder": 0,
+              "program": "program-1"
             }
           ],
           "locations": [
@@ -227,6 +277,13 @@
               "groupsThatFit": null,
               "area": null,
               "sortOrder": null
+            },
+            {
+              "id": "location-1-zero-115",
+              "name": "Lake",
+              "groupsThatFit": 2,
+              "area": "North",
+              "sortOrder": 0
             }
           ],
           "activities": [
@@ -391,6 +448,24 @@
               "outdoor": false,
               "rainPlan": "activity-2",
               "sortOrder": 1
+            },
+            {
+              "id": "activity-1-zero-116",
+              "name": "Swim",
+              "location": "location-1",
+              "length": 1,
+              "timesPerWeekMin": 0,
+              "timesPerWeekMax": 0,
+              "noWeeklyMax": false,
+              "groupsAtOnce": 2,
+              "noGroupLimit": false,
+              "sameDivisionOnly": true,
+              "priority": "High",
+              "earlyWeekCount": 1,
+              "earlyWeekByDay": "Tuesday",
+              "outdoor": true,
+              "rainPlan": "activity-2",
+              "sortOrder": 0
             }
           ],
           "eligibilities": [
@@ -461,6 +536,11 @@
               "id": "staff-1-bare-17",
               "name": "Made Up Leader",
               "sortOrder": null
+            },
+            {
+              "id": "staff-1-zero-117",
+              "name": "Made Up Leader",
+              "sortOrder": 0
             }
           ],
           "leaders": [
@@ -566,6 +646,18 @@
               "length": 2,
               "earlyBlocks": 1,
               "earlyDay": "Sunday"
+            },
+            {
+              "id": "fixed-1-zero-118",
+              "name": "Lunch",
+              "location": "location-1",
+              "sortOrder": 0,
+              "program": "program-1",
+              "timeBlock": "block-1",
+              "lastTimeBlock": "block-2",
+              "length": 2,
+              "earlyBlocks": 0,
+              "earlyDay": "Friday"
             }
           ],
           "recurringActivities": [
@@ -609,6 +701,17 @@
               "lastTimeBlock": "block-2",
               "length": 2,
               "days": []
+            },
+            {
+              "id": "recurring-1-zero-119",
+              "name": "Flag",
+              "location": "location-1",
+              "sortOrder": 0,
+              "program": "program-1",
+              "timeBlock": "block-1",
+              "lastTimeBlock": "block-2",
+              "length": 2,
+              "days": ["Monday"]
             }
           ],
           "electiveSets": [
@@ -668,6 +771,15 @@
               "proposed": false,
               "seats": 20,
               "noSeatLimit": true,
+              "minimumToRun": 4
+            },
+            {
+              "id": "offering-1-zero-120",
+              "electiveSet": "set-1",
+              "activity": "activity-1",
+              "proposed": true,
+              "seats": 0,
+              "noSeatLimit": false,
               "minimumToRun": 4
             }
           ],
@@ -813,6 +925,48 @@
               "notes": "Wear red",
               "plan": null,
               "sortOrder": 1
+            },
+            {
+              "id": "special-1-zero-121",
+              "name": "Color War",
+              "notes": "Wear red",
+              "plan": {
+                "revision": 2,
+                "blocks": [
+                  {
+                    "id": "block-1",
+                    "name": "Period 1",
+                    "startTime": "09:00",
+                    "endTime": "09:45"
+                  },
+                  {
+                    "id": "block-2",
+                    "name": "Period 2",
+                    "startTime": "09:45",
+                    "endTime": "10:30"
+                  }
+                ],
+                "groups": [
+                  {
+                    "id": "group-1",
+                    "name": "Bunk 1"
+                  }
+                ],
+                "items": [
+                  {
+                    "kind": "A",
+                    "id": "activity-1",
+                    "name": "Swim"
+                  },
+                  {
+                    "kind": "E",
+                    "id": "set-1",
+                    "name": "Choice Time"
+                  }
+                ],
+                "rows": ["1,^"]
+              },
+              "sortOrder": 0
             }
           ],
           "specialEvents": [
@@ -923,6 +1077,49 @@
               "notes": "On the field",
               "plan": null,
               "sortOrder": 1,
+              "location": "location-1"
+            },
+            {
+              "id": "event-1-zero-122",
+              "name": "Carnival",
+              "notes": "On the field",
+              "plan": {
+                "revision": 2,
+                "blocks": [
+                  {
+                    "id": "block-1",
+                    "name": "Period 1",
+                    "startTime": "09:00",
+                    "endTime": "09:45"
+                  },
+                  {
+                    "id": "block-2",
+                    "name": "Period 2",
+                    "startTime": "09:45",
+                    "endTime": "10:30"
+                  }
+                ],
+                "groups": [
+                  {
+                    "id": "group-1",
+                    "name": "Bunk 1"
+                  }
+                ],
+                "items": [
+                  {
+                    "kind": "A",
+                    "id": "activity-1",
+                    "name": "Swim"
+                  },
+                  {
+                    "kind": "E",
+                    "id": "set-1",
+                    "name": "Choice Time"
+                  }
+                ],
+                "rows": ["1,^"]
+              },
+              "sortOrder": 0,
               "location": "location-1"
             }
           ],
@@ -1477,6 +1674,79 @@
           }
         ]
       }
+    },
+    {
+      "season": "season-1",
+      "program": "program-1",
+      "week": "week-zero-123",
+      "place": 79,
+      "kept": {
+        "season": "season-1",
+        "program": "program-1",
+        "week": "week-zero-123",
+        "rev": 0,
+        "option": 2,
+        "notes": {
+          "v": 1,
+          "open": [
+            [
+              "2026-06-22",
+              "group-1",
+              "block-2",
+              "full",
+              "group-1",
+              "activity-1"
+            ]
+          ],
+          "blank": [["atOnce", "activity-1"]],
+          "floor": {
+            "kind": "emptier",
+            "name": "Last Week",
+            "built": 0,
+            "imported": 0
+          },
+          "cut": 0
+        },
+        "days": [
+          {
+            "date": "2026-06-22",
+            "blocks": [
+              {
+                "id": "block-1",
+                "name": "Period 1",
+                "startTime": "09:00",
+                "endTime": "09:45"
+              },
+              {
+                "id": "block-2",
+                "name": "Period 2",
+                "startTime": "09:45",
+                "endTime": "10:30"
+              }
+            ],
+            "groups": [
+              {
+                "id": "group-1",
+                "name": "Bunk 1"
+              }
+            ],
+            "items": [
+              {
+                "kind": "A",
+                "id": "activity-1",
+                "name": "Swim"
+              },
+              {
+                "kind": "E",
+                "id": "set-1",
+                "name": "Choice Time"
+              }
+            ],
+            "rows": ["1,^"],
+            "locks": ["1,"]
+          }
+        ]
+      }
     }
   ],
   "rows": [
@@ -1986,6 +2256,87 @@
       ]
     },
     {
+      "kind": "schedules",
+      "name": "schedules-1-zero-101",
+      "entries": [
+        {
+          "place": 70,
+          "format": 1,
+          "id": "schedules-1-zero-101",
+          "row": {
+            "id": "schedules-1-zero-101",
+            "program": "program-1",
+            "week": "week-1",
+            "status": "Published",
+            "origin": "Manual",
+            "name": "Before Rebuild",
+            "revision": 2,
+            "option": 1,
+            "notes": {
+              "v": 1,
+              "open": [
+                [
+                  "2026-06-22",
+                  "group-1",
+                  "block-2",
+                  "full",
+                  "group-1",
+                  "activity-1"
+                ]
+              ],
+              "blank": [["atOnce", "activity-1"]],
+              "floor": {
+                "kind": "emptier",
+                "name": "Last Week",
+                "built": 0,
+                "imported": 0
+              },
+              "cut": 0
+            },
+            "days": [
+              {
+                "date": "2026-06-22",
+                "blocks": [
+                  {
+                    "id": "block-1",
+                    "name": "Period 1",
+                    "startTime": "09:00",
+                    "endTime": "09:45"
+                  },
+                  {
+                    "id": "block-2",
+                    "name": "Period 2",
+                    "startTime": "09:45",
+                    "endTime": "10:30"
+                  }
+                ],
+                "groups": [
+                  {
+                    "id": "group-1",
+                    "name": "Bunk 1"
+                  }
+                ],
+                "items": [
+                  {
+                    "kind": "A",
+                    "id": "activity-1",
+                    "name": "Swim"
+                  },
+                  {
+                    "kind": "E",
+                    "id": "set-1",
+                    "name": "Choice Time"
+                  }
+                ],
+                "rows": ["1,^"],
+                "locks": ["1,"]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "kind": "scheduleFacts",
       "name": "schedules-1",
       "entries": [
@@ -2210,6 +2561,65 @@
       ]
     },
     {
+      "kind": "publishedSpecials",
+      "name": "schedules-1-zero-102",
+      "entries": [
+        {
+          "place": 71,
+          "format": 1,
+          "id": "schedules-1-zero-102",
+          "row": {
+            "id": "schedules-1-zero-102",
+            "specials": [
+              {
+                "kind": "D",
+                "id": "special-1",
+                "name": "Color War",
+                "notes": "Wear red",
+                "date": "2026-06-22",
+                "plan": {
+                  "revision": 2,
+                  "blocks": [
+                    {
+                      "id": "block-1",
+                      "name": "Period 1",
+                      "startTime": "09:00",
+                      "endTime": "09:45"
+                    },
+                    {
+                      "id": "block-2",
+                      "name": "Period 2",
+                      "startTime": "09:45",
+                      "endTime": "10:30"
+                    }
+                  ],
+                  "groups": [
+                    {
+                      "id": "group-1",
+                      "name": "Bunk 1"
+                    }
+                  ],
+                  "items": [
+                    {
+                      "kind": "A",
+                      "id": "activity-1",
+                      "name": "Swim"
+                    },
+                    {
+                      "kind": "E",
+                      "id": "set-1",
+                      "name": "Choice Time"
+                    }
+                  ],
+                  "rows": ["1,^"]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "kind": "rainMarks",
       "name": "schedules-1",
       "entries": [
@@ -2258,6 +2668,26 @@
               {
                 "date": "2026-06-22",
                 "cells": []
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "rainMarks",
+      "name": "schedules-1-zero-103",
+      "entries": [
+        {
+          "place": 72,
+          "format": 1,
+          "id": "schedules-1-zero-103",
+          "row": {
+            "id": "schedules-1-zero-103",
+            "days": [
+              {
+                "date": "2026-06-22",
+                "cells": ["group-1|block-1|activity-1"]
               }
             ]
           }
@@ -2317,6 +2747,27 @@
           "row": {
             "id": "schedules-1-more-06",
             "lines": []
+          }
+        }
+      ]
+    },
+    {
+      "kind": "acceptedLines",
+      "name": "schedules-1-zero-104",
+      "entries": [
+        {
+          "place": 73,
+          "format": 1,
+          "id": "schedules-1-zero-104",
+          "row": {
+            "id": "schedules-1-zero-104",
+            "lines": [
+              {
+                "k": "open",
+                "s": "group-1",
+                "n": 0
+              }
+            ]
           }
         }
       ]
@@ -2395,6 +2846,23 @@
             "season": "season-1",
             "name": "Water",
             "sortOrder": null
+          }
+        }
+      ]
+    },
+    {
+      "kind": "locationTypes",
+      "name": "type-1-zero-105",
+      "entries": [
+        {
+          "place": 74,
+          "format": 1,
+          "id": "type-1-zero-105",
+          "row": {
+            "id": "type-1-zero-105",
+            "season": "season-1",
+            "name": "Water",
+            "sortOrder": 0
           }
         }
       ]
@@ -2848,6 +3316,42 @@
       ]
     },
     {
+      "kind": "electiveRuns",
+      "name": "run-1-zero-106",
+      "entries": [
+        {
+          "place": 75,
+          "format": 1,
+          "id": "run-1-zero-106",
+          "row": {
+            "id": "run-1-zero-106",
+            "season": "season-1",
+            "name": "Choice Time",
+            "electiveSet": "set-1",
+            "week": "week-1",
+            "schedule": "schedules-1",
+            "status": "Final",
+            "revision": 2,
+            "createdAt": "2026-06-01T12:00:00.000Z",
+            "sourceFile": "choices.xlsx",
+            "sourceFingerprint": "abc",
+            "timesFingerprint": "def",
+            "dropped": [
+              {
+                "t": "Monday Period 1",
+                "a": "activity-1",
+                "h": 0,
+                "m": 0
+              }
+            ],
+            "finalSchedule": "schedules-2",
+            "finalizedAt": "2026-06-01T12:00:00.000Z",
+            "newVersionOf": "run-0"
+          }
+        }
+      ]
+    },
+    {
       "kind": "camperChoices",
       "name": "run-1",
       "entries": [
@@ -2980,6 +3484,42 @@
             "choices": [],
             "importedChoices": [],
             "manualChange": false
+          }
+        },
+        {
+          "place": 76,
+          "format": 1,
+          "id": "choices-1-zero-107",
+          "row": {
+            "id": "choices-1-zero-107",
+            "run": "run-1",
+            "camper": "camper-1",
+            "group": "group-1",
+            "choices": [
+              {
+                "n": "Swim",
+                "a": "activity-1",
+                "l": "linked-1",
+                "add": "Swim",
+                "r": 0,
+                "k": "ranked",
+                "d": "Monday",
+                "p": "Period 1"
+              }
+            ],
+            "importedChoices": [
+              {
+                "n": "Swim",
+                "a": "activity-1",
+                "l": "linked-1",
+                "add": "Swim",
+                "r": 0,
+                "k": "ranked",
+                "d": "Monday",
+                "p": "Period 1"
+              }
+            ],
+            "manualChange": true
           }
         }
       ]
@@ -3165,6 +3705,32 @@
             "sortOrder": 1,
             "divisions": [],
             "periods": []
+          }
+        }
+      ]
+    },
+    {
+      "kind": "linkedChoices",
+      "name": "linked-1-zero-108",
+      "entries": [
+        {
+          "place": 77,
+          "format": 1,
+          "id": "linked-1-zero-108",
+          "row": {
+            "id": "linked-1-zero-108",
+            "name": "Boats",
+            "electiveSet": "set-1",
+            "offering": "offering-1",
+            "appliesTo": "OnlyThese",
+            "sortOrder": 0,
+            "divisions": ["division-1"],
+            "periods": [
+              {
+                "weekday": "Monday",
+                "timeBlock": "block-1"
+              }
+            ]
           }
         }
       ]
@@ -4721,6 +5287,181 @@
               {
                 "key": "",
                 "title": ""
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "imports",
+      "name": "import-1-zero-109",
+      "entries": [
+        {
+          "place": 78,
+          "format": 1,
+          "id": "import-1-zero-109",
+          "row": {
+            "id": "import-1-zero-109",
+            "season": "season-1",
+            "files": "camp.xlsx",
+            "createdAt": "2026-06-01T12:00:00.000Z",
+            "undoneAt": "2026-06-01T12:00:00.000Z",
+            "made": [
+              {
+                "term": "Activity",
+                "id": "activity-1",
+                "wrote": {
+                  "name": "Swim"
+                }
+              }
+            ],
+            "changed": [
+              {
+                "what": "values",
+                "term": "Activity",
+                "id": "activity-1",
+                "name": "Swim",
+                "before": {
+                  "name": "Swim"
+                },
+                "after": {
+                  "name": "Swim"
+                }
+              },
+              {
+                "what": "who",
+                "term": "Activity",
+                "id": "activity-1",
+                "name": "Swim",
+                "before": ["division-1"],
+                "after": ["group-1"]
+              },
+              {
+                "what": "word",
+                "word": "Group",
+                "before": {
+                  "singular": "Group",
+                  "plural": "Groups"
+                },
+                "after": {
+                  "singular": "Bunk",
+                  "plural": "Bunks"
+                }
+              },
+              {
+                "what": "out",
+                "term": "Activity",
+                "id": "activity-1",
+                "name": "Swim",
+                "row": {
+                  "name": "Swim"
+                },
+                "parts": [
+                  {
+                    "term": "Activity",
+                    "row": {
+                      "name": "Swim"
+                    }
+                  }
+                ]
+              },
+              {
+                "what": "cells",
+                "id": "schedules-1",
+                "name": "Imported",
+                "before": {
+                  "date": "2026-06-22",
+                  "blocks": [
+                    {
+                      "id": "block-1",
+                      "name": "Period 1",
+                      "startTime": "09:00",
+                      "endTime": "09:45"
+                    },
+                    {
+                      "id": "block-2",
+                      "name": "Period 2",
+                      "startTime": "09:45",
+                      "endTime": "10:30"
+                    }
+                  ],
+                  "groups": [
+                    {
+                      "id": "group-1",
+                      "name": "Bunk 1"
+                    }
+                  ],
+                  "items": [
+                    {
+                      "kind": "A",
+                      "id": "activity-1",
+                      "name": "Swim"
+                    },
+                    {
+                      "kind": "E",
+                      "id": "set-1",
+                      "name": "Choice Time"
+                    }
+                  ],
+                  "rows": ["1,^"],
+                  "locks": ["1,"]
+                },
+                "after": {
+                  "date": "2026-06-22",
+                  "blocks": [
+                    {
+                      "id": "block-1",
+                      "name": "Period 1",
+                      "startTime": "09:00",
+                      "endTime": "09:45"
+                    },
+                    {
+                      "id": "block-2",
+                      "name": "Period 2",
+                      "startTime": "09:45",
+                      "endTime": "10:30"
+                    }
+                  ],
+                  "groups": [
+                    {
+                      "id": "group-1",
+                      "name": "Bunk 1"
+                    }
+                  ],
+                  "items": [
+                    {
+                      "kind": "A",
+                      "id": "activity-1",
+                      "name": "Swim"
+                    },
+                    {
+                      "kind": "E",
+                      "id": "set-1",
+                      "name": "Choice Time"
+                    }
+                  ],
+                  "rows": ["1,^"],
+                  "locks": ["1,"]
+                }
+              }
+            ],
+            "versions": [
+              {
+                "id": "schedules-1",
+                "name": "Imported"
+              }
+            ],
+            "left": [
+              {
+                "id": "activity-1",
+                "holds": "Swim"
+              }
+            ],
+            "open": [
+              {
+                "key": "gym",
+                "title": "Is Gym the Big Gym?"
               }
             ]
           }

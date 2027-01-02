@@ -64,7 +64,7 @@ const sampleOf = (form: number): Sample =>
 
 /** Each released sample as it was released, in the order of its form. */
 const RELEASED = [
-  "37ee5157351c2cd14f45f8e42b3a52371a71bdf1c8503b78a9fe45694a8eb1cc"
+  "3d4a9ccb3ad39136aa17b6e39ecc7d2759d1047f79c3e0c7d63cbc09317d2c3c"
 ];
 
 /** Lays a sample in a camp's tables, as the camp's object had stored it. */
@@ -216,9 +216,12 @@ function valuesIn(value: unknown, path: string, found = new Set<string>()) {
   return found;
 }
 
+/** Texts that hold several things at once: an item that carries on, a cell a rainy day left outdoors. */
+const PACKED = ["1,^", "group-1|block-1|activity-1"];
+
 /**
- * What else each field in `value` may be: nothing, blank, yes or no, another listed word, an empty list
- * or, where a list can't be empty, a shorter one. It is put in place
+ * What else each field in `value` may be: nothing, blank, yes or no, none (0), another listed word or
+ * packed text, an empty list or, where a list can't be empty, a shorter one. It is put in place
  * and read with the shape. A field that takes even an object of no shape is nobody's to say.
  */
 function mayBe(
@@ -243,9 +246,9 @@ function mayBe(
       // Any text at all takes every word, and says nothing of which are listed.
       const words =
         (typeof one === "string" || one === null) && !takes("no such word")
-          ? LISTED
+          ? [...LISTED, ...PACKED]
           : [];
-      for (const other of [null, "", true, false, [], ...words]) {
+      for (const other of [null, "", true, false, 0, [], ...words]) {
         if (takes(other)) {
           found.add(at(here, other));
         }
@@ -352,7 +355,7 @@ describe("the samples", () => {
 });
 
 // A real camp leaves much empty. What the sample never shows, a changed shape can stop reading unseen.
-it("the newest holds, in every field, each other thing it may: nothing, a blank, yes and no, an empty list, each listed word", () => {
+it("the newest holds, in every field, each other thing it may: nothing, a blank, yes and no, a 0, an empty list, each listed word", () => {
   const sample = sampleOf(KEPT_FORMAT);
   const missing = new Set<string>();
   const look = (
@@ -433,6 +436,7 @@ describe("a kept camp opens in this build", () => {
   it("a sample kept in an earlier form opens, row for row, and is written the new way at its next save", async () => {
     const now = sampleOf(KEPT_FORMAT);
     const earlier = structuredClone(now);
+    earlier.form = 1;
     for (const { kind, entries } of earlier.rows) {
       for (const entry of entries) {
         entry.format = 1;
