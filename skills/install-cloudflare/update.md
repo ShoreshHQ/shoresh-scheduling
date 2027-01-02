@@ -6,7 +6,7 @@ settings and the records stay. Run each command from the code's top folder unles
 `cloudflare/`. Until these steps are rehearsed, made-up camps only, after an update too
 ([SKILL.md](SKILL.md), top).
 
-1. **Save a camp file first** (the person): open Shoresh, **Settings**, **Save Camp File**. Keep it
+1. **Save a camp file first** (the person, an admin): open Shoresh, **Settings**, **Save Camp File**. Keep it
    somewhere private and outside the code folder. It must be saved today: the update stops without it.
 2. **Get the change.** Make it in the code and commit it; or, for the newest code,
    `git pull --no-rebase`, then `npm ci && (cd cloudflare && npm ci)`. If git says it is up to date
@@ -47,7 +47,7 @@ how the person reads it.
   If that commit's script says it doesn't know the words, bring today's with you and commit them:
   `git checkout <the commit you came from> -- skills/install-cloudflare && git commit -qm "newer install scripts"`.
   Then steps 3 and 4 with a file saved today, or `mend` if Shoresh won't open.
-- **The records back:** [go-back.md](go-back.md), or in Shoresh, **Settings**, **Open Camp File** with
+- **The records back:** [go-back.md](go-back.md), or an admin, in Shoresh, **Settings**, **Open Camp File** with
   that file, which replaces all the camp keeps.
 - If the older code says a newer Shoresh saved the camp, upload the newer commit again.
 

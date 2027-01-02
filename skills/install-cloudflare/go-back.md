@@ -5,7 +5,7 @@ since then is lost**, and the list of people goes back too: anyone removed since
 and anyone added since can't. Say this, and the time, before the person says yes. Only the owner can.
 Never tried on a real account.
 
-1. The person saves a camp file first (**Settings**, **Save Camp File**), so today isn't lost for good
+1. The person, an admin, saves a camp file first (**Settings**, **Save Camp File**), so today isn't lost for good
    [not seen]. If Shoresh won't open, go on without one and say so.
 2. The person, in the dashboard: **Workers & Pages**, `camp-scheduling`, **Settings**, **Variables and
    Secrets**, **Add** `GO_BACK` with the value `on`, then **Deploy** [not seen].

@@ -32,7 +32,7 @@ set -u
 . "$(dirname "$0")/lib.sh"
 
 usage="run 'sh deploy-camp.sh <address>' for a first install, or 'sh deploy-camp.sh update <camp file>' ('mend <camp file>' or 'back' only for a camp that won't open), and add 'go <code>' only after the person's yes."
-copy="the person opens Shoresh, Settings, Save Camp File; then run 'sh $(dirname "$0")/deploy-camp.sh update <that file>'."
+copy="the person, as an admin, opens Shoresh, Settings, Save Camp File; then run 'sh $(dirname "$0")/deploy-camp.sh update <that file>'."
 update=0
 mend=0
 back=0

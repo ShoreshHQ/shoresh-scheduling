@@ -22,7 +22,7 @@ The first choice when it must be shut. The person, in the dashboard:
 ## Delete everything
 
 Records included; it cannot be undone. Shutting the door (above) is the other way. Ask whether they
-want a camp file first (**Settings**, **Save Camp File**): after this there is nothing to save it from. Other Workers in
+want a camp file first (an admin: **Settings**, **Save Camp File**): after this there is nothing to save it from. Other Workers in
 the account that use this one would stop working, and the script can't see whether any do.
 
     sh skills/install-cloudflare/take-down.sh camp-scheduling       # looks
