@@ -1,15 +1,25 @@
 # What deploy-camp.sh and take-down.sh share. Sourced, not run.
 # Ends: 0 done, 1 stopped, 2 the person is needed (their go-ahead or their sign-in).
 
-stop() { echo "STOPPED: $1 Next: $2" >&2; exit "${3:-1}"; }
-needs_you() { echo "NEEDS YOU: $1 Next: $2" >&2; exit 2; }
+# Every line with a value in it goes through this, never `echo`, which reads \n and \0047 in what it
+# is given. No control character in a value can start a line of its own.
+say() { printf '%s' "$*" | LC_ALL=C tr '\000-\037\177' ' '; printf '\n'; }
+# `warned` and `unasked` are what every ending from then on has to say as well (deploy-camp.sh).
+stop() { say "STOPPED: $1 Next: $2${warned-}${unasked-}" >&2; exit "${3:-1}"; }
+needs_you() { say "NEEDS YOU: $1 Next: $2${warned-}${unasked-}" >&2; exit 2; }
+
+# What check-camp.sh said inside another run, marked so that its closing words can't be read as that
+# run's result.
+inner() { printf '%s\n' "$1" | sed 's/^/  check: /'; }
 
 # The scripts' own names, cleared first: one the person's shell had exported would stay exported, so
 # `wrangle` below would wipe it, and what the script starts would be handed its value.
 unset name mark here repo app wrangler go_file cf_token chosen account_id after one started_by \
   who asked signed accounts line account_name version id running recorded status live worker state \
-  code given kept agreed usage code_given update address commit named label taken kind reply built before \
-  resolver unlooked
+  code given kept agreed usage code_given update mend lock address commit named label taken kind reply built before \
+  resolver unlooked file older was words first tied looked copy copy_print copy_day copy_holds \
+  quiet heard outside seen again outside_before tables kept_up ways failed wrong person well unwell uploaded newer \
+  count warned unasked kept_settings back history earlier now_live earlier_settings earlier_mark mend_it can_back
 
 name=camp-scheduling
 # The lasting mark: a setting every upload carries, with a random id made at the first. It is how a
@@ -56,12 +66,30 @@ wrangle() (
   [ -z "$cf_token" ] || export CLOUDFLARE_API_TOKEN="$cf_token"
   [ -z "$account_id" ] || export CLOUDFLARE_ACCOUNT_ID="$account_id"
   export STARTED_BY="$started_by" WRANGLER_SEND_METRICS=false WRANGLER_SEND_ERROR_REPORTS=false WRANGLER_HIDE_BANNER=true
+  # No log file of its own: one would hold the account's id.
+  export WRANGLER_WRITE_LOGS=false
+  # Not for a look: at this level wrangler 4.177.0 may leave out the answer asked for.
+  [ -z "$quiet" ] || export WRANGLER_LOG=error
   exec "$@" </dev/null
 )
+quiet=""
+
+# An upload or a delete. After a deploy from the dashboard, wrangler 4.177.0 warns with the settings
+# that differ, values and all (one is the owner's email): only errors are asked of it, and what it
+# says is shown only when it fails or the change isn't there afterwards, through redact.mjs.
+change() {
+  heard="$(quiet=1; wrangle "$@" 2>&1)" && return 0
+  tell_heard
+  return 1
+}
+tell_heard() {
+  printf '%s\n' "$heard" | node "$here/redact.mjs" >&2
+  heard=""
+}
 
 # The value in wrangler's JSON answer: $1 is a JavaScript expression over `json`.
 from_json() {
-  node -e 'const all = require("fs").readFileSync(0, "utf8"); const json = JSON.parse(all.slice(all.indexOf("{"), all.lastIndexOf("}") + 1)); process.stdout.write(String((new Function("json", "return " + process.argv[1]))(json) ?? ""))' "$1" 2>/dev/null
+  node -e 'const all = require("fs").readFileSync(0, "utf8"); const text = all.trim(); const json = JSON.parse(text.startsWith("[") ? text : all.slice(all.indexOf("{"), all.lastIndexOf("}") + 1)); process.stdout.write(String((new Function("json", "return " + process.argv[1]))(json) ?? ""))' "$1" 2>/dev/null
 }
 
 # What wrangler would read besides what the script gives it, and the Worker's name. An account_id in
@@ -74,6 +102,7 @@ check_settings() {
   named="$(sed -n 's/^ *"name": *"\([^"]*\)".*/\1/p' "$app/wrangler.jsonc" | head -1)"
   [ "$named" = "$name" ] || stop "the Worker's name in cloudflare/wrangler.jsonc is '${named:-nothing}', not $name." "run this from a clean copy of the release."
   installed
+  looked="$(node "$here/keeps-records.mjs" "$app/wrangler.jsonc" 2>&1)" || stop "$looked" "run this from a clean copy of the release."
 }
 
 cant_ask() {
@@ -92,7 +121,7 @@ which_account() {
     needs_you "wrangler isn't signed in to Cloudflare." "the person signs in (SKILL.md, step 3), then run this again."
   fi
   [ "$asked" -eq 0 ] && [ "$signed" = true ] || cant_ask
-  accounts="$(printf '%s' "$who" | from_json 'json.accounts.map((one) => one.id + " " + one.name).join("\n")')"
+  accounts="$(printf '%s' "$who" | from_json 'json.accounts.map((one) => (one.id + " " + one.name).replace(/[\u0000-\u001f\u007f-\u009f]/g, " ")).join("\n")')"
   [ -n "$accounts" ] || cant_ask
   if [ -n "$chosen" ]; then
     line="$(printf '%s\n' "$accounts" | awk -v id="$chosen" '$1 == id')"
@@ -112,6 +141,14 @@ setting() {
   printf '%s' "$live" | from_json "(json.resources.bindings.find((one) => one.type === 'plain_text' && one.name === '$1') || {}).text"
 }
 
+# Whether $1 is $2 characters of lower-case hex, and nothing else.
+hex_of() {
+  case "$1" in
+    *[!0123456789abcdef]*) return 1 ;;
+  esac
+  [ "${#1}" -eq "$2" ]
+}
+
 # Sets the account (which_account), `worker` (none, or ours), and for ours `version` (the one live),
 # `id` (its lasting mark), `running` (the commit it was built from) and `recorded` (the address it
 # was given). Anything else stops.
@@ -122,12 +159,20 @@ look_at_account() {
   running=""
   recorded=""
   if status="$(wrangle looking deployments status --name "$name" --json 2>/dev/null)"; then
+    count="$(printf '%s' "$status" | from_json 'json.versions.length')"
+    case "$count" in
+      1) ;;
+      '' | 0 | *[!0-9]*) cant_ask ;;
+      *) stop "Cloudflare has $count versions of Shoresh live at once, so it can't be told which one people get." "the person puts one of them at 100% in the Cloudflare dashboard, then run this again." ;;
+    esac
     version="$(printf '%s' "$status" | from_json 'json.versions[0].version_id')"
     [ -n "$version" ] || cant_ask
     live="$(wrangle looking versions view "$version" --name "$name" --json 2>/dev/null)" || cant_ask
     id="$(setting "$mark")"
-    printf '%s\n' "$id" | grep -Eq '^[0-9a-f]{32}$' || stop "the account has a Worker called $name that this skill did not put there, so it is left alone." "the person looks at it in the Cloudflare dashboard, under Workers & Pages, and decides what it is."
+    hex_of "$id" 32 || needs_you "the account has a Worker called $name that this skill did not put there, so it is left alone." "the person looks at it in the Cloudflare dashboard, under Workers & Pages: when it was last changed and what address it has. Then either they use another account of the camp's, or, only if they are sure it is nobody's, they remove it themselves."
+    # Not a commit, not said: it is printed, and given to git.
     running="$(setting SCHEDULER_COMMIT)"
+    hex_of "$running" 40 || running=""
     recorded="$(setting SCHEDULER_ADDRESS)"
     case "$recorded" in
       *[!a-z0-9.-]*) recorded="" ;;

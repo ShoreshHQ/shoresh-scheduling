@@ -1,225 +1,56 @@
 /**
- * Putting a made-up camp's Shoresh online, checking it and taking it down
- * (skills/install-cloudflare). Cloudflare, DNS and the address are stand-ins: nothing here touches
- * the network or an account.
- *
- * The scripts take no setting that says where the repository or wrangler is. Each test copies them
- * into a made-up repository and runs the copy, so every path they can work out ends inside that
- * folder, whatever is taken out of them. (2025-12-25: a test of the preview's script, with one
- * guard taken out, ran the real wrangler and made a real Worker.)
+ * Putting a made-up camp's Shoresh online and taking it down (skills/install-cloudflare), against
+ * the stand-ins in install-camp.ts.
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  symlinkSync,
-  utimesSync,
-  writeFileSync
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readdirSync, readFileSync, utimesSync } from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, it } from "node:test";
-
-const REPO = path.resolve(import.meta.dirname, "../..");
-const SKILL = path.join(REPO, "skills/install-cloudflare");
-const SCRIPTS = ["lib.sh", "deploy-camp.sh", "take-down.sh", "check-camp.sh"];
-
-let dir: string;
-let repo: string;
-
-const put = (file: string, text: string, runs = false): void => {
-  mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, text);
-  if (runs) {
-    chmodSync(file, 0o755);
-  }
-};
-/** A program that only writes down how it was called. */
-const standIn = (file: string, body: string): void => {
-  put(file, `#!/bin/sh\n${body}\n`, true);
-};
-const note = (name: string): string =>
-  `echo "${name} $*" >> "${dir}/calls.log"`;
-const calls = (): string[] => {
-  const file = path.join(dir, "calls.log");
-  return existsSync(file) ? readFileSync(file, "utf8").trim().split("\n") : [];
-};
-/** The only environment any script gets: no sign-in, no Cloudflare setting, stand-ins first. */
-const environment = (): Record<string, string> => ({
-  PATH: `${path.join(dir, "bin")}:/usr/bin:/bin`,
-  HOME: path.join(dir, "home")
-});
-const sh = (
-  script: string,
-  args: readonly string[] = [],
-  /** What a person may have set: a made-up account id or API token, never a real one. */
-  also: Readonly<Record<string, string>> = {}
-): { code: number; out: string } => {
-  const done = spawnSync("sh", [script, ...args], {
-    cwd: repo,
-    env: { ...environment(), ...also },
-    encoding: "utf8",
-    timeout: 30_000
-  });
-  return { code: done.status ?? -1, out: done.stdout + done.stderr };
-};
-const script = (name: string): string =>
-  path.join(repo, "skills/install-cloudflare", name);
-const run = (name: string, ...args: string[]): { code: number; out: string } =>
-  sh(script(name), args);
-
-/**
- * Wrangler, at the only place the scripts look for it: inside the made-up repository. It behaves as
- * wrangler 4.177.0's source does where the scripts depend on it: an error goes to stderr and ends
- * with the path of a log file that is new each time; `whoami --json` ends 1 when signed out; several
- * accounts and none named is an error; an upload keeps the settings made before (`keep_vars`); and
- * a question it asks with no keyboard is answered for it. What it holds is in `worker.json`.
- */
-const fakeWrangler = (): string => `
-const { appendFileSync, existsSync, fstatSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
-const args = process.argv.slice(2);
-const dir = ${JSON.stringify(dir)};
-appendFileSync(dir + "/calls.log", "wrangler " + args.join(" ") + "\\n");
-const there = (name) => existsSync(dir + "/" + name);
-const read = (name) => JSON.parse(readFileSync(dir + "/" + name, "utf8"));
-const fail = (message) => {
-  const stamp = new Date().toISOString().replaceAll(":", "-") + "-" + process.pid;
-  process.stderr.write("\\n[ERROR] " + message + "\\n\\nLogs were written to \\"" + dir + "/logs/wrangler-" + stamp + ".log\\"\\n");
-  process.exit(1);
-};
-const accounts = there("accounts.json") ? read("accounts.json") : [{ id: "a".repeat(32), name: "Made-up Camp" }];
-appendFileSync(dir + "/keyboard.log", (fstatSync(0).isCharacterDevice() ? "none" : "there") + "\\n");
-// The account, in wrangler's order: the settings file, the variable, the one it remembers.
-const config = args.includes("--config") ? args[args.indexOf("--config") + 1] : "wrangler.jsonc";
-const inFile = existsSync(config) ? /^\\s*"account_id"\\s*:\\s*"([^"]*)"/m.exec(readFileSync(config, "utf8")) : null;
-const remembered = there("remembered") ? readFileSync(dir + "/remembered", "utf8") : undefined;
-const named = (inFile && inFile[1]) || process.env.CLOUDFLARE_ACCOUNT_ID || remembered;
-if (args[0] === "whoami") {
-  if (args.includes("--json")) {
-    if (there("signed-out")) {
-      console.log(JSON.stringify({ loggedIn: false }));
-      process.exit(1);
-    }
-    console.log(JSON.stringify({ loggedIn: true, authType: "OAuth Token", email: "someone@example.org", accounts }, null, 2));
-  } else {
-    console.log(there("signed-out") ? "You are not authenticated." : accounts.map((one) => one.name + " " + one.id).join("\\n"));
-  }
-  process.exit(0);
-}
-appendFileSync(dir + "/accounts-used.log", args[0] + " " + (named || "none") + "\\n");
-if (there("account-fails")) fail("Authentication error [code: 10000]");
-if (accounts.length > 1 && !named) fail("More than one account available but unable to select one in non-interactive mode.");
-const worker = there("worker.json") ? read("worker.json") : null;
-const absent = () => fail("A request to the Cloudflare API failed.\\n\\n  This Worker does not exist on your account. [code: 10007]");
-if (args[0] === "deployments") {
-  if (!worker) absent();
-  console.log(JSON.stringify({ versions: [{ version_id: worker.version, percentage: 100 }] }, null, 2));
-}
-if (args[0] === "versions") {
-  if (!worker) absent();
-  const bindings = Object.entries(worker.vars).map(([name, text]) => ({ name, text, type: "plain_text" }));
-  console.log(JSON.stringify({ id: args[2], resources: { bindings } }, null, 2));
-}
-if (args[0] === "deploy") {
-  appendFileSync(dir + "/deploy-env.log", JSON.stringify(process.env) + "\\n");
-  if (there("deploy-fails")) fail("The upload failed.");
-  if (there("deploy-declined")) process.exit(0);
-  const vars = { ...(worker ? worker.vars : {}) };
-  args.forEach((arg, at) => {
-    if (args[at - 1] === "--var") vars[arg.slice(0, arg.indexOf(":"))] = arg.slice(arg.indexOf(":") + 1);
-  });
-  writeFileSync(dir + "/worker.json", JSON.stringify({ version: "v" + Date.now() + "-" + process.pid, vars }));
-}
-// What can happen between an upload or a delete and the look after it.
-if (args[0] === "deploy" || args[0] === "delete") {
-  if (there("then-signed-out")) writeFileSync(dir + "/signed-out", "");
-  if (there("then-account-fails")) writeFileSync(dir + "/account-fails", "");
-}
-if (args[0] === "delete") {
-  if (there("delete-fails")) fail("The delete failed.");
-  if (there("delete-declined")) process.exit(0);
-  rmSync(dir + "/worker.json", { force: true });
-}
-`;
-
-beforeEach(() => {
-  dir = realpathSync(mkdtempSync(path.join(tmpdir(), "deploy-camp-")));
-  repo = path.join(dir, "repo");
-  mkdirSync(path.join(dir, "home"));
-  const bin = path.join(dir, "bin");
-  for (const name of ["npx", "wrangler"]) {
-    standIn(path.join(bin, name), `${note(name)}; exit 1`);
-  }
-  standIn(
-    path.join(bin, "npm"),
-    `${note("npm")}; env > "${dir}/build-env.log"; [ ! -e "${dir}/during-build" ] || . "${dir}/during-build"`
-  );
-  // Whatever a script hands to `env` on its command line is what others could read in `ps`.
-  standIn(
-    path.join(bin, "env"),
-    `echo "$*" >> "${dir}/env-args.log"; exec /usr/bin/env "$@"`
-  );
-  // dig: NXDOMAIN, or what a test put in `dns`.
-  standIn(
-    path.join(bin, "dig"),
-    `${note("dig")}; [ -e "${dir}/dig-fails" ] && exit 9; if [ -e "${dir}/dns" ]; then cat "${dir}/dns"; else echo ";; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 1"; fi`
-  );
-  // curl: nothing answers, unless a test put an answer in `answer` ("<code> <redirect>").
-  standIn(
-    path.join(bin, "curl"),
-    `${note("curl")}; case "$*" in *https://one.one.one.one/) [ ! -e "${dir}/doh-fails" ] || exit 6; exit 0 ;; esac; [ -e "${dir}/answer" ] || exit 6; cat "${dir}/answer"`
-  );
-  symlinkSync(process.execPath, path.join(bin, "node"));
-  put(
-    path.join(repo, "cloudflare/node_modules/wrangler/bin/wrangler.js"),
-    fakeWrangler()
-  );
-  standIn(path.join(repo, "core/build-wasm.sh"), note("build-wasm"));
-  put(
-    path.join(repo, "cloudflare/wrangler.jsonc"),
-    readFileSync(path.join(REPO, "cloudflare/wrangler.jsonc"), "utf8")
-  );
-  for (const name of SCRIPTS) {
-    const from = path.join(SKILL, name);
-    if (existsSync(from)) {
-      put(script(name), readFileSync(from, "utf8"));
-    }
-  }
-  put(
-    path.join(repo, ".gitignore"),
-    "cloudflare/node_modules\ncloudflare/.wrangler\n.env*\n.dev.vars*\n"
-  );
-  for (const args of [
-    ["init", "-q"],
-    ["add", "-A"],
-    [
-      ...["-c", "user.name=t", "-c", "user.email=t@example.org"],
-      ...["commit", "-qm", "c"]
-    ]
-  ]) {
-    const done = spawnSync("git", ["-C", repo, ...args], {
-      env: environment(),
-      encoding: "utf8",
-      timeout: 30_000
-    });
-    assert.equal(done.status, 0, done.stderr);
-  }
-});
-afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
-});
+import { describe, it } from "node:test";
+import {
+  REPO,
+  dir,
+  repo,
+  copy,
+  put,
+  standIn,
+  calls,
+  environment,
+  sh,
+  script,
+  run,
+  HOST,
+  SCRIPT_NAME,
+  INSTALL,
+  TWO,
+  says,
+  unsay,
+  logged,
+  installed,
+  somebodys,
+  changes,
+  uploads,
+  codeIn,
+  go,
+  stopped,
+  commit,
+  uploadedWith,
+  own,
+  cleared,
+  NAMES,
+  namesTheUnlooked
+} from "./install-camp.ts";
 
 describe("a test can't reach the real wrangler", () => {
   it("has no sign-in, no Cloudflare setting and no wrangler or npx but the stand-ins", () => {
     const env = environment();
-    assert.deepEqual(Object.keys(env), ["PATH", "HOME"]);
+    assert.deepEqual(Object.keys(env), [
+      "PATH",
+      "HOME",
+      "HEAVY_LOCK",
+      "HEAVY_POLL"
+    ]);
+    assert.ok(env["HEAVY_LOCK"]?.startsWith(dir));
     assert.deepEqual(readdirSync(env["HOME"] ?? ""), []);
     for (const folder of (env["PATH"] ?? "").split(":")) {
       for (const name of ["wrangler", "npx"]) {
@@ -241,88 +72,6 @@ describe("a test can't reach the real wrangler", () => {
     assert.deepEqual(calls(), ["wrangler a", "npx wrangler b", "wrangler c"]);
   });
 });
-
-const HOST = "camp.example.org";
-const SCRIPT_NAME = "skills/install-cloudflare/deploy-camp.sh";
-const INSTALL = "c".repeat(32);
-const RUNNING = "d".repeat(40);
-const TWO = [
-  { id: "a".repeat(32), name: "Made-up Camp" },
-  { id: "b".repeat(32), name: "Somebody Else" }
-];
-const says = (name: string, text = ""): void => {
-  writeFileSync(path.join(dir, name), text);
-};
-const unsay = (name: string): void => {
-  rmSync(path.join(dir, name), { force: true });
-};
-const logged = (name: string): string[] => {
-  const file = path.join(dir, name);
-  return existsSync(file) ? readFileSync(file, "utf8").trim().split("\n") : [];
-};
-/** A Shoresh already in the account, as an earlier run left it. */
-const installed = (vars: Record<string, string> = {}): void => {
-  says(
-    "worker.json",
-    JSON.stringify({
-      version: "v0",
-      vars: {
-        SCHEDULER_INSTALL: INSTALL,
-        SCHEDULER_COMMIT: RUNNING,
-        SCHEDULER_ADDRESS: HOST,
-        ...vars
-      }
-    })
-  );
-};
-/** A Worker of the same name that somebody else put there. */
-const somebodys = (): void => {
-  says("worker.json", JSON.stringify({ version: "v0", vars: {} }));
-};
-/** The calls that change something: the build and wrangler's upload or delete. */
-const changes = (): string[] =>
-  calls().filter((call) =>
-    /^(build-wasm|npm|wrangler deploy|wrangler delete)( |$)/.test(call)
-  );
-const uploads = (): string[] =>
-  calls().filter((call) => call.startsWith("wrangler deploy "));
-const codeIn = (out: string): string =>
-  / go ([0-9a-f]{8})'/.exec(out)?.[1] ?? assert.fail(`no code in:\n${out}`);
-/** The look, then the same with the code it printed, as after the person's yes. */
-const go = (
-  name: string,
-  first: string,
-  also: Readonly<Record<string, string>> = {}
-): { code: number; out: string } => {
-  const look = sh(script(name), [first], also);
-  assert.equal(look.code, 2, look.out);
-  return sh(script(name), [first, "go", codeIn(look.out)], also);
-};
-const stopped = (why: RegExp, ...args: string[]): void => {
-  const { code, out } = run("deploy-camp.sh", ...args);
-  assert.equal(code, 1, out);
-  assert.match(out, /^STOPPED: .+ Next: .+/m);
-  assert.match(out, why);
-  assert.deepEqual(changes(), [], out);
-};
-const commit = (file: string, text: string): void => {
-  put(path.join(repo, file), text);
-  for (const args of [
-    ["add", "-A"],
-    [
-      ...["-c", "user.name=t", "-c", "user.email=t@example.org"],
-      ...["commit", "-qm", "d"]
-    ]
-  ]) {
-    const done = spawnSync("git", ["-C", repo, ...args], {
-      env: environment(),
-      timeout: 30_000
-    });
-    assert.equal(done.status, 0);
-  }
-};
-const uploadedWith = (): Record<string, string> =>
-  JSON.parse(logged("deploy-env.log").at(-1) ?? "{}") as Record<string, string>;
 
 describe("a whole first install, against wrangler as it behaves", () => {
   it("looks, goes on the person's yes, uploads and checks", () => {
@@ -354,7 +103,7 @@ describe("the account it works in", () => {
   it("is named to the person, and named to every call", () => {
     const done = go("deploy-camp.sh", HOST);
     assert.equal(done.code, 0, done.out);
-    const look = run("deploy-camp.sh", "update");
+    const look = run("deploy-camp.sh", "update", copy);
     assert.match(look.out, /^Account: Made-up Camp/m);
     assert.doesNotMatch(look.out, /someone@example\.org/);
     for (const used of logged("accounts-used.log")) {
@@ -397,30 +146,14 @@ describe("the account it works in", () => {
   });
 });
 
-/** Every name a script gives a value of its own: none may be the person's to fill. */
-const own = (file: string): string[] => {
-  const text = readFileSync(path.join(SKILL, file), "utf8").replace(
-    /^\s*#.*$/gm,
-    ""
-  );
-  return [
-    ...text.matchAll(
-      /(?:^|;|&&|\|\||\{|\)|\bthen|\belse)[ \t]*([a-z_][a-z0-9_]*)=/gm
-    ),
-    ...text.matchAll(/\bfor ([a-z_][a-z0-9_]*) in\b/g)
-  ].map((found) => found[1] ?? "");
-};
-const cleared = (file: string): string[] =>
-  [
-    ...readFileSync(path.join(SKILL, file), "utf8")
-      .replace(/\\\n/g, " ")
-      .matchAll(/^unset ([a-z_ 0-9]+)$/gm)
-  ].flatMap((found) => (found[1] ?? "").trim().split(/\s+/));
-const NAMES = [...new Set(SCRIPTS.flatMap(own))];
-
 describe("a name already set in the person's shell", () => {
   it("is cleared by each script before it uses it", () => {
-    for (const file of ["deploy-camp.sh", "take-down.sh", "lib.sh"]) {
+    for (const file of [
+      "deploy-camp.sh",
+      "take-down.sh",
+      "lib.sh",
+      "camp-settings.sh"
+    ]) {
       const lib = cleared("lib.sh");
       assert.deepEqual(
         own(file).filter((name) => !lib.includes(name)),
@@ -464,11 +197,18 @@ describe("what wrangler is run with", () => {
 });
 
 describe("the deploy script stops", () => {
-  it("at a Worker named camp-scheduling that this skill didn't put there", () => {
+  it("at a Worker named camp-scheduling that this skill didn't put there, needing the person", () => {
     somebodys();
-    stopped(/this skill did not put there/, HOST);
-    stopped(/this skill did not put there/, "update");
-    stopped(/this skill did not put there/, "update", "go", "00000000");
+    for (const args of [
+      [HOST],
+      ["update", copy],
+      ["update", copy, "go", "00000000"]
+    ]) {
+      const { code, out } = run("deploy-camp.sh", ...args);
+      assert.equal(code, 2, out);
+      assert.match(out, /^NEEDS YOU: .+ Next: .+/m);
+      assert.deepEqual(changes(), [], out);
+    }
   });
 
   it("after looking, needing the person, with nothing built or uploaded", () => {
@@ -570,10 +310,10 @@ describe("the deploy script stops", () => {
 
   it("when the version live changed after the look", () => {
     installed();
-    const code = codeIn(run("deploy-camp.sh", "update").out);
+    const code = codeIn(run("deploy-camp.sh", "update", copy).out);
     const worker = path.join(dir, "worker.json");
     put(worker, readFileSync(worker, "utf8").replace('"v0"', '"v1"'));
-    stopped(/doesn't fit what is here now/, "update", "go", code);
+    stopped(/doesn't fit what is here now/, "update", copy, "go", code);
   });
 
   it("for an account named in the settings file, which wrangler puts first", () => {
@@ -582,7 +322,7 @@ describe("the deploy script stops", () => {
       "cloudflare/wrangler.jsonc",
       `{\n  "name": "camp-scheduling",\n  "account_id": "${"b".repeat(32)}"\n}\n`
     );
-    stopped(/account_id/, "update");
+    stopped(/account_id/, "update", copy);
     stopped(/account_id/, HOST);
   });
 
@@ -688,8 +428,9 @@ describe("the deploy script stops", () => {
   it("without asking whether the address is free, on an update", () => {
     installed();
     assert.equal(go("deploy-camp.sh", "update").code, 0);
+    // It does ask the address, as a stranger (camp-update.test.ts), never whether it is free.
     assert.deepEqual(
-      calls().filter((call) => /^(dig|curl) /.test(call)),
+      calls().filter((call) => /^dig |^curl .*--doh-url/.test(call)),
       []
     );
   });
@@ -703,7 +444,7 @@ describe("the deploy script stops", () => {
     assert.match(out, /^NEEDS YOU: wrangler isn't signed in/m);
     unsay("signed-out");
     unsay("account-fails");
-    stopped(/no Shoresh to update/, "update");
+    stopped(/no Shoresh to update/, "update", copy);
   });
 
   it("when the build fails: nothing is uploaded", () => {
@@ -723,15 +464,17 @@ describe("the deploy script uploads", () => {
   it("a first install at the address, built first, saying it is online and who started it", () => {
     const done = go("deploy-camp.sh", HOST);
     assert.equal(done.code, 0, done.out);
+    const built =
+      "cargo build -j 2 --locked --release --lib -p engine --target wasm32-unknown-unknown";
     assert.deepEqual(changes().slice(0, 3), [
-      "build-wasm ",
-      "build-wasm --features live --target-dir target/live",
+      built,
+      `${built} --features live --target-dir target/live`,
       "npm run page"
     ]);
     assert.match(
       uploads()[0] ?? "",
       new RegExp(
-        `^wrangler deploy --var RUNS_ON:cloudflare --var SCHEDULER_INSTALL:[0-9a-f]{32} --var SCHEDULER_COMMIT:[0-9a-f]{40} --var SCHEDULER_ADDRESS:${HOST} --message Shoresh [0-9a-f]{40} --durable-objects-code-update-mode immediate --domain ${HOST} --config wrangler\\.jsonc$`
+        `^wrangler deploy --var RUNS_ON:cloudflare --var SCHEDULER_INSTALL:[0-9a-f]{32} --var SCHEDULER_COMMIT:[0-9a-f]{40} --var SCHEDULER_ADDRESS:${HOST} --var SCHEDULER_BACK:no --message Shoresh [0-9a-f]{40} --durable-objects-code-update-mode immediate --domain ${HOST} --config wrangler\\.jsonc$`
       )
     );
     const env = uploadedWith();
@@ -761,9 +504,9 @@ describe("the deploy script uploads", () => {
 
   it("an update naming no address to take over, keeping the mark and showing the camp's address", () => {
     installed();
-    const look = run("deploy-camp.sh", "update");
+    const look = run("deploy-camp.sh", "update", copy);
     assert.match(look.out, /^Address: https:\/\/camp\.example\.org/m);
-    const done = run("deploy-camp.sh", "update", "go", codeIn(look.out));
+    const done = run("deploy-camp.sh", "update", copy, "go", codeIn(look.out));
     assert.equal(done.code, 0, done.out);
     assert.match(
       uploads()[0] ?? "",
@@ -789,11 +532,13 @@ describe("the deploy script uploads", () => {
   it("with none of the computer's other settings, and a token only in wrangler's own", () => {
     const done = go("deploy-camp.sh", HOST, {
       WRANGLER_LOG: "debug",
+      WRANGLER_LOG_PATH: "made-up",
       STARTED_BY: "x",
       CLOUDFLARE_API_TOKEN: "made-up-token"
     });
     assert.equal(done.code, 0, done.out);
-    assert.equal(uploadedWith()["WRANGLER_LOG"], undefined);
+    assert.equal(uploadedWith()["WRANGLER_LOG"], "error");
+    assert.equal(uploadedWith()["WRANGLER_LOG_PATH"], undefined);
     assert.equal(uploadedWith()["STARTED_BY"], SCRIPT_NAME);
     assert.equal(uploadedWith()["CLOUDFLARE_API_TOKEN"], "made-up-token");
     // Not on a command line, where `ps` shows it, and not in what the build runs with.
@@ -866,12 +611,6 @@ describe("after an upload", () => {
   });
 });
 
-const namesTheUnlooked = (out: string): void => {
-  for (const item of [/Durable Objects/, /\bDNS\b/, /sign-in/]) {
-    assert.match(out, item);
-  }
-};
-
 describe("taking it down", () => {
   it("deletes nothing without the Worker's name and the code from the look", () => {
     installed();
@@ -904,7 +643,7 @@ describe("taking it down", () => {
 
   it("never takes a go-ahead for an upload as one to delete", () => {
     installed();
-    const code = codeIn(run("deploy-camp.sh", "update").out);
+    const code = codeIn(run("deploy-camp.sh", "update", copy).out);
     assert.equal(run("take-down.sh", "camp-scheduling", "go", code).code, 1);
     assert.deepEqual(changes(), []);
   });
@@ -975,132 +714,5 @@ describe("taking it down", () => {
     assert.equal(code, 1, out);
     assert.match(out, /couldn't be asked/);
     assert.deepEqual(changes(), []);
-  });
-});
-
-describe("checking it from outside", () => {
-  const SIGN_IN =
-    "302|https://team.cloudflareaccess.com/cdn-cgi/access/login/x|";
-  /** Plain http sends on to https, unless a test says otherwise. */
-  const answers = (
-    https: string,
-    http = "301|https://x/|",
-    version = "8.7.1"
-  ): void => {
-    standIn(
-      path.join(dir, "bin/curl"),
-      `[ "$1" != --version ] || { echo "curl ${version} (made-up)"; exit 0; }; ${note("curl")}; for last; do :; done; case "$last" in http://*) printf %s "${http.split("|")[0] ?? ""}" ;; *) printf %s '${https}' ;; esac`
-    );
-  };
-  const check = (): { code: number; out: string } => run("check-camp.sh", HOST);
-
-  it("says which version answered, and never passes another", () => {
-    const commit = "d".repeat(40);
-    const about = (): { code: number; out: string } =>
-      run("check-camp.sh", HOST, commit);
-    answers(`503||${commit}`);
-    assert.match(about().out, new RegExp(`ok {4}version: commit ${commit}`));
-    assert.equal(about().code, 2);
-    for (const said of ["e".repeat(40), ""]) {
-      answers(`503||${said}`);
-      const { code, out } = about();
-      assert.equal(code, 1, out);
-      assert.match(out, /not the one asked about/);
-    }
-    answers(SIGN_IN);
-    const behind = about();
-    assert.equal(behind.code, 2, behind.out);
-    assert.match(behind.out, /can't be seen from outside/);
-    assert.equal(run("check-camp.sh", HOST, "abc").code, 1);
-  });
-
-  it("passes only when a stranger is sent to Cloudflare's sign-in, the app among what is asked", () => {
-    answers(SIGN_IN);
-    const { code, out } = check();
-    assert.equal(code, 0, out);
-    // Access in front says nothing about what is behind it.
-    for (const item of [/settings/, new RegExp(`https://${HOST}/`)]) {
-      assert.match(out, item);
-    }
-    assert.ok(
-      calls().some((call) => call.endsWith(`https://${HOST}/`)),
-      out
-    );
-  });
-
-  it("asks for the camp's records and tries a made-up sign-in", () => {
-    answers(SIGN_IN);
-    assert.equal(check().code, 0);
-    assert.ok(
-      calls().some((call) =>
-        new RegExp(`-X POST .*https://${HOST}/camp/read$`).test(call)
-      )
-    );
-    assert.ok(
-      calls().some((call) =>
-        call.includes("Cf-Access-Jwt-Assertion: made.up.token")
-      )
-    );
-  });
-
-  it("with a curl too old to read the version, says it can't tell", () => {
-    for (const version of ["7.81.0", "7.83.1"]) {
-      answers("503||", undefined, version);
-      const { code, out } = run("check-camp.sh", HOST, "d".repeat(40));
-      assert.equal(code, 2, out);
-      assert.match(out, /too old to read which version answered/);
-      assert.doesNotMatch(out, /^FAIL/m);
-    }
-  });
-
-  it("says shut, not set up, when Shoresh itself refuses", () => {
-    answers("503||");
-    const { code, out } = check();
-    assert.equal(code, 2, out);
-    assert.match(out, /^NEEDS YOU: .+ Next: /m);
-    assert.match(out, /SHUT {2}the app/);
-  });
-
-  it("fails when a stranger is answered, sent elsewhere, or it can't be told", () => {
-    for (const answer of [
-      "200||",
-      "302|https://example.net/team.cloudflareaccess.com/|",
-      "302|https://team.cloudflareaccess.com.example.net/|",
-      "404||",
-      "500||"
-    ]) {
-      answers(answer);
-      assert.equal(check().code, 1, answer);
-    }
-    answers(SIGN_IN, "200||");
-    assert.equal(check().code, 1, "plain http");
-    standIn(path.join(dir, "bin/curl"), "exit 6");
-    assert.match(check().out, /can't be told/);
-    assert.equal(check().code, 1);
-    assert.equal(run("check-camp.sh", "https://x").code, 1);
-    assert.equal(run("check-camp.sh").code, 1);
-  });
-});
-
-describe("with every stop taken out of the scripts", () => {
-  it("an upload and a delete still reach only the stand-in", () => {
-    for (const name of ["lib.sh", "check-camp.sh"]) {
-      const text = readFileSync(script(name), "utf8");
-      const bare = text.replace(
-        /^(stop|needs_you)\(\) \{.*\}$/gm,
-        "$1() { :; }"
-      );
-      assert.notEqual(bare, text, name);
-      writeFileSync(script(name), bare);
-    }
-    run("deploy-camp.sh", "Anything At All", "go", "made-up");
-    installed();
-    run("take-down.sh", "anything", "go", "made-up");
-    assert.ok(calls().some((call) => call.startsWith("wrangler deploy ")));
-    assert.ok(
-      calls().includes(
-        "wrangler delete --name camp-scheduling --config wrangler.jsonc"
-      )
-    );
   });
 });
