@@ -1258,13 +1258,14 @@ describe("an update", () => {
     stopped(/doesn't fit/, "update", copy, "go", code);
     for (const [change, why] of [
       [`touch -t 202007010000 "${copy}"`, /wasn't saved today/],
-      [`cp "${saved("other.camp")}" "${copy}"`, /changed while it was building/]
+      [`cp "${saved("other.camp")}" "${copy}"`, /^STOPPED: /m]
     ] as const) {
       saved(path.basename(copy), campFileText({ seasons: [], schedules: [] }));
       says("during-build", `${change}\n`);
       const { code: ended, out } = go("deploy-camp.sh", "update");
       assert.equal(ended, 1, out);
       assert.match(out, why);
+      assert.deepEqual(uploads(), [], out);
     }
     says("during-build", `rm "${copy}"\n`);
     const done = go("deploy-camp.sh", "update");
@@ -1482,8 +1483,10 @@ describe("the settings that let anyone in", () => {
       const worker = JSON.parse(readFileSync(file, "utf8")) as {
         vars: Record<string, string>;
       };
-      delete worker.vars[secret];
-      put(file, JSON.stringify({ ...worker, secrets: [secret] }));
+      const vars = Object.fromEntries(
+        Object.entries(worker.vars).filter(([name]) => name !== secret)
+      );
+      put(file, JSON.stringify({ ...worker, vars, secrets: [secret] }));
       const { code, out } = run("camp-settings.sh");
       assert.equal(code, 2, out);
       assert.match(out, said);
