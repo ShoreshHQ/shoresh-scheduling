@@ -43,7 +43,7 @@ const NO_ORG_EFFECT = [
   // How we work, written down (skills/<name>/): steps and the scripts they run by hand. The org
   // check runs none of them.
   /^skills\//,
-  // The front door to those scripts: a link to skills/shoresh/cli.js.
+  // The front door to those scripts: it starts skills/shoresh/cli.js.
   /^shoresh$/,
   /^\.vscode\//,
   /^(?!force-app\/|\.github\/)[^/].*\.md$/,

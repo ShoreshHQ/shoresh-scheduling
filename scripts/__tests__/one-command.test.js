@@ -36,8 +36,8 @@ beforeAll(() => {
     path.join(REPO, "skills/shoresh/cli.js"),
     path.join(made, "skills/shoresh/cli.js")
   );
-  fs.chmodSync(path.join(made, "skills/shoresh/cli.js"), 0o755);
-  fs.symlinkSync("skills/shoresh/cli.js", path.join(made, "shoresh"));
+  fs.copyFileSync(path.join(REPO, "shoresh"), path.join(made, "shoresh"));
+  fs.chmodSync(path.join(made, "shoresh"), 0o755);
 });
 afterAll(() => fs.rmSync(made, { recursive: true, force: true }));
 
@@ -263,13 +263,10 @@ it("an AI here is listed one skill, and no old one", () => {
   })
     .split("\n")
     .filter((file) => /(^|\/)\.claude\/skills(\/|$)/.test(file));
-  expect(tracked).toEqual([".claude/skills/shoresh"]);
+  expect(tracked).toEqual([".claude/skills/shoresh/SKILL.md"]);
   expect(fs.readdirSync(path.join(REPO, ".claude/skills"))).toEqual([
     "shoresh"
   ]);
-  expect(
-    fs.existsSync(path.join(REPO, ".claude/skills/shoresh/SKILL.md"))
-  ).toBe(true);
 });
 
 it("every Salesforce page something names is there", () => {

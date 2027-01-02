@@ -1,1 +1,4 @@
-skills/shoresh/cli.js
+#!/usr/bin/env node
+// The command is skills/shoresh/cli.js (docs/adr/0037-one-command.md). A file, not a link.
+const { run } = require("./skills/shoresh/cli");
+process.exitCode = run(process.argv.slice(2));

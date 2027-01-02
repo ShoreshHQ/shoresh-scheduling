@@ -1020,7 +1020,7 @@
     "reason": "the command and its skill, which Greg named (docs/adr/0037)"
   },
   {
-    "path": ".claude/skills/shoresh",
+    "path": ".claude/skills/shoresh/SKILL.md",
     "text": "shoresh",
     "bucket": "D",
     "reason": "the command and its skill, which Greg named (docs/adr/0037)"
