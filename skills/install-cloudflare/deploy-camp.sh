@@ -90,7 +90,7 @@ check_copy_day() {
   if git -C "$repo" cat-file -e "$running^{commit}" 2>/dev/null && ! git -C "$repo" merge-base --is-ancestor "$running" "$commit"; then
     ! git -C "$repo" merge-base --is-ancestor "$commit" "$running" || older=1
     # A step over the camp's tables can't be gone back over: the code before refuses them.
-    git -C "$repo" diff --quiet "$commit" "$running" -- cloudflare/src/storage/migrations.ts || stop "the camp's tables changed since this earlier version, which would refuse them." "go forward instead: run this from the newer version."
+    git -C "$repo" diff --quiet "$commit...$running" -- cloudflare/src/storage/migrations.ts || stop "the camp's tables changed since this earlier version, which would refuse them." "go forward instead: run this from the newer version."
   fi
   [ "$older" -eq 1 ] || [ "$mend" -eq 1 ] || [ "$copy_day" = today ] || stop "that camp file wasn't saved today (its name and its date must both say today)." "$copy If Shoresh won't open, see update.md, 'A camp that won't open'."
 }
@@ -157,6 +157,7 @@ if [ "$update" -eq 1 ]; then
   echo "Address: https://${recorded:-(not recorded)}, as recorded (SCHEDULER_ADDRESS)"
   echo "Will:    put this build over it. Its address, sign-in settings and records stay."
   echo "Runs:    commit ${running:-unknown} now (keep it: it is the way back)"
+  git -C "$repo" cat-file -e "$running^{commit}" 2>/dev/null || echo "Note:    this copy of the code doesn't hold that commit, so it can't be told whether this build is older, and the way back isn't here."
   echo "Copy:    the camp file named holds $copy_holds$([ "$copy_day" = today ] && echo ", saved today" || echo ", NOT saved today")"
   [ "$mend" -eq 0 ] || echo "Mend:    $([ "$copy_day" = today ] || echo "NOT saved today: ")use this only because Shoresh won't open. What was saved after the file isn't in it."
 else

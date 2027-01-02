@@ -1248,6 +1248,10 @@ describe("an update", () => {
     );
     assert.doesNotMatch(out, /Made-up (Summer|Child|Camp Name)/);
     assert.match(out, new RegExp(`^Runs: +commit ${RUNNING}`, "m"));
+    // That commit is nowhere in this copy of the code, and the person hears so.
+    assert.match(out, /^Note: /m);
+    installed({ SCHEDULER_COMMIT: HEAD() });
+    assert.doesNotMatch(run("deploy-camp.sh", "update", copy).out, /^Note: /m);
     assert.deepEqual(changes(), []);
   });
 
@@ -1379,6 +1383,24 @@ describe("a camp that won't open", () => {
     commit("fix.txt", "a fix on the old code");
     stopped(/tables changed/, "mend", copy);
     stopped(/tables changed/, "update", copy);
+  });
+
+  it("takes newer code that leaves out the camp's own change, whatever it does to the tables", () => {
+    const given = HEAD();
+    commit("note.txt", "a change of the camp's own");
+    installed({ SCHEDULER_COMMIT: HEAD() });
+    checkout(given);
+    commit(TABLES, "a newer step");
+    for (const way of ["mend", "update"]) {
+      const { code, out } = run("deploy-camp.sh", way, copy);
+      assert.equal(code, 2, out);
+    }
+    // It isn't a way back, so an update still needs today's file.
+    stopped(
+      /wasn't saved today/,
+      "update",
+      aged(saved("Camp 2020-07-01.camp"))
+    );
   });
 });
 
