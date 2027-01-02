@@ -137,6 +137,7 @@ Anything else is refused in one plain sentence. Why goes to the Worker's own log
 | Set up, build, change, publish (`changeCamp`)  | Yes   | Yes       |
 | Accept Shoresh's terms (`acceptTerms`)         | Yes   | No        |
 | See and change who may use it (`choosePeople`) | Yes   | No        |
+| Replace the camp with a file (`openCampFile`)  | Yes   | No        |
 
 These are today's roles for people on Salesforce: the admin, and the Shoresh Scheduler permission set
 (`docs/conversion/core.md`, section 5). `src/access/roles.ts` is the only table, and every address in
