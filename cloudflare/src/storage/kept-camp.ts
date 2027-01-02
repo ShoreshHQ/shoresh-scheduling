@@ -339,6 +339,11 @@ export class WholeCampRows {
         [...done, { id: save.saveId, print, revision }].slice(-SAVES_KNOWN),
         by
       );
+      // The camp has moved on, so an open left halfway can never end: its campers aren't kept on.
+      const left: unknown = this.#storage.kv.get(OPENING);
+      if (left !== undefined) {
+        this.#dropParts(left as Opening);
+      }
       return { revision };
     });
   }

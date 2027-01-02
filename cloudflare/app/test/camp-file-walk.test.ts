@@ -133,6 +133,8 @@ describe("opening a camp file, walked", () => {
         await choose(page, before.text);
         await pressed(page, "open-copy").waitFor();
         assert.match(await card(page).innerText(), /Maple Grove/);
+        // The camp has no season now, so this is the file's: what would come back is said too.
+        assert.match(await card(page).innerText(), /Summer 2026/);
         // Nothing can replace the camp before the copy.
         assert.ok(!(await pressed(page, "open-replace").isVisible()));
         await pressed(page, "open-cancel").click();
@@ -140,7 +142,22 @@ describe("opening a camp file, walked", () => {
         assert.equal(await seasonsKept(), 0);
 
         await choose(page, before.text);
-        const copy = await downloaded(page, "open-copy");
+        // A file chosen while the copy is being made is left alone: the question stays.
+        await pressed(page, "open-copy").waitFor();
+        const held = Promise.withResolvers<undefined>();
+        await page.route("**/camp/read", async (route) => {
+          await held.promise;
+          await route.continue();
+        });
+        const reading = page.waitForRequest("**/camp/read");
+        const copying = downloaded(page, "open-copy");
+        await reading;
+        await choose(page, before.text);
+        const isStillAsked = await pressed(page, "open-copy").isVisible();
+        held.resolve(undefined);
+        const copy = await copying;
+        await page.unroute("**/camp/read");
+        assert.ok(isStillAsked);
         assert.equal(copy.held.camp.seasons.length, 0);
         await pressed(page, "open-replace").waitFor();
         assert.equal(await seasonsKept(), 0);

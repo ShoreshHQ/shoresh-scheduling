@@ -229,6 +229,7 @@ class LocalCamp extends Camp {
           return cursor;
         }
       },
+      kv: storage.kv,
       transactionSync: <T>(work: () => T) => storage.transactionSync(work)
     } as unknown as DurableObjectStorage;
     const asked: unknown = JSON.parse(request);

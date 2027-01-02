@@ -71,20 +71,31 @@ const button = (words: string, look: string): HTMLButtonElement => {
 const counted = (n: number, one: string): string =>
   `${String(n)} ${one}${n === 1 ? "" : "s"}`;
 
-/** What of the camp a person would miss. */
-function whatGoes(
-  now: Awaited<ReturnType<typeof campFile>>,
-  file: string
-): string {
-  const { campName, seasons, weeks, campers } = holds(now.camp, now.rows);
+/** A camp's name, and what of it a person would miss. */
+function listed({
+  camp,
+  rows
+}: {
+  readonly camp: ToOpen["camp"] | null;
+  readonly rows: ToOpen["rows"];
+}): string {
+  const { campName, seasons, weeks, campers } = holds(camp, rows);
   const what = [
     ...seasons,
     ...(weeks > 0 ? [`${counted(weeks, "week")} of schedules`] : []),
     ...(campers > 0 ? [counted(campers, "camper")] : [])
   ];
   const all = what.length > 0 ? `: ${what.join(", ")}` : "";
-  return `Opening ${file} replaces everything in ${campName ?? "this camp"}${all}. Who can sign in stays as it is.`;
+  return `${campName ?? "this camp"}${all}`;
 }
+
+/** What goes, and what would come in its place: another camp's file, or an old one, is seen here. */
+const whatGoes = (
+  now: Awaited<ReturnType<typeof campFile>>,
+  file: ToOpen,
+  name: string
+): string =>
+  `Opening ${name} replaces everything in ${listed(now)}. The file holds ${listed(file)}. Who can sign in stays as it is.`;
 
 /** Null when it can't be told now. */
 async function mayOpen(): Promise<boolean | null> {
@@ -209,7 +220,8 @@ function fileCard(): HTMLElement {
     const one = chosen.files?.[0];
     // So the same file chosen again is a change again.
     chosen.value = "";
-    if (one === undefined) {
+    // While something is under way its question stays, and `doing` would do nothing with this one.
+    if (one === undefined || isBusy) {
       return;
     }
     asked = null;
@@ -223,7 +235,7 @@ function fileCard(): HTMLElement {
         return;
       }
       asked = { file, name: one.name, from: now.revision };
-      asks.textContent = whatGoes(now, one.name);
+      asks.textContent = whatGoes(now, file, one.name);
       said.textContent = "";
       copy.hidden = false;
       replace.hidden = true;
@@ -246,7 +258,7 @@ function fileCard(): HTMLElement {
       const { now, name } = await copied();
       // The camp replaced is the one in this copy: anyone's save since, and it is refused.
       its.from = now.revision;
-      asks.textContent = whatGoes(now, its.name);
+      asks.textContent = whatGoes(now, its.file, its.name);
       said.textContent = `Look for ${name} in your downloads. It is the camp as it is now.`;
       copy.hidden = true;
       replace.hidden = false;

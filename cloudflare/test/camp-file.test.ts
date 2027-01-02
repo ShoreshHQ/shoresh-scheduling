@@ -30,7 +30,8 @@ const {
   NEWER_FILE,
   NOT_CAMP_FILE,
   openCampFile,
-  readCampFile
+  readCampFile,
+  UNSURE
 } = await import("../app/door/camp-file.ts");
 const { CHANGED_MEANWHILE, NEWER, openWebShelf, PUT_BACK, UNREACHED } =
   await import("../app/door/web-shelf.ts");
@@ -309,6 +310,14 @@ describe("Open Camp File", () => {
     assert.ok(!(await save(local.send)).rows.some((one) => one.id === id));
   });
 
+  it("takes away a season and its weeks the file doesn't have", async () => {
+    const { local, before } = await lost("fewer");
+    const fewer = await save(local.send);
+    await open(local, before.text);
+    await open(local, fewer.text);
+    assert.equal((await save(local.send)).text, fewer.text);
+  });
+
   it("lets no page opened before save over it", async () => {
     const { local, before } = await lost("open-page");
     const stale = await page(local);
@@ -354,6 +363,43 @@ describe("Open Camp File", () => {
       return response;
     });
     assert.ok(isLost);
+    assert.equal((await save(local.send)).text, before.text);
+  });
+
+  it("says it can't tell when the last part never gets an answer", async () => {
+    const { local, before } = await lost("never");
+    await assert.rejects(
+      open(local, before.text, async (address, init) => {
+        const response = await local.send(address, init);
+        if (address.endsWith("camp/open")) {
+          throw new TypeError("the line dropped");
+        }
+        return response;
+      }),
+      says(UNSURE)
+    );
+    // It was opened all the same, which the page can't know.
+    assert.equal((await save(local.send)).text, before.text);
+  });
+
+  it("goes on once they sign in again", async () => {
+    const { local, before } = await lost("signed-out");
+    const { revision } = await save(local.send);
+    let isOut = true;
+    await openCampFile(
+      place.server().url,
+      await readCampFile(before.text),
+      revision,
+      (address, init) =>
+        isOut
+          ? Promise.resolve({ type: "opaqueredirect", status: 0 } as Response)
+          : local.send(address, init),
+      (isStillOut, of) => {
+        assert.deepEqual([isStillOut, of], [false, "unsaved"]);
+        isOut = false;
+        return Promise.resolve(true);
+      }
+    );
     assert.equal((await save(local.send)).text, before.text);
   });
 
@@ -403,6 +449,22 @@ describe("Open Camp File", () => {
         .name,
       "Brought Up"
     );
+  });
+
+  it("brings no part of a file up from an earlier form than it says", async () => {
+    const { text } = await save((await campHolding("form-2")).local.send);
+    const file = JSON.parse(text) as Saved;
+    const again = (was: object) => ({ ...was, again: 1 });
+    const first: Step = {
+      season: again,
+      week: again,
+      words: again,
+      rows: { campNamed: again }
+    };
+    // Each of them is brought up from form 1, here to what can't be kept.
+    await assert.rejects(readCampFile(text, [first]), says(DAMAGED_FILE));
+    const opened = await readCampFile(printed({ ...file, form: 2 }), [first]);
+    assert.deepEqual(opened, { camp: file.camp, rows: file.rows });
   });
 
   it("names what is in a camp", async () => {
@@ -459,6 +521,59 @@ describe("Open Camp File", () => {
     });
     assert.equal(orphan.status, 409, await orphan.text());
     assert.deepEqual(await tables(local), now);
+    // The first and the last of three, and never the one between.
+    const statuses: number[] = [];
+    for (const part of [0, 2]) {
+      const reply = await local.send(`${place.server().url}/camp/open`, {
+        method: "POST",
+        body: JSON.stringify({
+          part,
+          of: 3,
+          save: {
+            ...body.save,
+            camp: { ...body.save.camp, seasons: [] }
+          }
+        })
+      });
+      await reply.text();
+      statuses.push(reply.status);
+    }
+    assert.deepEqual(statuses, [200, 409]);
+    assert.deepEqual(await tables(local), now);
+  });
+
+  it("drops the parts of an open left halfway at the next save", async () => {
+    const { local, keep } = await campHolding("halfway");
+    const part = async (n: number, from: number) => {
+      const reply = await local.send(`${place.server().url}/camp/open`, {
+        method: "POST",
+        body: JSON.stringify({
+          part: n,
+          of: 2,
+          save: {
+            from,
+            saveId: "halfway",
+            camp: {
+              format: KEPT_FORMAT,
+              campWords: [],
+              saves: [],
+              seasons: [],
+              schedules: [],
+              goneSeasons: [],
+              goneSchedules: []
+            },
+            rows: []
+          }
+        })
+      });
+      await reply.text();
+      return reply.status;
+    };
+    assert.equal(await part(0, (await save(local.send)).revision), 200);
+    await keep(CAMP, [renamed("Saved Since")]);
+    // Its last part, as if from the camp as it is now: the first is no longer there to go with it.
+    assert.equal(await part(1, (await save(local.send)).revision), 409);
+    assert.equal((await save(local.send)).campName, "Saved Since");
   });
 
   it("writes nothing when the day's limit stops it part way", async () => {
