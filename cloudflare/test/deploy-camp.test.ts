@@ -1191,6 +1191,14 @@ const HEAD = (): string =>
     timeout: 30_000
   }).stdout.trim();
 
+/** Runs the command a look printed, typed as it stands. */
+const asPrinted = (look: string): { code: number; out: string } => {
+  const command = /run '(sh .+ go [0-9a-f]{8})'\.$/m.exec(look)?.[1];
+  assert.ok(command, look);
+  const typed = path.join(dir, "typed.sh");
+  put(typed, `${command}\n`);
+  return sh(typed);
+};
 const TABLES = "cloudflare/src/storage/migrations.ts";
 const checkout = (ref: string): void => {
   const done = spawnSync("git", ["-C", repo, "checkout", "-q", ref], {
@@ -1269,11 +1277,7 @@ describe("an update", () => {
     installed();
     const file = saved(`Camp O'Brien $HOME \`id\` ${today()}.camp`);
     const look = run("deploy-camp.sh", "update", file);
-    const command = /run '(sh .+ go [0-9a-f]{8})'\.$/m.exec(look.out)?.[1];
-    assert.ok(command, look.out);
-    const typed = path.join(dir, "typed.sh");
-    put(typed, `${command}\n`);
-    const done = sh(typed);
+    const done = asPrinted(look.out);
     assert.equal(done.code, 0, done.out);
     assert.equal(uploads().length, 1);
   });
@@ -1339,7 +1343,7 @@ describe("a camp that won't open", () => {
         /NOT saved today: use this only because Shoresh won't open/
       );
       assert.deepEqual(changes(), []);
-      const done = run("deploy-camp.sh", "mend", old, "go", codeIn(look.out));
+      const done = asPrinted(look.out);
       assert.equal(done.code, 0, done.out);
       assert.equal(uploads().length, 1);
     });
