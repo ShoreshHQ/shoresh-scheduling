@@ -40,7 +40,6 @@ describe("the version from before, put back on request", () => {
   const SETTINGS = {
     SCHEDULER_INSTALL: INSTALL,
     SCHEDULER_ADDRESS: HOST,
-    SCHEDULER_BACK: "yes",
     ACCESS_TEAM_DOMAIN: "https://made-up.cloudflareaccess.com",
     ACCESS_AUD: "f".repeat(64),
     OWNER_EMAIL: "owner@example.org"
@@ -54,7 +53,8 @@ describe("the version from before, put back on request", () => {
   const ran = (...all: Vars[]): void => {
     const versions = all.map((vars, at) => ({
       version: `v${String(at)}`,
-      vars
+      // As the upload marks a good update: with its own commit.
+      vars: { SCHEDULER_BACK: vars["SCHEDULER_COMMIT"] ?? "", ...vars }
     }));
     says(
       "kept.json",
@@ -321,6 +321,29 @@ describe("the version from before, put back on request", () => {
     });
   }
 
+  it("never offers an open version after a mend by scripts from before the mark", () => {
+    const name = "skills/install-cloudflare/deploy-camp.sh";
+    const now = readFileSync(script("deploy-camp.sh"), "utf8");
+    const marking = 'set -- "$@" --var "SCHEDULER_BACK:$can_back"\n';
+    assert.ok(now.includes(marking));
+    commit(name, now.replace(marking, ""));
+    const old = HEAD();
+    commit(name, now);
+    const was = HEAD();
+    commit("note.txt", "opens the site");
+    const open = HEAD();
+    ran(
+      { ...SETTINGS, SCHEDULER_COMMIT: was },
+      { ...SETTINGS, SCHEDULER_COMMIT: open }
+    );
+    openAt(open);
+    checkout(old);
+    asPrinted(run("deploy-camp.sh", "mend", copy).out);
+    assert.equal(uploads().length, 1);
+    checkout(open);
+    refuses2(/^STOPPED: /m);
+  });
+
   it("never offers the update that was taken back, though it was an older commit", () => {
     const old = HEAD();
     commit("note.txt", "what runs");
@@ -340,7 +363,7 @@ describe("the version from before, put back on request", () => {
       commit(`${String(before.length)}.txt`, "broken behind the sign-in");
       outside(before, SIGN_IN);
       go("deploy-camp.sh", "update");
-      assert.match(uploads().at(-1) ?? "", / SCHEDULER_BACK:yes /);
+      assert.ok(uploads().at(-1)?.includes(` SCHEDULER_BACK:${HEAD()} `));
       const done = asPrinted(look().out);
       assert.equal(done.code, before === SIGN_IN ? 0 : 2, done.out);
       assert.equal(live(), "v0");

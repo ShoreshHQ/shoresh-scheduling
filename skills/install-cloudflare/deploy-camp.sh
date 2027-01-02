@@ -286,7 +286,7 @@ go_back_one() {
   esac
   # The one running ran, another did, and it runs again: it was put back over what ran between.
   [ "$(printf '%s' "$history" | from_json "((ids) => ids.lastIndexOf('$version') > ids.findIndex((one) => one !== '$version'))(json.sort((a, b) => b.created_on.localeCompare(a.created_on)).map((one) => one.versions.find((each) => each.percentage === 100)?.version_id))")" = false ] || stop "the version running was itself put back, so the one before it is what was taken back." "$mend_it"
-  [ "$(setting SCHEDULER_BACK)" = yes ] || stop "the version before may have been open to strangers: the one running is a mend, or went up over one whose check failed or never ran, so the one before isn't put back." "$mend_it"
+  [ -n "$running" ] && [ "$(setting SCHEDULER_BACK)" = "$running" ] || stop "the version before may have been open to strangers: the one running is a mend, or went up over one whose check failed or never ran, so the one before isn't put back." "$mend_it"
   now_live="$live"
   kept_settings="$(theirs)"
   live="$(wrangle looking versions view "$earlier" --name "$name" --json 2>/dev/null)" || cant_ask
@@ -442,10 +442,11 @@ say "Uploading."
 # `immediate`: the camp's storage takes the new code at once, not up to five minutes later.
 set -- deploy --var RUNS_ON:cloudflare --var "$mark:$id" --var "SCHEDULER_COMMIT:$commit"
 [ -z "$address" ] || set -- "$@" --var "SCHEDULER_ADDRESS:$address"
-# Whether `back` may put the version before this one back: never over one a mend or a failed check left.
+# The commit `back` may go back from, never a mend's or one over a failed check. The commit itself, as an
+# upload keeps what it isn't told to change, so an older script leaves the last mark in place.
 can_back=no
 case "$mend$outside_before" in
-  00 | 02) can_back=yes ;;
+  00 | 02) can_back="$commit" ;;
 esac
 set -- "$@" --var "SCHEDULER_BACK:$can_back"
 set -- "$@" --message "Shoresh $commit" --durable-objects-code-update-mode immediate
