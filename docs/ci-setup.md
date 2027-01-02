@@ -177,8 +177,8 @@ Only the nightly run sees the rest under Linux, its Chrome, Node 22 and a clean 
 can write here could set a false status by hand, as they could edit a workflow; the nightly run would tell.
 
 **A batch's full run is GitHub's (Greg, 2027-01-01: "GitHub only, with quick checks here first").** Each
-piece passed its own tests here. On the joined batch `npm run ready -- --quick` runs the types, the lints and
-the checks of seconds; `--push` then sends the branch without a status, so GitHub runs everything, once.
+piece passed its own tests here. On the joined batch `npm run ready -- --quick` runs the types, the lints,
+the checks of seconds and a changed page file's own walk; `--push` then sends the branch without a status, so GitHub runs everything, once.
 Nothing merges until it all passes. The checks that read the pull request's text run before `--push` (give
 `--pr-body <file>` when one asks).
 

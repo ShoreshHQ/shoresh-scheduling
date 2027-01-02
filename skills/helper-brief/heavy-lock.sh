@@ -7,6 +7,7 @@
 #   Turns: a job of 3 minutes or less goes first; a longer one is next once it has been in line 20
 #   minutes with no longer job finishing in that time. Shipping (a NAME starting ship-) goes before
 #   every other short job, however long it is.
+#   Before joining, a worktree with no built engine is given one from the shelf (engine.sh).
 #   Refused: a `bash -c` command with a pipe and no `set -o pipefail`: its last part's code would hide
 #   a failed test.
 #   A job over its time (its N, or else 15 minutes with others waiting) is reported, never stopped:
@@ -30,7 +31,9 @@ MINUTE="${HEAVY_MINUTE_SECS:-60}"
 PASSED="${HEAVY_PASSED_SECS:-1200}" # in line 20 minutes: no later job goes first
 KILLWAIT="${HEAVY_KILL_SECS:-10}"   # a stopped job that hasn't ended by then is killed
 usage() { sed -n '2,/^set /s/^# \{0,1\}//p' "$0" >&2; exit 2; }
-say() { echo "$@" >&2 || true; }    # a closed terminal must not end the script before its job
+# A closed terminal must not end the script before its job. Said in a subshell: bash 3.2 keeps what it
+# couldn't print and puts it in the next `$(...)`, so the holder's name no longer matched and the lock stayed.
+say() { (echo "$@" >&2) || true; }
 holder() { cat "$LOCK.owner" 2>/dev/null || echo "someone who left no name"; }
 # Start times are compared between sessions as text, so every one is written in the Mac's own zone:
 # `ready` runs its tests with TZ=UTC (2026-12-31: they were refused inside their own turn).
@@ -322,6 +325,8 @@ case "$1" in
       say "Not joining: this is already inside a turn. Run it on its own: ready takes its own turns."
       exit 1
     fi
+    # Outside any turn: a new worktree gets the built engine first (engine.sh, beside this).
+    [ "$MODE" != run ] || bash "$(dirname "$0")/engine.sh" ready || true
     MINE="$QUEUE/none"
     taken=0 keep=0 interrupted=0 child="" line="" emptied=0
     # A signal only notes itself; the loop below acts on it between steps, so a lock taken in
