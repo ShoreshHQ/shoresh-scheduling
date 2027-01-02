@@ -72,13 +72,16 @@ const counted = (n: number, one: string): string =>
   `${String(n)} ${one}${n === 1 ? "" : "s"}`;
 
 /** A camp's name, and what of it a person would miss. */
-function listed({
-  camp,
-  rows
-}: {
-  readonly camp: ToOpen["camp"] | null;
-  readonly rows: ToOpen["rows"];
-}): string {
+function listed(
+  {
+    camp,
+    rows
+  }: {
+    readonly camp: ToOpen["camp"] | null;
+    readonly rows: ToOpen["rows"];
+  },
+  unnamed: string
+): string {
   const { campName, seasons, weeks, campers } = holds(camp, rows);
   const what = [
     ...seasons,
@@ -86,7 +89,7 @@ function listed({
     ...(campers > 0 ? [counted(campers, "camper")] : [])
   ];
   const all = what.length > 0 ? `: ${what.join(", ")}` : "";
-  return `${campName ?? "this camp"}${all}`;
+  return `${campName ?? unnamed}${all}`;
 }
 
 /** What goes, and what would come in its place: another camp's file, or an old one, is seen here. */
@@ -95,7 +98,7 @@ const whatGoes = (
   file: ToOpen,
   name: string
 ): string =>
-  `Opening ${name} replaces everything in ${listed(now)}. The file holds ${listed(file)}. Who can sign in stays as it is.`;
+  `Opening ${name} replaces everything in ${listed(now, "this camp")}. The file holds ${listed(file, "a camp with no name")}. Who can sign in stays as it is.`;
 
 /** Null when it can't be told now. */
 async function mayOpen(): Promise<boolean | null> {
