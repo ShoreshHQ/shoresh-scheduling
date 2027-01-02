@@ -74,6 +74,19 @@ it.each([
   }
 );
 
+it("runs from a link in any folder", () => {
+  const away = fs.mkdtempSync(path.join(made, "away-"));
+  fs.symlinkSync(path.join(made, "shoresh"), path.join(away, "shoresh"));
+  const ran = spawnSync(path.join(away, "shoresh"), ["health"], {
+    cwd: away,
+    encoding: "utf8",
+    timeout: 20000
+  });
+  expect(ran.stdout.split("\n")[0]).toBe(
+    "skills/install-cloudflare/camp-health.sh"
+  );
+});
+
 it("preview check looks at the site", () => {
   const ran = typed("preview", "check", "try.example.org");
   expect(ran.stdout.split("\n").slice(0, 2)).toEqual([

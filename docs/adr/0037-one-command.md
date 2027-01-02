@@ -16,7 +16,9 @@ ones): 242 with eleven worktrees.
 
 1. **`./shoresh`** (`skills/shoresh/cli.js`) is the front door: `install`, `health`, `update`, `mend`,
    `undo-update`, `remove`, `schedule`, `preview`, `dev`, and `help <command>`. `schedule` runs the connector's built copy, so it does all the connector does but `run_script`. It only dispatches.
-   The scripts keep their own guards and words, and run as before.
+   The scripts keep their own guards and words, and run as before. To run it from any folder,
+   link the file: `ln -s <the code>/shoresh /usr/local/bin/shoresh`. `package.json` has no `bin`: the
+   connector must not be installable from GitHub or a registry (API-1.15, `connect.test.js`).
 2. **One listed skill, `shoresh`.** Our building pages are `./shoresh dev <name>`.
 3. **The Salesforce pages are not skills.** They are in `.claude/salesforce/`, named by a rule that
    loads with files under `force-app/` and by the `salesforce-reviewer` agent. Not under

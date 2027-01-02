@@ -1068,18 +1068,6 @@
     "reason": "the command and its skill, which Greg named (docs/adr/0037)"
   },
   {
-    "path": "package.json",
-    "text": "\"shoresh\": \"skills/shoresh/cli.js\"",
-    "bucket": "D",
-    "reason": "the command and its skill, which Greg named (docs/adr/0037)"
-  },
-  {
-    "path": "package-lock.json",
-    "text": "\"shoresh\": \"skills/shoresh/cli.js\"",
-    "bucket": "D",
-    "reason": "the command and its skill, which Greg named (docs/adr/0037)"
-  },
-  {
     "path": "scripts/ci-pr-category.js",
     "text": "skills/shoresh",
     "bucket": "D",
