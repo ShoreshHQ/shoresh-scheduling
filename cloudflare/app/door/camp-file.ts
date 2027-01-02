@@ -58,6 +58,20 @@ const printedAs = (
   rows: readonly KeptRow[]
 ): Promise<string> => printOf(JSON.stringify([form, camp, rows]));
 
+/**
+ * Refuses the file to anyone not known to be an admin. `may`: what the camp said at the press; null when
+ * it couldn't say, and then no file either.
+ */
+export function adminsAlone(may: boolean | null): void {
+  if (may !== true) {
+    throw refusalFromServer(
+      may === false
+        ? "Only an admin can save the camp file."
+        : "Shoresh can't tell who is signed in, so no file was saved. Try again."
+    );
+  }
+}
+
 /** What of a camp a person knows it by. */
 export function holds(camp: KeptCamp | null, rows: readonly KeptRow[]) {
   const named = rows.find(({ kind }) => kind === "campNamed")?.row;

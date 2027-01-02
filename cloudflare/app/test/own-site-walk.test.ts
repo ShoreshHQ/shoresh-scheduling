@@ -240,18 +240,34 @@ describe("signing out of a camp's own site, walked", () => {
         await page.locator('[data-id="save-file"]').click();
         await card.getByRole("alert").getByText(/./).waitFor();
         assert.equal(await card.getByRole("status").innerText(), "");
-        // A scheduler signs in, in another tab: the card goes when Settings is next shown.
+        await page.unroute("**/camp/read");
+        let files = 0;
+        page.on("download", () => (files += 1));
+        const alert = card.getByRole("alert");
+        // Nobody can say who is signed in at the press: no file.
+        await page.route("**/me", (route) => route.fulfill({ status: 503 }));
+        await page.locator('[data-id="save-file"]').click();
+        await alert.getByText(/who is signed in/).waitFor();
+        await page.unroute("**/me");
+        // A scheduler signs in, in another tab, with the admin's Settings still open: no file either.
         await signedInAs(SCHEDULER)(page);
+        await page.locator('[data-id="save-file"]').click();
+        await alert.getByText(/Only an admin/).waitFor();
+        assert.equal(files, 0);
+        // And the card goes when Settings is next shown, and stays gone.
         await menuGo(page, "programs");
         await menuGo(page, "learned");
         await card.waitFor({ state: "detached" });
+        // Time for it to be put back, which nothing announces.
+        await page.waitForTimeout(600);
+        assert.equal(await card.count(), 0);
         await picture(page, "own-site-camp-file-scheduler-1280");
       },
       {
         at,
-        // The browser's own lines: the request that was stopped, and the People card the admin left
-        // behind, refused to the scheduler.
-        allowed: [/ERR_FAILED/, /403/],
+        // The browser's own lines: the request that was stopped, who is signed in not answered, and the
+        // People card the admin left behind, refused to the scheduler.
+        allowed: [/ERR_FAILED/, /503/, /403/],
         start: async (page) => {
           await localCamp(server, "camp").run({
             query: `INSERT OR IGNORE INTO "person" ("email", "role") VALUES (?, ?)`,

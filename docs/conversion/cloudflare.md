@@ -159,7 +159,8 @@ What Cloudflare gives (read 2026-12-24; none of it can be tried on this computer
 
 Neither is a camp's own backup. **Save Camp File** (Settings, admins alone) is: the whole camp in one
 `.camp` file with its form number, campers' names and all, without the list of people
-(`cloudflare/app/door/camp-file.ts`). Only an admin has the button, and that is the whole rule for saving:
+(`cloudflare/app/door/camp-file.ts`). Only an admin has the button, which asks again who is signed in when
+pressed, and that is the whole rule for saving:
 a scheduler's page already loads the whole camp to work with, so the server can't refuse that read without
 breaking scheduling. **Open Camp File**
 (the same card, refused by the server to anyone but an admin) puts one in place of all the camp keeps, brought up if its form is older,
