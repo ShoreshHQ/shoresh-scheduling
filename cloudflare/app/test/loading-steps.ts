@@ -111,7 +111,10 @@ interface First {
   readonly tool: readonly Box[];
 }
 
-/** Notes where the real page puts things at the first frame that has Roots' cards, before it moves. */
+/**
+ * Notes where the real page puts things at the first frame that has Roots' cards in the app's own font:
+ * a computer's stand-in for it can be wider (GitHub's was, 2027-01-01).
+ */
 export async function notesTheFirstPaint(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const within = (root: Document | ShadowRoot, said: string): Element[] =>
@@ -126,7 +129,8 @@ export async function notesTheFirstPaint(page: Page): Promise<void> {
       });
     const take = (): void => {
       const front = boxes(".card[data-front]");
-      if (front.length < 3) {
+      // Measured first: drawing the cards is what asks for the font.
+      if (front.length < 3 || document.fonts.status !== "loaded") {
         requestAnimationFrame(take);
         return;
       }
