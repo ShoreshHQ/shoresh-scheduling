@@ -30,7 +30,7 @@ case "$*" in
   "--features live --target-dir target/live") kind=live ;;
   *) kind="" ;;
 esac
-[ -z "${CI:-}${CARGO_TARGET_DIR:-}" ] || kind=""
+[ -z "${CI:-}${CARGO_TARGET_DIR:-}${CARGO_BUILD_TARGET_DIR:-}" ] || kind=""
 key=""
 if [ -n "$kind" ]; then
   # As the sources are before the build: an edit made during it must not be claimed.
@@ -41,4 +41,13 @@ if [ -n "$kind" ]; then
   fi
 fi
 cargo build -j 2 --locked --release --lib -p engine --target wasm32-unknown-unknown "$@"
-[ -z "$key" ] || bash ../skills/helper-brief/engine.sh keep .. "$kind" "$key" || true
+[ -n "$key" ] || exit 0
+# A source edited while cargo read it would be shelved as the sources from before the edit.
+if [ "$(bash ../skills/helper-brief/engine.sh key .. || true)" != "$key" ]; then
+  built=target/wasm32-unknown-unknown/release/engine.wasm
+  [ "$kind" = plain ] || built=target/live/wasm32-unknown-unknown/release/engine.wasm
+  rm -f "$built"
+  echo "The core's sources changed during the build, so this engine is thrown away: run it again." >&2
+  exit 1
+fi
+bash ../skills/helper-brief/engine.sh keep .. "$kind" "$key" || true

@@ -40,11 +40,11 @@ const has = (tree, name) => fs.existsSync(path.join(tree, name));
 const text = (tree, name) => fs.readFileSync(path.join(tree, name), "utf8");
 const script = (tree, name) => path.join(tree, "skills/helper-brief", name);
 /** `core/build-wasm.sh` with a stand-in compiler, which writes `bytes` where cargo would. */
-const build = (tree, bytes, args = [], extra = {}) => {
+const build = (tree, bytes, args = [], extra = {}, meanwhile = "") => {
   put(
     at,
     "bin/cargo",
-    `#!/bin/sh\ncase "$*" in *target/live*) f=${LIVE} ;; *) f=${PLAIN} ;; esac\nf=\${f#core/}; mkdir -p "\${f%/*}"; printf %s "${bytes}" >"$f"\n`
+    `#!/bin/sh\ncase "$*" in *target/live*) f=${LIVE} ;; *) f=${PLAIN} ;; esac\nf=\${f#core/}; mkdir -p "\${f%/*}"; printf %s "${bytes}" >"$f"\n${meanwhile}\n`
   );
   put(at, "bin/rustc", "#!/bin/sh\necho /sysroot\n");
   fs.chmodSync(path.join(at, "bin/cargo"), 0o755);
@@ -151,7 +151,8 @@ describe("a new worktree", () => {
     ["a new source file", "core/engine/src/new.rs"],
     ["the lock file", "core/Cargo.lock"],
     ["how it is built", "core/build-wasm.sh"],
-    ["the toolchain", "core/rust-toolchain.toml"]
+    ["the toolchain", "core/rust-toolchain.toml"],
+    ["a file with an accent in its name", "core/engine/src/\u00e9t\u00e9.rs"]
   ])("takes nothing after an uncommitted change to %s", (_, file) => {
     buildBoth(repo);
     const fresh = worktree("fresh");
@@ -210,6 +211,17 @@ describe("the shelf", () => {
     expect(text(fresh, PLAIN)).toBe("third");
     build(fresh, "fourth", [], { CI: "true" });
     expect(text(fresh, PLAIN)).toBe("fourth");
+  });
+
+  it("shelves nothing when a source changes during the build, and says so", () => {
+    const edit =
+      "echo edited >core/engine/src/lib.rs 2>/dev/null || echo edited >engine/src/lib.rs";
+    const out = build(repo, "mixed", [], {}, edit);
+    expect(out.status).not.toBe(0);
+    expect(out.stderr).toContain("sources changed during the build");
+    expect(has(repo, PLAIN)).toBe(false);
+    const shelved = path.join(at, "shelf");
+    expect(fs.existsSync(shelved) ? fs.readdirSync(shelved) : []).toEqual([]);
   });
 
   it("keeps the newest ten", () => {

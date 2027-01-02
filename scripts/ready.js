@@ -961,6 +961,9 @@ function pieces(ctx) {
     here: installed,
     all: () => ctx.everyWalk(),
     since: reached(() => ctx.everyWalk()),
+    // Picked by name for --quick, but an earlier pass is judged by all that reaches a walk: people.css
+    // names none, and changes what people-walk sees.
+    ...(ctx.quick && { judged: (files) => ctx.allWalks(files) }),
     // Before a push, all that GitHub would walk; for a piece, the walk tests it changed.
     select: (files) =>
       ctx.quick
@@ -1500,7 +1503,7 @@ async function main(argv, root, make = context, work = pieces) {
       select: ({ files, tests }) =>
         tests && piece.since && !ctx.piece
           ? piece.since(tests)
-          : piece.select(files),
+          : (piece.judged || piece.select)(files),
       diff: (a, b) => ({
         files: diffNames(root, a, b),
         tests: editedTests(root, a, b)
@@ -1624,7 +1627,7 @@ async function main(argv, root, make = context, work = pieces) {
           notHere.push({ label: label(todo), why: NO_LOCK, blocks: true });
         } else {
           failed.push(
-            `${label(todo)}: npm run ready -- --only "${piece.kind}"`
+            `${label(todo)}: npm run ready -- ${quick ? "--quick " : ""}--only "${piece.kind}"`
           );
         }
       }

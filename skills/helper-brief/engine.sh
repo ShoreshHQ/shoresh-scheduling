@@ -31,9 +31,9 @@ how() {
 # are all under core/; tests and notes there change no engine.
 key() {
   local list
-  list=$(git -C "$1" ls-files -co --exclude-standard -- core .cargo ':!core/engine/tests' ':!core/*.md' |
+  list=$(git -C "$1" -c core.quotepath=off ls-files -co --exclude-standard -- core .cargo ':!core/engine/tests' ':!core/*.md' |
     while IFS= read -r f; do [ ! -f "$1/$f" ] || echo "$f"; done) && [ -n "$list" ] || return 1
-  { echo "${RUSTUP_TOOLCHAIN:-}"; echo "$list"; (cd "$1" && git hash-object --stdin-paths <<<"$list"); } |
+  { echo "${RUSTUP_TOOLCHAIN:-}"; env | grep '^CARGO_PROFILE_' | sort || true; echo "$list"; (cd "$1" && git hash-object --stdin-paths <<<"$list"); } |
     git hash-object --stdin
 }
 # The stamp beside an engine is "key engine": the key is printed only while the file is still the one
@@ -54,7 +54,7 @@ stamp() { echo "$2 $(git hash-object --no-filters "$1")" >"$1.sources.$$" && mv 
 take() { # TREE KIND KEY
   local kept file
   kept=$shelf/$3/$2/engine.wasm file=$(engine_of "$1" "$2")
-  [ -n "$shelf" ] && [ -f "$kept" ] && whole "$kept" "$file" && stamp "$file" "$3" && touch "$shelf/$3"
+  [ -n "$shelf" ] && [ -f "$kept" ] && whole "$kept" "$file" && stamp "$file" "$3" && touch -c "$shelf/$3"
 }
 
 case "${1:-}" in

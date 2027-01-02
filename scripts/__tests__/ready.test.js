@@ -832,6 +832,16 @@ describe("CI-13: when a pass is recorded", () => {
     // The real check of the coverage floors, in a small repository that holds what it reads.
     const real = (kind) => ready.pieces({ ...ctx, root: process.cwd(), seconds: [], filters: {} })
       .filter((p) => p.kind === kind);
+    // The real pick of walks, with the Chrome runs stood in for.
+    const walks = () => {
+      const all = () => new Set(["people", "saving"].map((n) => "cloudflare/app/test/" + n + "-walk.test.ts"));
+      return ready.pieces({ ...ctx, root: process.cwd(), seconds: [], filters: {}, everyWalk: all,
+        allWalks: (changed) => changed.length ? all() : new Set() })
+        .filter((p) => p.kind === "walk")
+        .map((p) => ({ ...p, here: () => "", steps: () => [], passed: (units) => units,
+          each: (u) => say("unit-" + require("path").basename(u, "-walk.test.ts"),
+            process.env.FAILS ? "process.exit(1)" : "") }));
+    };
     const files = () => require("child_process").execFileSync("git", ["ls-files", "*.test.js"], { encoding: "utf8" }).split("\\n").filter(Boolean);
     const tests = () => [piece("tests", {
       select: () => new Set(files()),
@@ -844,7 +854,7 @@ describe("CI-13: when a pass is recorded", () => {
     ];
     const work = () => mode === "none-passed" ? nonePassed() : mode === "tests" ? tests() : mode === "floors" ? real("coverage floors only go up")
       : mode === "mistakes" ? real("machine-made mistakes")
-      : mode.startsWith("parts") ? standIns() : [
+      : mode.startsWith("parts") ? standIns() : mode === "walks" ? walks() : [
       piece("first", { steps: () => [say("first")] }),
       piece("second", {
         steps: () => {
@@ -1013,6 +1023,34 @@ describe("CI-13: when a pass is recorded", () => {
       [],
       ["walk", "cargo test"]
     ]);
+  });
+
+  it("--quick judges an earlier walk pass by all that reaches a walk, not by the file's name", () => {
+    const put = (...names) => {
+      for (const name of names) {
+        fs.mkdirSync(path.dirname(path.join(work, name)), { recursive: true });
+        fs.appendFileSync(path.join(work, name), "x\n");
+      }
+      git("add", "-A");
+      git("commit", "-qm", "put");
+    };
+    const ran = (env) => {
+      const out = drive("walks", "--quick", { env });
+      return [...out.stdout.matchAll(/^RAN unit-(\S+)/gm)]
+        .map((m) => m[1])
+        .sort();
+    };
+    put(
+      "cloudflare/app/test/people-walk.test.ts",
+      "cloudflare/app/test/saving-walk.test.ts",
+      "cloudflare/app/page/people.ts"
+    );
+    expect(ran()).toEqual(["people"]);
+    put("cloudflare/app/page/people.css", "cloudflare/app/page/saving.ts");
+    expect(ran()).toEqual(["people", "saving"]);
+    put("cloudflare/app/page/people.css");
+    const failed = drive("walks", "--quick", { env: { FAILS: "yes" } });
+    expect(failed.stdout).toContain('npm run ready -- --quick --only "walk"');
   });
 
   it("--quick isn't taken for a piece's run", () => {
