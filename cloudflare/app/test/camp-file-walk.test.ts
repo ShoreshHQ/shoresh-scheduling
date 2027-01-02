@@ -112,6 +112,11 @@ describe("opening a camp file, walked", () => {
       DESK,
       async (page) => {
         await atSettings(page);
+        const status = card(page).getByRole("status");
+        // An admin has the button, and nothing is asked or said before a file is chosen.
+        await pressed(page, "open-file").waitFor();
+        assert.ok(!(await pressed(page, "open-copy").isVisible()));
+        assert.equal(await status.innerText(), "");
         const before = await downloaded(page, "save-file");
         assert.equal(before.held.camp.seasons.length, 1);
         // The season is lost.
@@ -135,6 +140,13 @@ describe("opening a camp file, walked", () => {
         assert.match(await card(page).innerText(), /Maple Grove/);
         // The camp has no season now, so this is the file's: what would come back is said too.
         assert.match(await card(page).innerText(), /Summer 2026/);
+        // The check is over, and no longer said to be going on.
+        assert.equal(await status.innerText(), "");
+        // Another file that is refused takes the question with it.
+        await choose(page, before.text.slice(0, -10));
+        await pressed(page, "open-copy").waitFor({ state: "hidden" });
+        await choose(page, before.text);
+        await pressed(page, "open-copy").waitFor();
         // Nothing can replace the camp before the copy.
         assert.ok(!(await pressed(page, "open-replace").isVisible()));
         await pressed(page, "open-cancel").click();
@@ -160,6 +172,7 @@ describe("opening a camp file, walked", () => {
         assert.ok(isStillAsked);
         assert.equal(copy.held.camp.seasons.length, 0);
         await pressed(page, "open-replace").waitFor();
+        assert.ok(!(await pressed(page, "open-copy").isVisible()));
         assert.equal(await seasonsKept(), 0);
         await picture(page, "camp-file-open-1280");
         await resize(page, NARROWEST);

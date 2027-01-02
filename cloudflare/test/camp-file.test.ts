@@ -414,7 +414,8 @@ describe("Open Camp File", () => {
       [JSON.stringify({ ...file, form: KEPT_FORMAT + 1 }), NEWER_FILE],
       [JSON.stringify({ ...file, format: "other" }), NOT_CAMP_FILE],
       ["name,group\nA,B\n", DAMAGED_FILE],
-      ["[1,2]", NOT_CAMP_FILE]
+      ["[1,2]", NOT_CAMP_FILE],
+      ["null", NOT_CAMP_FILE]
     ];
     for (const [one, words] of wrong) {
       await assert.rejects(readCampFile(one), says(words), one.slice(0, 80));
@@ -540,6 +541,26 @@ describe("Open Camp File", () => {
     }
     assert.deepEqual(statuses, [200, 409]);
     assert.deepEqual(await tables(local), now);
+    // The one between, sent again because its reply was lost: it waits already.
+    const again: number[] = [];
+    for (const part of [0, 1, 1]) {
+      const reply = await local.send(`${place.server().url}/camp/open`, {
+        method: "POST",
+        body: JSON.stringify({
+          part,
+          of: 3,
+          save: {
+            ...body.save,
+            saveId: "again",
+            camp: { ...body.save.camp, seasons: [] }
+          }
+        })
+      });
+      await reply.text();
+      again.push(reply.status);
+    }
+    assert.deepEqual(again, [200, 200, 200]);
+    assert.deepEqual(await tables(local), now);
   });
 
   it("drops the parts of an open left halfway at the next save", async () => {
@@ -613,6 +634,15 @@ describe("Open Camp File", () => {
       rows
         .filter(({ kind }) => kind === "campers")
         .map(({ kind, id }) => ({ kind, id, row: null }))
+    );
+    // Never answered at all: nothing of the camp was changed, and it says so.
+    await assert.rejects(
+      open(local, before.text, (address, init) =>
+        address.endsWith("camp/open")
+          ? Promise.reject(new TypeError("offline"))
+          : local.send(address, init)
+      ),
+      says(UNREACHED)
     );
     let sent = 0;
     await open(local, before.text, async (address, init) => {
