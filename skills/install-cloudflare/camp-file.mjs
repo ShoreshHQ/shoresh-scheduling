@@ -1,0 +1,78 @@
+/**
+ * Looks at a camp file before an update (deploy-camp.sh): whole and unchanged, saved today or not,
+ * and how much it holds. It prints counts only, never a name from the camp: an agent reads this.
+ *
+ *   node camp-file.mjs <file>
+ *
+ * Prints three lines and ends 0: the file's print, "today" or "older", and what it holds. Ends 1 with
+ * the reason when it isn't a sound camp file. The print is the one Shoresh puts in the file
+ * (cloudflare/app/door/camp-file.ts); that file's tests run this on a real one.
+ */
+import { createHash } from "node:crypto";
+import { readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const no = (why) => {
+  throw new Error(why);
+};
+const day = (date) =>
+  [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join("-");
+const counted = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
+
+/**
+ * Of the file at `file`: its print, whether it was saved today, and what it holds in counts. Throws
+ * the reason when it isn't a sound camp file.
+ */
+export function lookAt(file) {
+  let text, changed;
+  try {
+    text = readFileSync(file, "utf8");
+    changed = statSync(file).mtime;
+  } catch {
+    no("there is no file there that can be read.");
+  }
+  let kept;
+  try {
+    kept = JSON.parse(text);
+  } catch {
+    no("that file is cut off, or isn't a camp file.");
+  }
+  const { format, form, print, camp, rows } = kept ?? {};
+  if (format !== "camp-file") {
+    no("that isn't a camp file Shoresh saved.");
+  }
+  const printed = createHash("sha256")
+    .update(JSON.stringify([form, camp, rows]))
+    .digest("hex");
+  if (print !== printed || !Array.isArray(rows)) {
+    no("that camp file is cut off or has been changed.");
+  }
+  // Both: a copy made today of an older file keeps the older day in its name.
+  const today = day(new Date());
+  const isToday = path.basename(file).includes(today) && day(changed) === today;
+  const holds =
+    camp === null
+      ? "a camp nothing has been saved in yet"
+      : [
+          counted(camp.seasons.length, "season"),
+          counted(camp.schedules.length, "week") + " of schedules",
+          counted(
+            rows.filter(({ kind }) => kind === "campers").length,
+            "camper"
+          )
+        ].join(", ");
+  return { print, when: isToday ? "today" : "older", holds };
+}
+
+if (import.meta.main ?? process.argv[1] === fileURLToPath(import.meta.url)) {
+  try {
+    const { print, when, holds } = lookAt(process.argv[2] ?? "");
+    console.log([print, when, holds].join("\n"));
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
+}

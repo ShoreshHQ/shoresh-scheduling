@@ -9,7 +9,7 @@ needs_you() { echo "NEEDS YOU: $1 Next: $2" >&2; exit 2; }
 unset name mark here repo app wrangler go_file cf_token chosen account_id after one started_by \
   who asked signed accounts line account_name version id running recorded status live worker state \
   code given kept agreed usage code_given update address commit named label taken kind reply built before \
-  resolver unlooked
+  resolver unlooked file older was words first tied looked copy copy_print copy_day copy_holds
 
 name=camp-scheduling
 # The lasting mark: a setting every upload carries, with a random id made at the first. It is how a

@@ -6,13 +6,16 @@ Nothing on a computer can answer these. Try each on the real account and write d
 2. Can Access sit in front of a free `workers.dev` address? (Trial B.)
 3. Can sign-in for programs (Cloudflare's Managed OAuth) be turned on for one path alone?
 4. After a change to the camp's tables, do the code and the records both come back?
-5. After a change of address in the dashboard ([SKILL.md](SKILL.md), "A new address"), are the records
-   there, and does the next update leave the new address as it is?
+5. After a change of address in the dashboard ([account.md](account.md), "A new address"), are the
+   records there, and does the next update leave the new address as it is?
+6. Does the header rule ([account.md](account.md), "The secure address") add its header to the answers
+   Cloudflare's sign-in gives a stranger, which is all `check-camp.sh` sees? If not, its `NOTE` is wrong.
+7. Is every step marked [not seen] as written? Mark each one seen, with the date, only once it was.
 
 ## Signing in
 
-- How a sign-in ends, with both clocks short ([sign-in.md](sign-in.md), "To see a sign-in end"): is a
-  half-made change kept, and saved once?
+- How a sign-in ends, with both clocks short ("To see a sign-in end" below): is a half-made change
+  kept, and saved once?
 - Renewal: when only the application's session runs out, is a save made at once, or does the page ask
   to sign in again? Does a reload need a code?
 - Sign Out: which Cloudflare page shows, is a code asked for next time, and are other tabs and
@@ -21,6 +24,19 @@ Nothing on a computer can answer these. Try each on the real account and write d
   in and the Worker's log says `Refused: from another team`.
 - Signing in twice: the same person in two browsers, and with a capital letter in the email, is one
   person who sees the same camp.
+
+### To see a sign-in end
+
+For a rehearsal only. The application's session is one of
+[two clocks](https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/);
+set it to 15 minutes. The other is the whole team's, 24 hours unless changed, and while it runs
+Access makes a new application sign-in by itself. It reaches **every** application in the account:
+change it only if this one is the only application there.
+
+- **Zero Trust**, **Access controls**, **Access settings**, **Set your global session duration**:
+  write down the value there, then set 15 minutes.
+- Sign in afresh, wait 20 minutes, then try to save a change.
+- **Put the old value back.**
 
 ## Size
 

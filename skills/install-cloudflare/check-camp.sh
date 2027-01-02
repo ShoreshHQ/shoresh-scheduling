@@ -4,6 +4,8 @@
 #
 #   sh check-camp.sh <address> [commit]   with a commit, it also proves which version answered
 #
+# It also says whether a browser is moved off plain http and told never to use it (account.md, "The
+# secure address"): a NOTE line, which changes no end, when either isn't seen.
 # Ends 0: every address sends a stranger to Cloudflare's sign-in, which says nothing about what is
 # behind it. 2: a stranger is refused, but not sent to the sign-in (the person still has it to set
 # up), or the version asked about can't be seen from outside the sign-in. 1: a stranger got something,
@@ -11,7 +13,7 @@
 set -u
 # Its own names, cleared: one the person's shell had exported would be handed on to what it starts.
 unset address commit bad open answered unread readable major minor format what url got code \
-  rest to said host plain
+  rest to said host plain hsts held moved
 
 stop() { echo "STOPPED: $1 Next: $2" >&2; exit 1; }
 { [ $# -eq 1 ] || [ $# -eq 2 ]; } || stop "those aren't words this knows." "run 'sh check-camp.sh <address> [commit]'."
@@ -37,7 +39,8 @@ if [ "${major:-0}" -gt 7 ] || { [ "${major:-0}" -eq 7 ] && [ "${minor:-0}" -ge 8
   readable=1
 fi
 format='%{http_code}|%{redirect_url}|'
-[ "$readable" -eq 0 ] || format="$format%header{camp-scheduling-version}"
+[ "$readable" -eq 0 ] || format="$format%header{camp-scheduling-version}|%header{strict-transport-security}"
+hsts=""
 # $1 what it is, $2 the URL, the rest curl's own arguments.
 ask() {
   what="$1"
@@ -52,6 +55,14 @@ ask() {
   rest="${got#*|}"
   to="${rest%%|*}"
   said="${rest#*|}"
+  held=""
+  case "$said" in
+    *"|"*)
+      held="${said#*|}"
+      said="${said%%|*}"
+      ;;
+  esac
+  [ "$url" != "https://$address/" ] || [ -n "$hsts" ] || hsts="$held"
   host="${to#https://}"
   host="${host%%/*}"
   case "$code:$to" in
@@ -97,14 +108,25 @@ ask "the camp's records" "https://$address/camp/read" -X POST -H "Origin: https:
 ask "the app, with a made-up sign-in" "https://$address/" -H "Cf-Access-Jwt-Assertion: made.up.token"
 
 # Over plain http nothing may be handed out; nothing answering at all is fine.
-plain="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "http://$address/" 2>/dev/null)"
+plain="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}|%{redirect_url}' "http://$address/" 2>/dev/null)"
+moved=0
 case "$plain" in
+  30[18]"|https://$address/"*) moved=1 ;;
+esac
+case "${plain%%|*}" in
   2??)
     echo "FAIL  plain http: a stranger was answered ($plain)"
     bad=1
     ;;
   *) echo "ok    plain http: nothing handed out" ;;
 esac
+[ "$moved" -eq 1 ] || echo "NOTE  secure address: plain http isn't sent on to https (account.md, 'The secure address')"
+if [ "$readable" -eq 1 ]; then
+  case "$hsts" in
+    *max-age=[1-9]*) echo "ok    secure address: browsers are told to use https only" ;;
+    *) echo "NOTE  secure address: browsers aren't told to use https only (account.md, 'The secure address')" ;;
+  esac
+fi
 
 [ "$bad" -eq 0 ] || stop "a stranger was answered, another version answered, or it can't be told (FAIL above)." "if the only FAIL lines say 'no answer', wait up to 30 minutes and check again; if it still fails, or anything else failed, shut the site as remove.md says and tell the person."
 [ "$unread" -eq 0 ] || echo "NEEDS YOU: this computer's curl is too old to read which version answered (7.84 is needed). Next: run this on one with a newer curl." >&2

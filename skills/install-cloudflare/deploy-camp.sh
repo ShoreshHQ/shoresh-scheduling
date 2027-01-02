@@ -3,7 +3,8 @@
 # SKILL.md beside this says when to run it and what to do after.
 #
 #   sh deploy-camp.sh <address>              looks, for a first install at an address nothing uses
-#   sh deploy-camp.sh update                 looks, for a newer Shoresh over the one there
+#   sh deploy-camp.sh update <camp file>     looks, for the camp's changed or newer copy over the one
+#                                            there; the file is the camp as saved that day
 #   ... then the same with `go <code>`, the code the look printed, once the person said yes
 #
 # Ends: 0 uploaded, 1 stopped, 2 the person is needed, 3 stopped as the Shoresh there has another
@@ -12,8 +13,10 @@
 # It stops when: the address isn't a plain lower-case name under a domain; the working tree has
 # changes; a .env or .dev.vars file is under cloudflare/ (git ignores them, wrangler reads them); the
 # Worker isn't named `camp-scheduling`; the account has a `camp-scheduling` without Shoresh's mark; on a first
-# install, the address has a DNS record or answers, or the Shoresh there was given another; on an
-# update, there is no Worker; the code doesn't fit; or any of that can't be told. All of it is looked
+# install, the address has a DNS record or answers, or the Shoresh there was given another or is
+# already set up; on an update, there is no Worker, or no sound camp file saved that day is named (one
+# of any day will do to go back to an earlier commit, unless the camp's tables changed since it); the
+# code doesn't fit; or any of that can't be told. All of it is looked
 # at again after the build, and DONE is said only when Cloudflare shows the new version.
 # Wrangler, run with no one at the keyboard, replaces another
 # Worker's address or a DNS record without asking, so a first install looks first; an update names no
@@ -21,19 +24,27 @@
 set -u
 . "$(dirname "$0")/lib.sh"
 
-usage="run 'sh deploy-camp.sh <address>' for a first install or 'sh deploy-camp.sh update', and add 'go <code>' only after the person's yes."
-[ $# -eq 1 ] || [ $# -eq 3 ] || stop "those aren't words this knows." "$usage"
+usage="run 'sh deploy-camp.sh <address>' for a first install or 'sh deploy-camp.sh update <camp file>', and add 'go <code>' only after the person's yes."
+copy="the person opens Shoresh, Settings, Save Camp File; then run 'sh $(dirname "$0")/deploy-camp.sh update <that file>'."
+update=0
+address=""
+file=""
 code_given=""
+# "update" or the address: after an update's file is taken, the words left are the same for both.
+first="${1-}"
+if [ "${1-}" = update ]; then
+  update=1
+  [ $# -ne 1 ] || stop "an update needs a camp file saved today, and none is named." "$copy"
+  file="$2"
+  shift
+fi
+[ $# -eq 1 ] || [ $# -eq 3 ] || stop "those aren't words this knows." "$usage"
 if [ $# -eq 3 ]; then
   [ "$2" = go ] && [ -n "$3" ] || stop "those aren't words this knows." "$usage"
   code_given="$3"
 fi
-update=0
-address=""
-if [ "$1" = update ]; then
-  update=1
-else
-  address="$1"
+if [ "$update" -eq 0 ]; then
+  address="$first"
   case "$address" in
     *[!a-z0-9.-]*) stop "the address has a character that is not a lower-case letter, a digit, a dot or a hyphen." "give the bare name, such as camp.example.org." ;;
   esac
@@ -48,9 +59,31 @@ fi
 # The code: a clean copy of one commit, and settings as check_settings wants them.
 check_code() {
   status="$(git -C "$repo" status --porcelain 2>&1)" || stop "git can't say whether the code has been changed." "start from a fresh copy of the release."
-  [ -z "$status" ] || stop "this copy of the code has changes of its own." "run this from a clean copy of the release."
+  [ -z "$status" ] || stop "this copy of the code has changes of its own." "commit the changes you mean to upload, or start from a clean copy; a camp file stays outside this folder."
   commit="$(git -C "$repo" rev-parse HEAD 2>/dev/null)" || stop "this isn't a git copy of the code." "clone it (SKILL.md, step 1)."
   check_settings
+}
+
+# The camp file named: sound, and saved today unless this goes back to an earlier commit.
+check_copy() {
+  [ "$update" -eq 1 ] || return 0
+  # "Today" is this computer's, as in the browser that named the file, whatever zone this shell is set to.
+  looked="$(unset TZ; node "$here/camp-file.mjs" "$file" 2>&1)" || stop "$looked" "$copy"
+  copy_print="$(printf '%s\n' "$looked" | sed -n 1p)"
+  copy_day="$(printf '%s\n' "$looked" | sed -n 2p)"
+  copy_holds="$(printf '%s\n' "$looked" | sed -n 3p)"
+}
+
+# What an update needs of the copy, once it is known what runs now.
+check_copy_day() {
+  [ "$update" -eq 1 ] || return 0
+  older=0
+  if [ "$running" != "$commit" ] && git -C "$repo" merge-base --is-ancestor "$commit" "$running" 2>/dev/null; then
+    older=1
+    # A step over the camp's tables can't be gone back over: the code before refuses them.
+    git -C "$repo" diff --quiet "$commit" "$running" -- cloudflare/src/storage/migrations.ts || stop "the camp's tables changed since this earlier version, which would refuse them." "go forward instead: run this from the newer version."
+  fi
+  [ "$older" -eq 1 ] || [ "$copy_day" = today ] || stop "that camp file wasn't saved today (its name and its date must both say today)." "$copy"
 }
 
 # The account and its Worker suit what was asked.
@@ -60,7 +93,10 @@ check_account() {
     [ "$worker" = ours ] || stop "the account has no Shoresh to update." "for a first install, give the address instead of 'update'."
   elif [ "$worker" = ours ] && [ "$recorded" != "$address" ]; then
     # A second address would be added beside the first, and the sign-in is made for one of them.
-    stop "this account's Shoresh already has the address https://${recorded:-(not recorded)}." "run 'update' to put this build over it. To change the address, change the address and SCHEDULER_ADDRESS in Cloudflare's dashboard: the records should stay (SKILL.md, 'A new address')." 3
+    stop "this account's Shoresh already has the address https://${recorded:-(not recorded)}." "run 'update' to put this build over it. To change the address, change the address and SCHEDULER_ADDRESS in Cloudflare's dashboard: the records should stay (account.md, 'A new address')." 3
+  elif [ "$worker" = ours ] && [ "$(printf '%s' "$live" | from_json "json.resources.bindings.some((one) => one.name === 'OWNER_EMAIL')")" = true ]; then
+    # It may hold records, and a first install takes no copy of them.
+    stop "this account's Shoresh is already set up: it has an owner, so it may hold the camp's records." "run 'sh $here/deploy-camp.sh update <camp file>'."
   fi
 }
 
@@ -89,7 +125,9 @@ check_free() {
 }
 
 check_code
+check_copy
 check_account
+check_copy_day
 check_free
 
 echo
@@ -98,17 +136,23 @@ echo "Found:   $([ "$worker" = ours ] && echo "Shoresh's Worker ($name, install 
 if [ "$update" -eq 1 ]; then
   echo "Address: https://${recorded:-(not recorded)}, as recorded (SCHEDULER_ADDRESS)"
   echo "Will:    put this build over it. Its address, sign-in settings and records stay."
+  echo "Runs:    commit ${running:-unknown} now (keep it: it is the way back)"
+  echo "Copy:    the camp file named holds $copy_holds$([ "$copy_day" = today ] && echo ", saved today" || echo ", NOT saved today")"
 else
   echo "Will:    $([ "$worker" = ours ] && echo "finish an install: upload it again and give it" || echo "upload a new Worker, $name, at") https://$address"
 fi
 echo "Build:   commit $commit"
 
+# The words to say again, the file's name quoted for the shell.
+words="$first"
+[ "$update" -eq 0 ] || words="update '$(printf '%s' "$file" | sed "s/'/'\\\\''/g")'"
+tied="$first ${copy_print-}"
 if [ -z "$code_given" ]; then
-  new_code "$1" "$commit"
+  new_code "$tied" "$commit"
   echo "Nothing was uploaded."
-  needs_you "this goes online only with the person's yes to what is above." "show it to them, and after their yes run 'sh $here/deploy-camp.sh $1 go $code'."
+  needs_you "this goes online only with the person's yes to what is above." "show it to them, and after their yes run 'sh $here/deploy-camp.sh $words go $code'."
 fi
-use_code "$code_given" "$1" "$commit"
+use_code "$code_given" "$tied" "$commit"
 
 echo "Building."
 (cd "$repo/core" && ./build-wasm.sh && ./build-wasm.sh --features live --target-dir target/live) || stop "the core didn't build, and nothing was uploaded." "fix what it says above (SKILL.md, step 1), then start again without 'go'."
@@ -118,14 +162,17 @@ echo "Building."
 built="$commit"
 check_code
 [ "$commit" = "$built" ] || stop "the code changed while it was building, and nothing was uploaded." "start again without 'go'."
+check_copy
 check_account
+check_copy_day
 check_free
-[ "$(state_of "$1" "$commit")" = "$agreed" ] || stop "what is in the account changed while it was building, and nothing was uploaded." "start again without 'go'."
+[ "$(state_of "$first ${copy_print-}" "$commit")" = "$agreed" ] || stop "what is in the account changed while it was building, and nothing was uploaded." "start again without 'go'."
 
 [ -n "$id" ] || id="$(random_hex 16)"
 [ "${#id}" -eq 32 ] || stop "the install's id couldn't be made, and nothing was uploaded." "start again without 'go'."
 [ "$update" -eq 0 ] || address="$recorded"
 before="$version"
+was="$running"
 
 echo "Uploading."
 # `immediate`: the camp's storage takes the new code at once, not up to five minutes later.
@@ -140,5 +187,6 @@ after="the upload"
 look_at_account
 [ "$worker" = ours ] && [ "$running" = "$commit" ] && [ "$version" != "$before" ] || stop "Cloudflare doesn't show a new version of this build, so it can't be told that it was uploaded." "run the same without 'go': it says what is there."
 # An update can't see the addresses the dashboard has, so it claims none.
+[ "$update" -eq 0 ] || [ -z "$was" ] || echo "To go back: check out commit $was and run this update again with the same camp file (update.md)."
 [ "$update" -eq 0 ] || { echo "DONE: uploaded. Next: run 'sh $here/check-camp.sh <address> $commit' with the address the camp uses now; the one recorded is https://${address:-(none)} (SKILL.md, step 5)."; exit 0; }
 echo "DONE: uploaded to https://$address. Next: run 'sh $here/check-camp.sh $address $commit' (SKILL.md, step 5)."
