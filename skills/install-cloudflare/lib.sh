@@ -13,7 +13,7 @@ unset name mark here repo app wrangler go_file cf_token chosen account_id after 
   who asked signed accounts line account_name version id running recorded status live worker state \
   code given kept agreed usage code_given update mend lock address commit named label taken kind reply built before \
   resolver unlooked file older was words first tied looked copy copy_print copy_day copy_holds \
-  quiet heard outside seen again outside_before tables kept_up ways failed wrong person well unwell
+  quiet heard outside seen again outside_before tables kept_up ways failed wrong person well unwell uploaded newer
 
 name=camp-scheduling
 # The lasting mark: a setting every upload carries, with a random id made at the first. It is how a

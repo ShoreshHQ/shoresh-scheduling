@@ -17,7 +17,8 @@ settings and the records stay.
 4. After their yes, run that command. It takes effect at once. It then checks from outside, as a
    stranger. If an update made that fail, it **puts the version from before back by itself** and says
    `WENT BACK`, unless the camp's tables changed: then it says so and stops. Tell the person either
-   way. A mend is never taken back.
+   way. A mend is never taken back. With the sign-in in front, **a broken Shoresh looks the same from
+   outside**, so this will usually not go back by itself: do step 5 right away.
 5. **Check what no script can see.** The person signs in, reloads and sees their camp. If they can't,
    that is "A camp that won't open", below. `camp-health.sh` ([health.md](health.md)) ends 0.
 6. **Every record the same?** Before anyone changes anything, the person saves another camp file:

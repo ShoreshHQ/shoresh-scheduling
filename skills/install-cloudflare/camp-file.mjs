@@ -74,7 +74,7 @@ export function lookAt(file) {
             "camper"
           )
         ].join(", ");
-  return { print, when: isToday ? "today" : "older", holds, kept };
+  return { print, when: isToday ? "today" : "older", holds, form, kept };
 }
 
 /** Whether two sound camp files hold the same, and the counts of what differs. */
@@ -93,16 +93,30 @@ export function compare(before, after) {
       said: `SAME: both hold ${one.holds}, and all ${counted(one.kept.rows.length, "record")} are the same.`
     };
   }
-  const [first, second] = [records(one), records(two)];
-  const shared = [...first.keys()].filter((key) => second.has(key));
-  const changed = shared.filter((key) => first.get(key) !== second.get(key));
   const camp =
     JSON.stringify(one.kept.camp) === JSON.stringify(two.kept.camp)
       ? "the same"
       : "different";
+  // Every record may be written another way, so counting changed ones would read as damage.
+  if (one.form !== two.form) {
+    return {
+      same: false,
+      said: `NOT THE SAME: they were saved by two forms of Shoresh, so they can't be compared record by record. The first holds ${one.holds}; the second ${two.holds}.`
+    };
+  }
+  const [first, second] = [records(one), records(two)];
+  const twice = [one, two].reduce(
+    (n, file, at) => n + file.kept.rows.length - [first, second][at].size,
+    0
+  );
+  const shared = [...first.keys()].filter((key) => second.has(key));
+  const changed = shared.filter((key) => first.get(key) !== second.get(key));
+  const doubled = twice
+    ? ` ${counted(twice, "record is", "records are")} held twice.`
+    : " With nothing counted, the order differs.";
   return {
     same: false,
-    said: `NOT THE SAME: ${counted(changed.length, "record")} changed, ${first.size - shared.length} only in the first, ${second.size - shared.length} only in the second; seasons and schedules are ${camp}. With nothing counted, the order or the file's form differs.`
+    said: `NOT THE SAME: ${counted(changed.length, "record")} changed, ${first.size - shared.length} only in the first, ${second.size - shared.length} only in the second; seasons and schedules are ${camp}.${doubled}`
   };
 }
 

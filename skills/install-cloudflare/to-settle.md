@@ -11,7 +11,10 @@ Nothing on a computer can answer these. Try each on the real account and write d
 6. Does the header rule ([account.md](account.md), "The secure address") add its header to the answers
    Cloudflare's sign-in gives a stranger, which is all `check-camp.sh` sees? If not, its `NOTE` is wrong.
 7. After an update that fails its check, does the version before really come back (`wrangler
-rollback`, here a stand-in), with its settings and the camp's records as they were?
+rollback`, here a stand-in), with its settings and the camp's records as they were? The sign-in
+   hides a broken Shoresh, so to cause it, on a made-up camp only: the person adds an Access policy,
+   **Bypass** for **Everyone**, on the camp's application [not seen]; upload a commit that answers
+   every request 500; delete that policy right after.
 8. Is every step marked [not seen] as written? Mark each one seen, with the date, only once it was.
 
 ## Signing in

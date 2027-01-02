@@ -154,10 +154,15 @@ check_after() {
   say "Checked from outside after the upload, as a stranger, at the address recorded (https://$recorded):"
   printf '%s\n' "$seen"
   [ "$outside" -ne 2 ] || needs_you "uploaded, but Cloudflare's sign-in isn't in front of it (SHUT above), so nobody gets in." "the person sets it up (sign-in.md), then run 'sh $here/camp-health.sh'."
-  [ "$outside" -eq 1 ] || return 0
+  [ "$outside" -ne 0 ] || return 0
   kept_up="The new version (commit $commit) is still what runs."
+  # Anything but a fail is the check itself not finishing: no reason to go back, and no pass.
+  [ "$outside" -eq 1 ] || stop "uploaded, but the check from outside didn't finish, so it is NOT checked. $kept_up" "run 'sh $here/check-camp.sh $recorded' and read what it says."
   ways="fix it and upload again (update.md, 'A camp that won't open'), or shut the site (remove.md)."
-  [ "$outside_before" -ne 1 ] || stop "uploaded, and the check fails (FAIL above), as it did before this update too, so going back wouldn't help. $kept_up" "$ways"
+  case "$seen" in
+    *": a stranger was answered ("*) ways="shut the site first (remove.md), as a stranger is being answered; then fix it and upload again (update.md, 'A camp that won't open')." ;;
+  esac
+  [ "$outside_before" -ne 1 ] || stop "uploaded, and the check fails (FAIL above). It failed before this update too, perhaps differently, so it isn't taken back. $kept_up" "$ways"
   [ "$mend" -eq 0 ] || stop "uploaded, and the check fails (FAIL above). What ran before was the broken one, so it isn't put back. $kept_up" "$ways"
   case "$tables" in
     changed) stop "uploaded, and the check fails (FAIL above), but the camp's tables changed with this update, so it is not taken back: the version before would refuse them. $kept_up" "$ways" ;;
@@ -166,6 +171,10 @@ check_after() {
   say
   say "The check failed, so the version from before is being put back."
   failed="uploaded, the check failed, and going back didn't happen or can't be told. The new version (commit $commit) may still be what runs."
+  # The checks take a while, and a setting changed in the dashboard makes a version of its own.
+  uploaded="$version"
+  look_at_account
+  [ "$worker" = ours ] && [ "$version" = "$uploaded" ] || stop "uploaded, and the check failed (FAIL above), but the camp's Shoresh was changed in Cloudflare since, so it is not taken back over that change." "run 'sh $here/camp-health.sh': it says what runs now. Then $ways"
   change looking rollback "$before" --name "$name" --message "Shoresh: back to $was" --durable-objects-code-update-mode immediate --yes || stop "$failed" "run 'sh $here/camp-health.sh': it says what runs now. Then $ways"
   after="the going back"
   look_at_account
@@ -173,8 +182,13 @@ check_after() {
   ask_outside
   say "Checked again:"
   printf '%s\n' "$seen"
-  say "WENT BACK: Cloudflare runs the version from before again, commit $was. The update is not online; the camp file and the camp's records were not touched."
-  stop "the update failed its check and was taken back." "tell the person it was tried, failed and was taken back, and have them sign in to see their camp. Fix the code before trying again.$([ "$outside" -ne 1 ] || say " The check still FAILS after going back, so the update may not be the cause.")"
+  say "WENT BACK: Cloudflare runs the version from before again, commit $was. The update is not online; the camp file and the camp's records were not touched.${newer:+ $newer}"
+  stop "the update failed its check and was taken back." "tell the person it was tried, failed and was taken back, and have them sign in to see their camp. Fix the code before trying again.$([ "$outside" -ne 1 ] || say " The check still FAILS after going back, so the update may not be the cause. If a stranger is answered, shut the site first (remove.md).")"
+}
+
+# The form commit $1 saves the camp's records in.
+saved_form() {
+  git -C "$repo" show "$1:screens/records/kept-camp.ts" 2>/dev/null | grep 'KEPT_FORMAT ='
 }
 
 # A heavy build takes a turn on a shared Mac (core/build-wasm.sh refuses outside one). A run that
@@ -196,12 +210,14 @@ check_free
 
 # Whether a failed update could be taken back: not over a change of the camp's tables.
 tables=unknown
+newer=""
 if [ "$update" -eq 1 ] && git -C "$repo" cat-file -e "$running^{commit}" 2>/dev/null; then
   git -C "$repo" diff --quiet "$running" "$commit" -- cloudflare/src/storage/migrations.ts
   case $? in
     0) tables=same ;;
     1) tables=changed ;;
   esac
+  [ "$(saved_form "$running")" = "$(saved_form "$commit")" ] || newer="The two save records in different forms: if the older one says a newer Shoresh saved the camp, upload the newer commit again; nothing is lost."
 fi
 
 say
@@ -219,11 +235,12 @@ if [ "$update" -eq 1 ]; then
     say "If it fails: it is checked from outside afterwards and stays; a mend is never taken back by itself."
   else
     case "$tables" in
-      same) say "If it fails: it is checked from outside afterwards, and if that fails, the version running now is put back by itself. A fault behind the sign-in can't be seen from outside." ;;
+      same) say "If it fails: it is checked from outside, and put back by itself only if that newly fails. All of Shoresh is behind the sign-in, so a broken one looks the same from outside and will usually NOT go back by itself: the person signs in right after, and says if it won't open." ;;
       changed) say "If it fails: this changes the camp's tables, so it CAN'T be put back by itself." ;;
       *) say "If it fails: the camp's tables can't be compared with the version running, so it won't be put back by itself." ;;
     esac
   fi
+  [ -z "$newer" ] || say "Note:    $newer"
 else
   say "Will:    $([ "$worker" = ours ] && say "finish an install: upload it again and give it" || say "upload a new Worker, $name, at") https://$address"
 fi
@@ -244,6 +261,13 @@ say "Building."
 in_a_turn sh -c 'cd "$1/core" && ./build-wasm.sh && ./build-wasm.sh --features live --target-dir target/live' sh "$repo" || stop "the core didn't build, and nothing was uploaded." "fix what it says above (SKILL.md, step 1), then start again without 'go'."
 in_a_turn sh -c 'cd "$1" && npm run page' sh "$app" || stop "the pages didn't build, and nothing was uploaded." "fix what it says above (SKILL.md, step 1), then start again without 'go'."
 
+# What a stranger gets now: a check that already fails can't be blamed on the update.
+outside_before=1
+if [ "$update" -eq 1 ] && [ -n "$recorded" ]; then
+  ask_outside
+  outside_before="$outside"
+fi
+
 # The build takes minutes: everything is looked at again, right before the upload.
 built="$commit"
 check_code
@@ -259,12 +283,6 @@ check_free
 [ "$update" -eq 0 ] || address="$recorded"
 before="$version"
 was="$running"
-# What a stranger gets now: a check that already fails can't be blamed on the update.
-outside_before=1
-if [ "$update" -eq 1 ] && [ -n "$recorded" ]; then
-  ask_outside
-  outside_before="$outside"
-fi
 
 say "Uploading."
 # `immediate`: the camp's storage takes the new code at once, not up to five minutes later.
@@ -282,5 +300,5 @@ look_at_account
 [ "$update" -eq 0 ] || check_after
 [ "$update" -eq 0 ] || say "Not checked: whether it opens for a signed-in person, and the camp's records. The person signs in and looks."
 [ "$update" -eq 0 ] || [ -z "$was" ] || say "To go back: check out commit $was and run this update again with the same camp file (update.md)."
-[ "$update" -eq 0 ] || { say "DONE: uploaded. Next: the person signs in with the address the camp uses now, reloads and sees their camp (update.md, step 5); the one recorded is https://${address:-(none)}."; exit 0; }
+[ "$update" -eq 0 ] || { say "DONE: uploaded. Next: the person signs in with the address the camp uses now, reloads and sees their camp (update.md, step 5), now: if it won't open, see 'A camp that won't open' there. The one recorded is https://${address:-(none)}."; exit 0; }
 say "DONE: uploaded to https://$address. Next: run 'sh $here/check-camp.sh $address $commit' (SKILL.md, step 5)."
