@@ -33,6 +33,8 @@ const WORDS = new Set([
   "cloudflare/test/not-online.test.ts connect",
   // Its own module, connect/skills.js; connect/ is on the list.
   "connect/mcp.js skills",
+  // The connector's own name to an AI app, not the command at the top (docs/adr/0037).
+  "connect/mcp.js shoresh",
   "scripts/build-connect.js scripts/apex",
   "scripts/style-drift.js scripts/__tests__",
   // Listed only for the modules that are all style; each one a test loads is followed by its name.
