@@ -420,7 +420,7 @@ describe("two camp files, before an update and after", () => {
       )
     );
     assert.equal(code, 1, out);
-    assert.match(out, /two forms of Shoresh/);
+    assert.match(out, /by two forms of/);
     assert.doesNotMatch(out, /records? changed/);
   });
 });
