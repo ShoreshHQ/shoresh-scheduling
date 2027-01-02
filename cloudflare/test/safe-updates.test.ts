@@ -502,8 +502,10 @@ describe("a page left open through an update, once a file it needs is gone", () 
     const local = place.camp();
     const real = globalThis.fetch;
     t.mock.method(globalThis, "fetch", (address: string, init?: RequestInit) =>
-      address.includes("/v/000000000000/")
-        ? local.send(address, { method: init?.method ?? "GET" })
+      // The page's own asking, given the sign-in a browser would send. `local.send` fetches in turn.
+      address.includes("/v/000000000000/") &&
+      !new Headers(init?.headers).has("x-local-camp")
+        ? local.send(address, { method: "GET" })
         : real(address, init)
     );
     return `${place.server().url}/v/000000000000/`;

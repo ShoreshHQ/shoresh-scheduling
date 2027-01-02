@@ -40,7 +40,8 @@ interface GivenCamp extends Fields {
 
 /**
  * All of it in this page's form, which is one past the steps there are. Throws `NewerCamp` for anything
- * kept in a later one: nothing of such a camp is used, so nothing is written over it.
+ * kept in a later one: nothing of such a camp is used, so nothing is written over it. What says no form
+ * that can be told is left as it is, for the shapes to judge (kept.ts).
  */
 export function broughtUp<
   R extends {
@@ -55,14 +56,15 @@ export function broughtUp<
     form: unknown,
     of: (step: Step) => Change | undefined
   ): Fields => {
-    if (typeof form === "number" && form > newest) {
+    const from =
+      typeof form === "number" && Number.isInteger(form) && form >= 1
+        ? form
+        : newest;
+    if (from > newest) {
       throw new NewerCamp("kept by a newer version");
     }
-    if (!Number.isInteger(form) || (form as number) < 1) {
-      throw new Error("a record of no known form");
-    }
     return steps
-      .slice((form as number) - 1)
+      .slice(from - 1)
       .reduce((now, step) => of(step)?.(now) ?? now, was);
   };
 
