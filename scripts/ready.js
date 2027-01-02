@@ -22,8 +22,8 @@
  *   npm run ready -- --pr-body <file>  the pull request's text, for the checks that read it
  *   npm run ready -- --push            pushes this branch with its record, so GitHub runs only what
  *                                      this computer didn't (--publish: the record alone)
- *   npm run ready -- --quick           a batch's run before its push: types, lints and the checks of
- *                                      seconds; GitHub then runs everything
+ *   npm run ready -- --quick           a batch's run before its push: types, lints, the checks of
+ *                                      seconds and a changed page file's own walk; GitHub then runs everything
  */
 const { execFileSync, spawn } = require("child_process");
 const crypto = require("crypto");
@@ -946,24 +946,35 @@ function pieces(ctx) {
     each: testFile,
     passed: workerPassed
   });
+  // --quick walks the walk named after a changed page or door file; the rest stay on GitHub.
+  const namedWalks = (files) =>
+    new Set(
+      files
+        .filter((f) => /^cloudflare\/app\/(page|door)\/.*\.ts$/.test(f))
+        .map((f) => `${WALKS}${path.basename(f, ".ts")}-walk.test.ts`)
+        .filter((walk) => fs.existsSync(path.join(root, walk)))
+    );
   add({
     kind: "walk",
     heavy: true,
+    quick: ctx.quick,
     here: installed,
     all: () => ctx.everyWalk(),
     since: reached(() => ctx.everyWalk()),
     // Before a push, all that GitHub would walk; for a piece, the walk tests it changed.
     select: (files) =>
-      ctx.piece
-        ? new Set(
-            files.filter(
-              (f) =>
-                f.startsWith(WALKS) &&
-                f.endsWith(".test.ts") &&
-                fs.existsSync(path.join(root, f))
+      ctx.quick
+        ? namedWalks(files)
+        : ctx.piece
+          ? new Set(
+              files.filter(
+                (f) =>
+                  f.startsWith(WALKS) &&
+                  f.endsWith(".test.ts") &&
+                  fs.existsSync(path.join(root, f))
+              )
             )
-          )
-        : ctx.allWalks(files),
+          : ctx.allWalks(files),
     // Chrome wakes no sleeping tab on a Linux machine run as root; it does on the Mac and on
     // GitHub's Linux, with the same Chrome (2027-01-01). Left out there, the walk runs whole on GitHub.
     unable: (unit) =>
@@ -1412,6 +1423,7 @@ async function main(argv, root, make = context, work = pieces) {
   ctx.changed = changed;
   ctx.base = base.commit;
   ctx.piece = argv.includes("--piece");
+  ctx.quick = quick;
   if (ctx.piece) console.log(NOT_PROOF);
   const dir = recordDir(root);
   const passesFile = path.join(dir, "units.json");

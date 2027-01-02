@@ -644,6 +644,28 @@ describe("CI-13: before a push, whole suites, as GitHub runs them (2026-12-31)",
     ]);
   });
 
+  // PR 961 changed these two; --quick named no walk, and GitHub failed on people's.
+  it("--quick runs the walk named after a changed page or door file, and no other", () => {
+    const ctx = ready.context(ROOT, "HEAD", "");
+    made.push(ctx.tmp);
+    ctx.quick = true;
+    const walk = ready.pieces(ctx).find((p) => p.kind === "walk");
+    const changed = [
+      "cloudflare/app/page/people.ts",
+      "cloudflare/app/page/camp-file.ts",
+      "cloudflare/app/page/nothing-walks-this.ts",
+      "cloudflare/app/core/people.ts"
+    ];
+    const run = [...walk.select(changed)].sort();
+    expect(walk.quick).toBe(true);
+    expect(run).toContain(`${T}/people-walk.test.ts`);
+    expect(run).toEqual(
+      ["camp-file", "people"]
+        .map((name) => `${T}/${name}-walk.test.ts`)
+        .filter((file) => fs.existsSync(path.join(ROOT, file)))
+    );
+  });
+
   it("leaves out the walk of sleeping tabs only on Linux as root, and no other walk", () => {
     const left = (rootOnLinux) => {
       const ctx = ready.context(ROOT, "HEAD", "");
