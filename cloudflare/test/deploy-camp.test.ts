@@ -428,8 +428,9 @@ describe("the deploy script stops", () => {
   it("without asking whether the address is free, on an update", () => {
     installed();
     assert.equal(go("deploy-camp.sh", "update").code, 0);
+    // It does ask the address, as a stranger (camp-update.test.ts), never whether it is free.
     assert.deepEqual(
-      calls().filter((call) => /^(dig|curl) /.test(call)),
+      calls().filter((call) => /^dig |^curl .*--doh-url/.test(call)),
       []
     );
   });

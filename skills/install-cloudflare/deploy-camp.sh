@@ -151,7 +151,7 @@ check_after() {
   [ -n "$recorded" ] || needs_you "uploaded, but no address is recorded, so it was NOT checked from outside and can't be put back by itself." "the person sets SCHEDULER_ADDRESS (account.md, 'A new address'), then run 'sh $here/check-camp.sh <address>'."
   ask_outside
   say
-  say "Checked from outside after the upload, as a stranger:"
+  say "Checked from outside after the upload, as a stranger, at the address recorded (https://$recorded):"
   printf '%s\n' "$seen"
   [ "$outside" -ne 2 ] || needs_you "uploaded, but Cloudflare's sign-in isn't in front of it (SHUT above), so nobody gets in." "the person sets it up (sign-in.md), then run 'sh $here/camp-health.sh'."
   [ "$outside" -eq 1 ] || return 0
@@ -282,5 +282,5 @@ look_at_account
 [ "$update" -eq 0 ] || check_after
 [ "$update" -eq 0 ] || say "Not checked: whether it opens for a signed-in person, and the camp's records. The person signs in and looks."
 [ "$update" -eq 0 ] || [ -z "$was" ] || say "To go back: check out commit $was and run this update again with the same camp file (update.md)."
-[ "$update" -eq 0 ] || { say "DONE: uploaded. Next: the person signs in at https://$address, reloads and sees their camp (update.md, step 5)."; exit 0; }
+[ "$update" -eq 0 ] || { say "DONE: uploaded. Next: the person signs in with the address the camp uses now, reloads and sees their camp (update.md, step 5); the one recorded is https://${address:-(none)}."; exit 0; }
 say "DONE: uploaded to https://$address. Next: run 'sh $here/check-camp.sh $address $commit' (SKILL.md, step 5)."
