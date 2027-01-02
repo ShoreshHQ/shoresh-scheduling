@@ -71,6 +71,8 @@ ask() {
   case "$code:$to" in
     30[2378]:https://*)
       case "$host" in
+        # Anything else in it, and a browser may go somewhere other than it reads.
+        *[!A-Za-z0-9.-]*) ;;
         *.cloudflareaccess.com)
           say "ok    $what: sent to Cloudflare's sign-in"
           return

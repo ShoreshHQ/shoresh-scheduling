@@ -11,7 +11,7 @@
  * (cloudflare/app/door/camp-file.ts); that file's tests run this on a real one.
  */
 import { createHash } from "node:crypto";
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -128,7 +128,9 @@ export function compare(before, after) {
   };
 }
 
-if (import.meta.main ?? process.argv[1] === fileURLToPath(import.meta.url)) {
+// Real paths: through a linked folder the two are spelled differently, and it would end 0 unlooked.
+const ran = process.argv[1];
+if (ran && realpathSync(ran) === realpathSync(fileURLToPath(import.meta.url))) {
   try {
     const [file = "", second] = process.argv.slice(2);
     if (second === undefined) {

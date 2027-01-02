@@ -132,6 +132,11 @@ describe("checking it from outside", () => {
       "200||",
       "302|https://example.net/team.cloudflareaccess.com/|",
       "302|https://team.cloudflareaccess.com.example.net/|",
+      // Where a browser would really go is what comes before these.
+      "302|https://evil.example?.cloudflareaccess.com|",
+      "302|https://evil.example#.cloudflareaccess.com|",
+      "302|https://evil.example\\.cloudflareaccess.com|",
+      "302|https://team.cloudflareaccess.com@evil.example|",
       "404||",
       "500||"
     ]) {
@@ -223,6 +228,32 @@ globalThis.Date = class extends Real {
       assert.equal(code, 0, out);
       assert.equal(out.split("\n")[1], "today", TZ);
     }
+  });
+
+  it("compares the files however it is named, and never ends 0 having looked at nothing", () => {
+    const reader = script("camp-file.mjs");
+    // An older Node has no `import.meta.main`.
+    writeFileSync(
+      reader,
+      readFileSync(reader, "utf8").replace(
+        "import.meta.main ??",
+        "undefined ??"
+      )
+    );
+    const typed = path.join(dir, "typed.sh");
+    const bad = saved("bad.camp", "{}");
+    put(
+      typed,
+      `ln -s "${repo}/skills" "${dir}/linked"; node "${dir}/linked/install-cloudflare/camp-file.mjs" "${copy}" "$1"\n`
+    );
+    const done = sh(typed, [bad]);
+    assert.equal(done.code, 1, done.out);
+    assert.match(done.out, /camp file/);
+    put(
+      typed,
+      `node "${dir}/linked/install-cloudflare/camp-file.mjs" "${copy}" "${copy}"\n`
+    );
+    assert.match(sh(typed).out, /^SAME: /);
   });
 
   it("says what the file holds, in counts and none of the camp's own names", () => {
