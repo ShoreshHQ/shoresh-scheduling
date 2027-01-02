@@ -7,6 +7,7 @@
 #   Turns: a job of 3 minutes or less goes first; a longer one is next once it has been in line 20
 #   minutes with no longer job finishing in that time. Shipping (a NAME starting ship-) goes before
 #   every other short job, however long it is.
+#   Before joining, a worktree with no built engine is given one from the shelf (engine.sh).
 #   Refused: a `bash -c` command with a pipe and no `set -o pipefail`: its last part's code would hide
 #   a failed test.
 #   A job over its time (its N, or else 15 minutes with others waiting) is reported, never stopped:
@@ -322,6 +323,8 @@ case "$1" in
       say "Not joining: this is already inside a turn. Run it on its own: ready takes its own turns."
       exit 1
     fi
+    # Outside any turn: a new worktree gets the built engine first (engine.sh, beside this).
+    [ "$MODE" != run ] || bash "$(dirname "$0")/engine.sh" ready || true
     MINE="$QUEUE/none"
     taken=0 keep=0 interrupted=0 child="" line="" emptied=0
     # A signal only notes itself; the loop below acts on it between steps, so a lock taken in

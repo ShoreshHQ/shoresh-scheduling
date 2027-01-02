@@ -23,4 +23,22 @@ if [ "${DENY_WARNINGS:-}" = 1 ]; then
   CARGO_ENCODED_RUSTFLAGS="$CARGO_ENCODED_RUSTFLAGS${sep}-Dwarnings"
 fi
 export CARGO_ENCODED_RUSTFLAGS
-exec cargo build -j 2 --locked --release --lib -p engine --target wasm32-unknown-unknown "$@"
+# The two engines the tests read are shelved on this Mac by what they were built from, and one already
+# there is taken instead of built (skills/helper-brief/engine.sh). Not on GitHub.
+case "$*" in
+  "") kind=plain ;;
+  "--features live --target-dir target/live") kind=live ;;
+  *) kind="" ;;
+esac
+[ -z "${CI:-}${CARGO_TARGET_DIR:-}" ] || kind=""
+key=""
+if [ -n "$kind" ]; then
+  # As the sources are before the build: an edit made during it must not be claimed.
+  key="$(bash ../skills/helper-brief/engine.sh key .. || true)"
+  if [ -z "${DENY_WARNINGS:-}" ] && bash ../skills/helper-brief/engine.sh take .. "$kind"; then
+    echo "The $kind engine for these sources was on the shelf: not built again." >&2
+    exit 0
+  fi
+fi
+cargo build -j 2 --locked --release --lib -p engine --target wasm32-unknown-unknown "$@"
+[ -z "$key" ] || bash ../skills/helper-brief/engine.sh keep .. "$kind" "$key" || true
