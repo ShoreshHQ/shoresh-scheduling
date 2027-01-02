@@ -499,12 +499,16 @@ describe("Open Camp File", () => {
         .filter(({ kind }) => kind === "campers")
         .map(({ kind, id }) => ({ kind, id, row: null }))
     );
-    let parts = 0;
-    await open(local, before.text, (address, init) => {
-      parts += address.endsWith("camp/open") ? 1 : 0;
-      return local.send(address, init);
+    let sent = 0;
+    await open(local, before.text, async (address, init) => {
+      const response = await local.send(address, init);
+      // A part that isn't the first or the last, kept and its reply lost: sent again, and gone on from.
+      if (address.endsWith("camp/open") && ++sent === 2) {
+        throw new TypeError("the line dropped");
+      }
+      return response;
     });
-    assert.ok(parts > 1, String(parts));
+    assert.ok(sent > 3, String(sent));
     assert.equal((await save(local.send)).text, before.text);
   });
 });

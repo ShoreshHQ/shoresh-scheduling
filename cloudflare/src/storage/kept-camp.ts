@@ -373,6 +373,14 @@ export class WholeCampRows {
         this.#dropParts(waiting);
         waiting = { id: save.saveId, chunks: [] };
       }
+      // Sent again because its reply was lost: it waits already.
+      if (
+        part < of - 1 &&
+        waiting?.id === save.saveId &&
+        waiting.chunks.length > part
+      ) {
+        return { waiting: part };
+      }
       // Another file's first part takes the place of these.
       if (waiting?.id !== save.saveId || waiting.chunks.length !== part) {
         throw new Stop(changedSince("campChangedSince", {}));
