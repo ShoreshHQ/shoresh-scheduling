@@ -19,7 +19,7 @@ function fileName(campName: string | null): string {
     .map((part) => String(part).padStart(2, "0"))
     .join("-");
   const name = (campName ?? "").replace(/[\\/:*?"<>|.\p{Cc}]+/gu, " ").trim();
-  return `${name || "Shoresh"} ${day}.camp`;
+  return `${name || "Camp"} ${day}.camp`;
 }
 
 /** The last file's link is let go at the next save: at once, some browsers cancel it. */
