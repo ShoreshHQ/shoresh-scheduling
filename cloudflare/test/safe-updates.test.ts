@@ -64,7 +64,7 @@ const sampleOf = (form: number): Sample =>
 
 /** Each released sample as it was released, in the order of its form. */
 const RELEASED = [
-  "f86df4b75beb9bc3c8bd59be2b8df9d8a9ab480879c723797c994197579419af"
+  "37ee5157351c2cd14f45f8e42b3a52371a71bdf1c8503b78a9fe45694a8eb1cc"
 ];
 
 /** Lays a sample in a camp's tables, as the camp's object had stored it. */
@@ -195,9 +195,18 @@ const at = (path: string, value: unknown) => JSON.stringify([path, value]);
 const inside = (path: string, within: object, name: string) =>
   `${path}.${Array.isArray(within) ? "*" : name}`;
 
-/** Every plain value there is, each at its path. */
+/** A list of texts has a length of its own to hold: a note of four is not one of six. */
+const isTexts = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((one) => typeof one === "string");
+
+/** Every plain value there is, and every empty list, each at its path. */
 function valuesIn(value: unknown, path: string, found = new Set<string>()) {
-  if (typeof value === "object" && value !== null) {
+  if (isTexts(value)) {
+    found.add(at(`${path}.length`, value.length));
+  }
+  if (Array.isArray(value) && value.length === 0) {
+    found.add(at(path, value));
+  } else if (typeof value === "object" && value !== null) {
     for (const [name, one] of Object.entries(value)) {
       valuesIn(one, inside(path, value, name), found);
     }
@@ -208,7 +217,8 @@ function valuesIn(value: unknown, path: string, found = new Set<string>()) {
 }
 
 /**
- * What else each field in `value` may be: nothing, blank, or another listed word. It is put in place
+ * What else each field in `value` may be: nothing, blank, yes or no, another listed word, an empty list
+ * or, where a list can't be empty, a shorter one. It is put in place
  * and read with the shape. A field that takes even an object of no shape is nobody's to say.
  */
 function mayBe(
@@ -235,15 +245,53 @@ function mayBe(
         (typeof one === "string" || one === null) && !takes("no such word")
           ? LISTED
           : [];
-      for (const other of [null, "", ...words]) {
+      for (const other of [null, "", true, false, [], ...words]) {
         if (takes(other)) {
           found.add(at(here, other));
+        }
+      }
+      if (isTexts(one) && !takes([])) {
+        for (let length = 1; length < one.length; length += 1) {
+          if (takes(one.slice(0, length))) {
+            found.add(at(`${here}.length`, length));
+          }
         }
       }
     }
     mayBe(one, reads, here, found);
   }
   return found;
+}
+
+/** What an older sample holds, brought up by the steps, that a newer one no longer shows. */
+function dropped(
+  older: Sample,
+  newer: Sample,
+  steps: readonly Step[]
+): string[] {
+  const held = ({ form, camp, seasons, weeks, rows }: Sample) => {
+    const up = broughtUp(
+      {
+        camp: {
+          ...camp.words,
+          format: form,
+          seasons: seasons.map(({ kept }) => kept),
+          schedules: weeks.map(({ kept }) => kept)
+        },
+        rows: rows.flatMap(({ kind, entries }) =>
+          entries.map((one) => ({ ...one, kind }))
+        )
+      },
+      steps
+    );
+    const found = valuesIn(up.camp, "camp");
+    for (const { kind, row } of up.rows) {
+      valuesIn(row, kind, found);
+    }
+    return found;
+  };
+  const kept = held(newer);
+  return [...held(older)].filter((one) => !kept.has(one));
 }
 
 describe("the samples", () => {
@@ -268,6 +316,23 @@ describe("the samples", () => {
     );
   });
 
+  // A whole kind of record (a third floor, another setup answer) is asked for by no shape: keeping what
+  // the last sample held is what keeps it.
+  it("each holds everything the one before it did, as the steps bring it up", () => {
+    for (const form of forms.slice(1)) {
+      assert.deepEqual(
+        dropped(sampleOf(form - 1), sampleOf(form), STEPS.slice(0, form - 1)),
+        []
+      );
+    }
+    // With one form there is no pair yet, so the comparison is shown a sample that lost a setup answer.
+    const now = sampleOf(KEPT_FORMAT);
+    const less = structuredClone(now);
+    (less.camp.words["saves"] as unknown[]).splice(0, 1);
+    assert.deepEqual(dropped(now, now, STEPS), []);
+    assert.notDeepEqual(dropped(now, less, STEPS), []);
+  });
+
   it("the newest holds every kind of row, and every field of it something", () => {
     const sample = sampleOf(KEPT_FORMAT);
     assert.deepEqual(
@@ -287,7 +352,7 @@ describe("the samples", () => {
 });
 
 // A real camp leaves much empty. What the sample never shows, a changed shape can stop reading unseen.
-it("the newest holds, in every field, each other thing it may: nothing, a blank, each listed word", () => {
+it("the newest holds, in every field, each other thing it may: nothing, a blank, yes and no, an empty list, each listed word", () => {
   const sample = sampleOf(KEPT_FORMAT);
   const missing = new Set<string>();
   const look = (
@@ -327,7 +392,11 @@ it("the newest holds, in every field, each other thing it may: nothing, a blank,
       goneSchedules: []
     }
   };
-  look(valuesIn(camp, "camp"), camp, campSave, save, "camp");
+  // Each list by itself: one camp can't also be without any.
+  for (const [list, all] of Object.entries(camp)) {
+    const path = `camp.${list}`;
+    look(valuesIn(all, path), all, campSave, save, path);
+  }
   assert.deepEqual([...missing].toSorted(), []);
 });
 
@@ -391,6 +460,16 @@ describe("a kept camp opens in this build", () => {
       week: (week) => named(week, "memo", "notes"),
       words: (words) => named(words, "terms", "campWords")
     };
+    // The same records as a released form 2 would hold them, each saying its form.
+    const next = structuredClone(now);
+    next.form = 2;
+    for (const one of next.rows.flatMap(({ entries }) => entries)) {
+      one.format = 2;
+    }
+    for (const one of [...next.seasons, ...next.weeks]) {
+      one.kept = { ...one.kept, format: 2 };
+    }
+    assert.deepEqual(dropped(earlier, next, [step]), []);
     const local = place.campNamed("earlier");
     await lay(local, earlier);
     const was = await tables(local);
