@@ -250,6 +250,12 @@ describe("opening a camp file, walked", () => {
         await pressed(page, "save-file").waitFor();
         await pressed(page, "open-file").waitFor();
         assert.match(await card(page).innerText(), /campers' names/);
+        // Each card is put in when the camp has answered, and then they stand in this order.
+        await page
+          .locator(
+            '[data-id="signed-in"] + [data-id="people"] + [data-id="camp-file"]'
+          )
+          .waitFor();
         await picture(page, "camp-file-admin-1280");
         // Asked again and not answered: an admin who has the card keeps it.
         await page.route("**/me", (route) => route.fulfill({ status: 503 }));
