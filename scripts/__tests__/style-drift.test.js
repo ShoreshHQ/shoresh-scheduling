@@ -19,6 +19,34 @@ const css = (body) => findDrift(`.a { ${body} }`, "x.css");
 const kinds = (body) => css(body).map((f) => f.kind);
 
 describe("style-drift: what is refused", () => {
+  it(":has() asked of the whole page, and not of one thing on it", () => {
+    const has = (sel) =>
+      findDrift(`${sel} { display: none }`, "x.css").map((f) => f.kind);
+    for (const sel of [
+      "body:has(#bar)",
+      "html:not(.x):has(#bar) p",
+      "body[data-x]:has(.y)",
+      ":is(body):has(#bar)",
+      ":root:has(#bar)",
+      ":has(#bar)",
+      "*:has(#bar)",
+      "html body:has(#bar)",
+      "html > body:has(#bar)",
+      ".js body:has(#bar)",
+      "body :has(#bar)",
+      "body *:has(#bar)",
+      "[data-terms]:has(#bar)",
+      "body.open:has(#bar) .x"
+    ]) {
+      expect([sel, has(sel)]).toEqual([sel, ["page-has"]]);
+    }
+    expect(has("c-app:has(.y)")).toEqual([]);
+    expect(has(".body:has(.y)")).toEqual([]);
+    expect(has("body c-app:has(.y)")).toEqual([]);
+    expect(has("body > .x:has(.y)")).toEqual([]);
+    expect(has("[data-x].x:has(body)")).toEqual([]);
+  });
+
   it("a raw text size", () => {
     expect(kinds("font-size: 12px;")).toEqual(["raw-size"]);
     expect(kinds("font-size: 1.1rem;")).toEqual(["raw-size"]);

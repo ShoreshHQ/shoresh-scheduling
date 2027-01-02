@@ -8,6 +8,7 @@ import { shortDate, type Terms } from "c/terms";
 import type { Moved } from "../../../screens/seats/asking.ts";
 import {
   barOf,
+  viewsOf,
   type Bar,
   type By,
   type DownloadRow,
@@ -17,9 +18,15 @@ import {
 } from "../../../screens/seats/bar.ts";
 import type { Board } from "../../../screens/seats/board.ts";
 import type { Run } from "../../../screens/seats/reading.ts";
+import { whyNone } from "../../../screens/seats/shown.ts";
 import { redraw } from "../../page/redraw.ts";
 import type { AnsweredView, Chosen } from "../core/chosen.ts";
-import { mainParts, middleParts, type Presses } from "./bar-drawn.ts";
+import {
+  mainParts,
+  middleParts,
+  type Presses,
+  type Views
+} from "./bar-drawn.ts";
 import { placeCursor, type Room as CursorRoom } from "./cursor.ts";
 import type { Room } from "./heading.ts";
 
@@ -51,6 +58,9 @@ export const BarView = (Base: new () => Screen) =>
     declare focusAfter: string | readonly string[] | null;
     declare readonly barFit: { readonly fit: () => void };
     declare readonly view: Opened | null;
+    declare readonly reading: boolean;
+    declare readonly openNow: Parameters<typeof whyNone>[0];
+    declare readonly hasNoTimes: boolean;
     declare readonly run: Run<AnsweredView> | null;
     declare readonly board: (Board & { readonly chosen: Chosen }) | null;
     declare readonly hasCampers: boolean;
@@ -160,6 +170,29 @@ export const BarView = (Base: new () => Screen) =>
         redo: take(this.cannotRedo, this.redoTitle, this.redoKeys),
         downloads: this.downloadRows
       });
+      // While the run on screen is read, what is already known of it keeps its place on the bar.
+      const coming =
+        view === null &&
+        this.reading &&
+        // Not where the screen says why there is no board.
+        whyNone(this.openNow, this.hasNoTimes) === null
+          ? this.runsHere.find(({ id }) => id === this.runId)
+          : undefined;
+      if (coming !== undefined) {
+        const held = { isDisabled: true, title: "", keys: this.undoKeys };
+        const views: Views = {
+          ...viewsOf(this.t, this.viewMode),
+          isHeld: true
+        };
+        this.#bar = {
+          ...this.#bar,
+          views,
+          edit:
+            coming.status === "Committed" && !this.readOnly
+              ? { undo: held, redo: held }
+              : null
+        };
+      }
       return super.render();
     }
     /** Drawn with the pickers, before the cursor goes to anything on it. */

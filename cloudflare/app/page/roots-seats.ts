@@ -28,8 +28,16 @@ export async function showWithSeats(
   show: (table: Row) => void
 ): Promise<void> {
   const before = { ...table, ...last.get(season) };
+  // Where none were ever read, their picture waits in grey (page.css) and claims no seats.
+  // No page at all where its tests run.
+  const page =
+    typeof document === "undefined" ? undefined : document.body.dataset;
+  if (page !== undefined && !last.has(season)) {
+    page["seats"] = "coming";
+  }
   show({ ...before, seatsComing: true });
   const seats = await read(season).catch(() => null);
+  delete page?.["seats"];
   if (seats === null) {
     show({ ...before, seatsUnread: true });
     return;

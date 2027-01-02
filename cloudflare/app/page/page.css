@@ -758,3 +758,170 @@ body:has(.slds-modal) .toasts {
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
+
+/* ---------- a save on its way (page/saving.ts): the button says what it is doing ---------- */
+[data-saying] {
+  justify-content: center !important;
+  text-align: center !important;
+  overflow: hidden;
+  cursor: progress;
+  color: transparent !important;
+  font-size: 0 !important;
+  opacity: 1 !important;
+}
+
+[data-saying] > * {
+  display: none !important;
+}
+
+[data-saying]::after {
+  content: attr(data-saying);
+  color: var(--saying-color);
+  font-size: var(--saying-size);
+}
+
+/* Along its bottom edge, what has gone. */
+[data-saying]::before,
+.saving-bar::before {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: calc(var(--sent, 0) * 100%);
+  height: 5px;
+  color: var(--saying-color);
+  /* A tint of the words' colour, so it reads as filling the button and not as a piece cut out of it. */
+  background: var(--saying-fill);
+  --saying-fill: color-mix(in srgb, currentcolor 55%, transparent);
+}
+
+/* All sent, or an amount that can't be told: stripes along the whole edge move and claim none. */
+:is([data-saying], .saving-bar):is(
+    [data-sent="all"],
+    [data-sent="some"]
+  )::before {
+  width: 100%;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--saying-fill) 0 8px,
+    transparent 8px 16px
+  );
+  animation: saving-waits 0.8s linear infinite;
+}
+
+@keyframes saving-waits {
+  to {
+    background-position-x: 16px;
+  }
+}
+
+/* Where the button has gone, along the top of the window. */
+.saving-bar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 10001;
+  height: 4px;
+  pointer-events: none;
+}
+
+.saving-bar::before {
+  --saying-fill: currentcolor;
+}
+
+/* ---------- seats still coming (seats/part.ts) ---------- */
+.seats-waiting {
+  display: grid;
+  gap: var(--scheduler-space-cell-gap);
+  animation: waits-a-moment 0s 250ms both;
+}
+
+/* A quick read shows nothing of it. */
+@keyframes waits-a-moment {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+
+/* The board's own rows and gaps, so that nothing under or over them moves when it comes. */
+.seats-waiting_board {
+  grid-template-columns: minmax(6rem, 1fr) repeat(2, minmax(0, 2fr));
+  padding-block: var(--scheduler-space-cell-gap);
+}
+
+/* The board's heading row, a hair high when it names no times. */
+.seats-waiting_board::before {
+  content: "";
+  grid-column: 1 / -1;
+  height: 1px;
+}
+
+.seats-waiting_board .seats-waiting-block {
+  min-height: 39px;
+}
+
+/* The board has no left edge of its own where it is narrow (its names stick to it). */
+@media (max-width: 48em) {
+  .seats-waiting_board {
+    padding-inline-start: var(--scheduler-space-pad);
+  }
+}
+
+.seats-waiting_grid {
+  grid-template-columns: minmax(6rem, 1fr) repeat(5, minmax(0, 1fr));
+}
+
+.seats-waiting-block {
+  min-height: 56px;
+  border: 1px solid transparent;
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-surface-drawer);
+}
+
+.seats-not-read {
+  display: grid;
+  gap: var(--scheduler-s2);
+  justify-items: center;
+  padding: var(--scheduler-s6) var(--scheduler-s4);
+}
+
+/* Roots' elective card, before any seats of this season were read: its picture is grey, not empty. */
+body[data-seats="coming"] c-roots [data-card="electiveSeats"] svg {
+  opacity: 0.25;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is([data-saying], .saving-bar):is(
+      [data-sent="all"],
+      [data-sent="some"]
+    )::before {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  [data-saying]::before,
+  .saving-bar::before {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
+  .seats-waiting-block {
+    border-color: CanvasText;
+  }
+}
+
+/* Before the app is up its bar is the top edge of the window; it holds the page's own space there. */
+body[data-opening-bar] {
+  padding-top: 0;
+}
+
+@media (forced-colors: active) {
+  #opening-bar {
+    color: CanvasText;
+  }
+}

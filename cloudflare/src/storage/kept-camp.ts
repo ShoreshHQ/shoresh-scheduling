@@ -142,6 +142,7 @@ export class WholeCampRows {
     held,
     next,
     apart,
+    counted,
     run
   }: Omit<CampToRead, "what">): Answer<WholeCamp | { readonly same: true }> {
     return this.#atOnce(() => {
@@ -175,12 +176,28 @@ export class WholeCampRows {
         camp,
         rows: piece.rows.map(([, row]) => row),
         ...(isFirst && apart && { apart: this.#runs() }),
-        ...(!isWhole && { places: piece.rows.map(([place]) => place) }),
+        ...(!isWhole && {
+          places: piece.rows.map(([place]) => place),
+          ...(counted && {
+            has: piece.has,
+            ...(isFirst && { of: this.#stored(apart) })
+          })
+        }),
         ...(piece.after !== null && {
           next: { revision: head.revision, after: piece.after }
         })
       };
     });
+  }
+
+  /** The characters stored of the rows a read of the whole camp gives. */
+  #stored(isApart: boolean): number {
+    return this.#storage.sql
+      .exec<{ all: number }>(
+        `SELECT COALESCE(SUM(length("entries")), 0) AS "all" FROM "keptRow"
+         ${isApart ? `WHERE NOT ${IN_RUNS}` : ""}`
+      )
+      .one().all;
   }
 
   /** Every run whose seats or choices are kept. */
@@ -204,8 +221,11 @@ export class WholeCampRows {
   ): {
     readonly rows: [number, KeptCampRow][];
     readonly after: NextPiece["after"] | null;
+    /** The characters stored of `rows`. */
+    readonly has: number;
   } {
     const rows: [number, KeptCampRow][] = [];
+    let has = 0;
     let last: NextPiece["after"] | null = null;
     let after: NextPiece["after"] | null = null;
     const only =
@@ -232,6 +252,7 @@ export class WholeCampRows {
         after = last;
         break;
       }
+      has += entries.length;
       for (const { place, id, row } of entriesOf(kind, entries)) {
         const known = kind as KeptCampRow["kind"];
         rows.push([
@@ -248,7 +269,7 @@ export class WholeCampRows {
       last = { kind, name, part };
     }
     rows.sort(([a], [b]) => a - b);
-    return { rows, after };
+    return { rows, after, has };
   }
 
   /** `print` is `printOf` the request as it came. All of it is written, or none. */

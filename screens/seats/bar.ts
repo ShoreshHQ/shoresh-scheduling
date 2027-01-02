@@ -256,6 +256,20 @@ function placedLists(facts: BarFacts): readonly PlacedList[] {
   ).filter(({ rows }) => rows.length > 0);
 }
 
+/** The two ways to look at a run's seats, and which is on. */
+export const viewsOf = (
+  words: BarFacts["words"],
+  by: By
+): NonNullable<Bar["views"]> => ({
+  keys: (
+    [
+      ["offering", `By ${words.s("Activity")}`],
+      ["camper", `By ${words.s("Camper")}`]
+    ] as const
+  ).map(([key, text]) => ({ key, label: text, isOn: key === by })),
+  chosen: by
+});
+
 export function barOf(facts: BarFacts): Bar {
   const { words, run, board, isReadOnly, isBusy, saving, versions } = facts;
   const isFinal = run?.status === FINAL;
@@ -363,22 +377,7 @@ export function barOf(facts: BarFacts): Bar {
     keys: one.keys
   });
   return {
-    views:
-      run === null
-        ? null
-        : {
-            keys: (
-              [
-                ["offering", `By ${words.s("Activity")}`],
-                ["camper", `By ${words.s("Camper")}`]
-              ] as const
-            ).map(([key, text]) => ({
-              key,
-              label: text,
-              isOn: key === facts.by
-            })),
-            chosen: facts.by
-          },
+    views: run === null ? null : viewsOf(words, facts.by),
     build: hasBuild
       ? {
           label: BUILD,

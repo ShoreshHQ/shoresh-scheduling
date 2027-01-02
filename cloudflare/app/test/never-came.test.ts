@@ -1,15 +1,19 @@
-/** What the page does when one of its first files never comes. Each waits the page's own 15 seconds. */
+/**
+ * What the page does when one of its first files never comes. A file that hangs hasn't failed: the
+ * page says the connection is slow, after 15 seconds. The camp's file is given up on after 30.
+ */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { picture, useChrome, type Size, NARROWEST } from "./chrome.ts";
+import { CAMP_NOT_OPENED, SLOW } from "../page/opening-words.ts";
 
 const DESK: Size = { width: 1440, height: 900 };
 
 describe("the app, when a file never comes", () => {
   const chrome = useChrome();
 
-  /** Read easily, whatever did not come: the tent, the words and the way on, in the middle. */
+  /** Read easily, whatever did not come: the words and the way on, in the middle. */
   async function looksRight(page: Page): Promise<void> {
     const wide = page.viewportSize()?.width ?? 0;
     const middle = async (what: Locator): Promise<number> => {
@@ -17,12 +21,19 @@ describe("the app, when a file never comes", () => {
       assert.ok(box);
       return box.x + box.width / 2;
     };
+    // While it opens they stand in the screen's own part of the outline; once it failed, in the window's.
+    const over = await page
+      .locator("#opening [data-part=outline] rect")
+      .nth(1)
+      .boundingBox();
+    const isOpening =
+      (await page.locator('#opening[data-state="opening"]').count()) > 0;
+    const centre = isOpening && over ? over.x + over.width / 2 : wide / 2;
     for (const what of [
-      page.locator("#opening svg"),
       page.getByRole("heading"),
       page.getByRole("link", { name: "Reload" })
     ]) {
-      assert.ok(Math.abs((await middle(what)) - wide / 2) < 2);
+      assert.ok(Math.abs((await middle(what)) - centre) < 2);
     }
     const drawn = (what: string, how: string): Promise<string> =>
       page
@@ -43,14 +54,14 @@ describe("the app, when a file never comes", () => {
   }
 
   /** The page says so, and its Reload opens it. */
-  for (const [files, words, size] of [
-    ["app.js", "Shoresh didn't open", DESK],
-    ["app.js", "Shoresh didn't open", NARROWEST],
-    ["app.css", "Shoresh didn't open", DESK],
-    ["medium.json", "Your camp didn't open", DESK],
+  for (const [files, heading, line, size] of [
+    ["app.js", "Opening Medium Camp", SLOW, DESK],
+    ["app.js", "Opening Medium Camp", SLOW, NARROWEST],
+    ["app.css", "Opening Medium Camp", SLOW, DESK],
+    ["medium.json", CAMP_NOT_OPENED, "Check your connection.", DESK],
     // The page alone: nothing can change its words, and its way on is there.
-    ["*.*", "Opening Shoresh", DESK],
-    ["*.*", "Opening Shoresh", NARROWEST]
+    ["*.*", "Opening Medium Camp", "", DESK],
+    ["*.*", "Opening Medium Camp", "", NARROWEST]
   ] as const) {
     const name = `${files === "*.*" ? "any-file" : files}-${String(size.width)}`;
     it(`has a way on when it never comes: ${name}`, () => {
@@ -58,7 +69,14 @@ describe("the app, when a file never comes", () => {
       return chrome.walked(
         size,
         async (page) => {
-          await page.getByRole("heading", { name: words }).waitFor();
+          await page
+            .getByRole("heading", { name: heading })
+            .waitFor({ timeout: 45_000 });
+          if (line !== "") {
+            await page
+              .getByText(line, { exact: true })
+              .waitFor({ timeout: 45_000 });
+          }
           const reload = page.getByRole("link", { name: "Reload" });
           await reload.waitFor();
           await looksRight(page);
@@ -100,7 +118,7 @@ describe("the app, when a file never comes", () => {
         // In the person's own colours: white words on black, and links in theirs.
         for (const [what, colour] of [
           ["#opening h4", "CanvasText"],
-          ["#opening svg", "CanvasText"],
+          ["#opening [data-part=outline] > g:first-child", "CanvasText"],
           ["#opening a", "LinkText"]
         ] as const) {
           const [drawn, theirs, behind] = await page
@@ -113,7 +131,7 @@ describe("the app, when a file never comes", () => {
               const { color, backgroundColor } = getComputedStyle(sample);
               const at = getComputedStyle(el);
               return [
-                el.tagName === "svg" ? at.stroke : at.color,
+                el.tagName === "g" ? at.stroke : at.color,
                 color,
                 backgroundColor
               ];
@@ -139,7 +157,9 @@ describe("the app, when a file never comes", () => {
     chrome.walked(
       DESK,
       async (page) => {
-        await page.getByRole("heading", { name: "Opening Shoresh" }).waitFor();
+        await page
+          .getByRole("heading", { name: "Opening Medium Camp" })
+          .waitFor();
         await page
           .getByRole("link", { name: "Reload" })
           .waitFor({ state: "hidden" });

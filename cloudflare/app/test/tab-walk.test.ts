@@ -21,6 +21,7 @@ import {
   turn,
   up
 } from "./real-tabs.ts";
+import { CAMP_NOT_OPENED } from "../page/opening-words.ts";
 
 /** Back, once the page has answered: it is gone then. */
 const goesBack = (page: Page): Promise<void> =>
@@ -358,9 +359,7 @@ describe("how long a preview camp lives", () => {
       for (let n = 0; n < 2; n += 1) {
         await keptAsFormat(page, 99);
         await page.reload();
-        await page
-          .getByRole("heading", { name: "Your camp didn't open" })
-          .waitFor();
+        await page.getByRole("heading", { name: CAMP_NOT_OPENED }).waitFor();
         await page
           .getByText("It was saved by a newer Shoresh. Reload to open it.")
           .waitFor();

@@ -14,10 +14,18 @@ import type {
   Shown
 } from "../../../screens/seats/shown.ts";
 import type { Held, Part } from "../../page/redraw.ts";
-import { keyed, part, UNSEEN } from "./part.ts";
+import {
+  couldNotRead,
+  keyed,
+  part,
+  saysWaiting,
+  UNSEEN,
+  waitingBlocks
+} from "./part.ts";
 
 /** What a press on the board does. */
 export interface Presses {
+  readonly again: () => void;
   readonly cell: (key: string) => void;
   readonly name: (camperId: string) => void;
   /** `isBack`: closed by a key, so the cursor goes back to the name. */
@@ -27,6 +35,16 @@ export interface Presses {
 /** What can be done now, and the camper whose panel is open. */
 export interface Now {
   readonly isReading: boolean;
+  /** The seats are being read, and nothing of them is here yet. */
+  readonly isWaiting: boolean;
+  /** They couldn't be. */
+  readonly isLost: boolean;
+  /** Try Again was pressed here, and the cursor is on the board's place. */
+  readonly holdsCursor: boolean;
+  /** How many rows it will have. */
+  readonly rows: number;
+  /** What is said while they come, in the camp's words. */
+  readonly waiting: string;
   readonly canUnlock: boolean;
   readonly isBusy: boolean;
   readonly asked: { readonly camperId: string; readonly is: object } | null;
@@ -307,6 +325,14 @@ export function boardParts(
   presses: Presses
 ): readonly Part[] {
   const holds = (): readonly Held[] => {
+    if (now.isWaiting) {
+      return [
+        keyed("waiting", waitingBlocks("seats-waiting_board", 3 * now.rows))
+      ];
+    }
+    if (now.isLost) {
+      return [couldNotRead(presses.again)];
+    }
     if (shown === null) {
       return [];
     }
@@ -332,9 +358,16 @@ export function boardParts(
     ];
   };
   return [
-    part("div", isByCamper ? "work work_campers" : "work", holds(), {
-      "aria-busy": String(now.isReading),
-      "data-id": "work"
-    })
+    part(
+      "div",
+      isByCamper ? "work work_campers" : "work",
+      [...holds(), saysWaiting(now.isWaiting ? now.waiting : "")],
+      {
+        "aria-busy": String(now.isReading),
+        "data-id": "work",
+        // The cursor comes here when Try Again goes, and stays when the board is there.
+        ...((now.isLost || now.holdsCursor) && { tabindex: "-1" })
+      }
+    )
   ];
 }

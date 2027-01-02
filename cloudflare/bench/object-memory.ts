@@ -106,7 +106,13 @@ let next: CampToRead["next"] = null;
 let pieces = 0;
 let rows = 0;
 do {
-  const read = camp.read({ held: null, next, apart: false, run: null });
+  const read = camp.read({
+    held: null,
+    next,
+    apart: false,
+    counted: false,
+    run: null
+  });
   if ("failure" in read || "same" in read.answer) {
     throw new Error(JSON.stringify(read));
   }

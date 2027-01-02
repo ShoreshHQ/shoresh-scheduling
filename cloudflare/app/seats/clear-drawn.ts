@@ -8,10 +8,18 @@ import { gridMinWidth } from "c/scheduleViews";
 import type { CellShown, ClearShown } from "../../../screens/seats/clear.ts";
 import { glyph } from "../../page/dom.ts";
 import type { Held, Part } from "../../page/redraw.ts";
-import { keyed, part, UNSEEN } from "./part.ts";
+import {
+  couldNotRead,
+  keyed,
+  part,
+  saysWaiting,
+  UNSEEN,
+  waitingBlocks
+} from "./part.ts";
 
 /** What a press on Clear does. */
 export interface Presses {
+  readonly again: () => void;
   readonly scope: (key: string) => void;
   readonly cancel: () => void;
   readonly clear: () => void;
@@ -255,13 +263,11 @@ function tablePart(
   });
 }
 
-export function bodyParts({
-  title,
-  scopes,
-  problem,
-  why,
-  table
-}: ClearShown): readonly Part[] {
+export function bodyParts(
+  { title, scopes, problem, why, table }: ClearShown,
+  presses: Presses,
+  { waiting, isLost }: { readonly waiting: string; readonly isLost: boolean }
+): readonly Part[] {
   const what = scopes.find(({ isOn }) => isOn)?.what ?? "";
   const message = (
     words: string,
@@ -296,6 +302,11 @@ export function bodyParts({
             )
           ]
         : []),
-    ...(table === null ? [] : [keyed("table", tablePart(title, table))])
+    ...(table !== null
+      ? [keyed("table", tablePart(title, table))]
+      : isLost
+        ? [couldNotRead(presses.again)]
+        : [keyed("waiting", waitingBlocks("seats-waiting_grid", 24))]),
+    saysWaiting(table === null && !isLost ? waiting : "")
   ];
 }

@@ -172,12 +172,18 @@ describe("how long a chosen camp lives", () => {
   });
 
   it("is not erased by closing a tab: nothing in the page runs on closing", () => {
+    // The one thing that listens as a page is left asks the browser's question while a camp's own save is
+    // on its way (page/saving.ts). It keeps nothing, so it can erase nothing: it brings in types only, so
+    // nothing it could erase with.
+    const asks = path.join(REPO, "cloudflare/app/page/saving.ts");
     for (const file of filesUnder(path.join(REPO, "cloudflare/app")).filter(
       (one) => one.endsWith(".ts") && !one.includes("/test/")
     )) {
       assert.doesNotMatch(
         readFileSync(file, "utf8"),
-        /["'](?:pagehide|unload|beforeunload)["']/,
+        file === asks
+          ? /["'](?:pagehide|unload)["']|Storage|indexedDB|\.cookie|^\s*import\b(?!\s+type\b|\s*:)|\bimport\s*\(|\bexport\b[^;=(]*\bfrom\b|\brequire\s*\(/m
+          : /["'](?:pagehide|unload|beforeunload)["']/,
         file
       );
     }

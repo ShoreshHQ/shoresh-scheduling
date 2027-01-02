@@ -206,6 +206,8 @@ export class KeptInTab {
   #file: string | null = null;
   #rows: ReadonlyMap<string, KeptRow> = new Map();
   #writing: Promise<void> = Promise.resolve();
+  /** The last write asked for: an answer waits for it, and for no seats being read that it didn't ask. */
+  #lastWrite: Promise<void> = Promise.resolve();
   #saves = 0;
   /** How many writes failed: what was to be written after one goes with it. */
   #failed = 0;
@@ -289,6 +291,7 @@ export class KeptInTab {
     this.#now = NOTHING;
     this.#written = NOTHING;
     this.#writing = this.#shelf.clear().catch(() => undefined);
+    this.#lastWrite = this.#writing;
   }
 
   #refuseIfStopped(): void {
@@ -431,6 +434,7 @@ export class KeptInTab {
     this.#writing = this.#writing.then(() =>
       failed === this.#failed ? this.#write(next, given, by) : undefined
     );
+    this.#lastWrite = this.#writing;
   }
 
   /** A seat or choice made, changed or deleted in a run nobody here has looked at. */
@@ -515,7 +519,7 @@ export class KeptInTab {
     this.#under.add(mine);
     try {
       const answer = await work();
-      await this.#writing;
+      await this.#lastWrite;
       if (mine.why !== null) {
         throw mine.why;
       }

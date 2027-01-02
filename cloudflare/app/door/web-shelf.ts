@@ -39,8 +39,12 @@ import {
   whole,
   yes
 } from "../../../screens/records/shape.ts";
-import { dayLimitSays, NO_ANSWER } from "../../../screens/records/not-sent.ts";
-import { asking, type Send } from "../../../screens/records/web.ts";
+import {
+  dayLimitSays,
+  isFields,
+  NO_ANSWER
+} from "../../../screens/records/not-sent.ts";
+import { asking, type Send, type Sent } from "../../../screens/records/web.ts";
 import { ABOUT_THE_PERSON } from "../../../screens/week/failures.ts";
 import {
   changedFromServer,
@@ -73,6 +77,10 @@ const wholeCamp = record({
       ? null
       : list(whole(0, Number.MAX_SAFE_INTEGER), Infinity)(value, at),
   next: (value) => value ?? null,
+  has: (value, at) =>
+    value === undefined ? 0 : whole(0, Number.MAX_SAFE_INTEGER)(value, at),
+  of: (value, at) =>
+    value === undefined ? 0 : whole(0, Number.MAX_SAFE_INTEGER)(value, at),
   /** Of the first alone: the runs whose seats and choices were left out of it, to be asked for. */
   apart: (value, at) =>
     value === undefined ? [] : list(text(200), Infinity)(value, at)
@@ -96,6 +104,25 @@ export type SignInFor = "unsaved" | "unsure" | "read";
  * `isStillOut`: they were asked, and still aren't signed in.
  */
 export type SignIn = (isStillOut: boolean, of: SignInFor) => Promise<boolean>;
+
+/** A save under way, as a page is told of it. */
+export interface Saving {
+  /** Of what is being sent, again from the start each time it is sent again. */
+  readonly sent: Sent;
+  /** Answered, or given up on. */
+  readonly done: () => void;
+}
+
+/** What a page may show of the camp coming and going. */
+export interface Heard {
+  /** Some of the camp came, while it is being opened. */
+  readonly arrived: () => void;
+  /** Of a camp in pieces: how much of it has come, of 1. */
+  readonly part: (share: number) => void;
+  /** The name someone gave the camp, as soon as it is read. */
+  readonly named: (name: string) => void;
+  readonly saving: () => Saving;
+}
 
 export const NEWER =
   "Your camp was saved by a newer Shoresh, so nothing was changed. Reload the page.";
@@ -266,7 +293,8 @@ const isSignedOut = (reply: Reply): boolean =>
 export async function openWebShelf(
   base: string,
   send?: Send,
-  signIn: SignIn = () => Promise.resolve(false)
+  signIn: SignIn = () => Promise.resolve(false),
+  heard?: Heard
 ): Promise<Shelf> {
   const ask = asking(base, send);
   /** `asked` again for as long as the sign-in has ended and they go on to sign in. */
@@ -345,32 +373,67 @@ export async function openWebShelf(
   /** What was asked for in one reply, however many pieces it came in: the camp but its runs' seats, or a run's. */
   const readPieces = async (
     of: { readonly apart: true } | { readonly run: object },
-    has?: object
+    has?: object,
+    /** While the camp is opened. */
+    shows?: Heard
   ): Promise<Reply> => {
+    const counted = shows !== undefined && { counted: true };
     const asked = {
       what: "camp",
       ...of,
+      ...counted,
       ...(has !== undefined && { held: has })
     };
-    let reply = await ask("camp/read", asked);
+    const heardIt = {
+      onArrived: shows?.arrived ?? (() => undefined)
+    };
+    let reply = await ask("camp/read", asked, heardIt);
     for (let reads = 1; ; reads++) {
       const first =
         "answered" in reply ? readAs(wholeCamp, reply.answered) : null;
+      const named = ({
+        rows
+      }: {
+        rows: readonly { readonly kind: string; readonly row: unknown }[];
+      }): void => {
+        const name = rows.find(({ kind }) => kind === "campNamed")?.row;
+        if (isFields(name) && typeof name["name"] === "string") {
+          shows?.named(name["name"]);
+        }
+      };
       // Not in pieces: taken as it is.
       if (first === null || "failure" in first || first.answer.next === null) {
+        if (first !== null && "answer" in first) {
+          named(first.answer);
+        }
         return reply;
       }
       const pieces = [first.answer];
+      let came = 0;
+      const whole = first.answer.of;
+      const show = (piece: (typeof pieces)[number]): void => {
+        named(piece);
+        came += piece.has;
+        if (whole > 0) {
+          shows?.part(Math.min(came / whole, 1));
+        }
+      };
+      show(first.answer);
       let next: unknown = first.answer.next;
       let failed: Reply | null = null;
       while (next !== null && failed === null) {
-        const one = await ask("camp/read", { what: "camp", ...of, next });
+        const one = await ask(
+          "camp/read",
+          { what: "camp", ...of, ...counted, next },
+          heardIt
+        );
         const piece =
           "answered" in one ? readAs(wholeCamp, one.answered) : null;
         if (piece === null || "failure" in piece) {
           failed = "failure" in one ? one : NO_ANSWER;
         } else {
           pieces.push(piece.answer);
+          show(piece.answer);
           next = piece.answer.next;
         }
       }
@@ -398,12 +461,15 @@ export async function openWebShelf(
       if (!isSaved || "run" in of || reads === READS) {
         return failed;
       }
-      reply = await ask("camp/read", asked);
+      reply = await ask("camp/read", asked, heardIt);
     }
   };
   const readWhole = (has?: object): Promise<Reply> =>
     readPieces({ apart: true }, has);
-  const opening = readCamp(await readWhole(), whyNotOpened);
+  const opening = readCamp(
+    await readPieces({ apart: true }, undefined, heard),
+    whyNotOpened
+  );
   const first = take(opening);
 
   /** A save got no answer, and the camp hasn't been read since. */
@@ -549,15 +615,21 @@ export async function openWebShelf(
    * Sends a save, once more when it gets no answer: the very same save, which the server does once
    * (ADR 0036, choice 4). After one got no answer only a yes counts: a no says nothing of the first.
    */
-  const sendSave = async (body: object): Promise<Reply> => {
+  const sendSave = async (
+    body: object,
+    saving: Saving | undefined
+  ): Promise<Reply> => {
     const sent = { wasUnanswered: false };
+    const told = saving === undefined ? undefined : { onSent: saving.sent };
     const reply = await signedIn(
       async () => {
-        const one = await ask("camp/save", body);
+        const one = await ask("camp/save", body, told);
         if (!isUnanswered(one)) {
           return one;
         }
         sent.wasUnanswered = true;
+        // Sent again without being watched go, so that a sign-in that ended is seen (web.ts).
+        saving?.sent(null, 0);
         return ask("camp/save", body);
       },
       () => (sent.wasUnanswered ? "unsure" : "unsaved")
@@ -615,7 +687,10 @@ export async function openWebShelf(
       const where = big >= 0 ? { field: `rows[${String(big)}]` } : {};
       throw whyNot(refused("requestTooBig", where).failure, sent);
     }
-    const answer = await sendSave(body);
+    const saving = heard?.saving();
+    const answer = await sendSave(body, saving).finally(() => {
+      saving?.done();
+    });
     const done = "failure" in answer ? null : readAs(saved, answer.answered);
     if (done === null || "failure" in done) {
       const failure: Failure =

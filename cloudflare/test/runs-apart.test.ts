@@ -765,6 +765,28 @@ describe("a run's seats asked for", () => {
     assert.equal(camp.kept("campNamed")[0]?.name, "Mine");
   });
 
+  it("hold back no answer that needs none of them", async () => {
+    const local = await campOfTwo();
+    let letGo = (): void => undefined;
+    const gate = new Promise<void>((go) => {
+      letGo = go;
+    });
+    const { camp, ask } = await opened(async (url, sent) => {
+      if ((sent.body as string).includes('"run"')) {
+        await gate;
+      }
+      return local.send(url, sent);
+    });
+    const coming = camp.whole(() => camp.bring([RUN]));
+    const said = await Promise.race([
+      ask("ElectiveSeatsController.seatsSetup", { seasonId: seasonOf(1) }),
+      wait(5000, "held")
+    ]);
+    letGo();
+    await coming;
+    assert.notEqual(said, "held");
+  });
+
   it("are asked for again, never taken as none, after a save made before they came fails", async () => {
     const local = await campOfTwo();
     const shelf = await openWebShelf(place.server().url, local.send);

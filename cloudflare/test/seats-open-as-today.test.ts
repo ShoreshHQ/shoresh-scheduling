@@ -22,6 +22,8 @@ import {
   type Visit
 } from "./seats-open-run.ts";
 import type { Drawn } from "./todays-html.ts";
+import type { SeatsState } from "../../screens/seats/open-run.ts";
+import { screenWithoutComing, type Coming } from "./seats-coming-drawn.ts";
 
 const VISITS = Number(process.env["SEAT_OPENS"] ?? 300);
 const FROM = Number(process.env["SEAT_OPENS_FROM"] ?? 1);
@@ -249,6 +251,10 @@ class Both {
   readonly #did: string[] = [];
   /** What was drawn when the two were last compared. */
   #last: Readonly<Record<string, unknown>> = {};
+  /** The season, for Clear, is answered and the answer not yet heard. */
+  #isHearing = false;
+  /** The last answer about the season, for Clear, was a failure. */
+  #clearFailed = false;
   /** By run, its seats as its last save left them. */
   readonly #seated = new Map<string, readonly Seat[]>();
 
@@ -273,6 +279,7 @@ class Both {
     }
     this.#same();
     await heard();
+    this.#isHearing = false;
     this.#same();
     return this;
   }
@@ -289,7 +296,14 @@ class Both {
     assert.deepEqual(is.events, was.events, `told: ${steps}`);
     const [before, now] = [was.drawn(), is.drawn()];
     assert.equal(
-      firstDifference(seen(before), seen(now), "drawn"),
+      firstDifference(
+        seen(before),
+        screenWithoutComing(seen(now), {
+          board: this.#boardComing(),
+          clear: this.#clearComing()
+        }),
+        "drawn"
+      ),
       null,
       steps
     );
@@ -300,6 +314,23 @@ class Both {
     }
     this.#note(before);
     this.#last = now;
+  }
+  #boardComing(): Coming {
+    const { state } = this.visits[1].screen["open"] as {
+      readonly state: SeatsState<unknown, unknown>;
+    };
+    const is = state.is === "open" ? state.run.is : state.is;
+    return { isReading: is === "reading", isLost: is === "notRead" };
+  }
+  /** By what Clear asked the camp, and what came of it. */
+  #clearComing(): Coming {
+    const { requests } = this.visits[1];
+    return {
+      isReading:
+        this.#isHearing ||
+        [...this.waiting].some((n) => requests[n]?.name === "clearPicture"),
+      isLost: this.#clearFailed
+    };
   }
   #note(drawn: Readonly<Record<string, unknown>>): void {
     const { error, status } = drawn;
@@ -531,6 +562,10 @@ class Both {
     const answer = error && !isDone ? undefined : this.#answer(n);
     const name = this.visits[0].requests[n]?.name ?? "";
     this.#did.push(`${name} ${String(n)} ${error ? "fails" : "answers"}`);
+    if (name === "clearPicture") {
+      this.#isHearing = true;
+      this.#clearFailed = error !== undefined || answer === undefined;
+    }
     for (const { requests } of this.visits) {
       if (error !== undefined || answer === undefined) {
         requests[n]?.reject(error ?? NO);
@@ -553,6 +588,7 @@ class Both {
   async opens(opening: object | null = null): Promise<this> {
     this.waiting.clear();
     this.#asked = [];
+    this.#clearFailed = false;
     this.visits = this.#fresh();
     return this.does("opens", (screen) => {
       // The page gives the setup first (campSetup.html).
