@@ -1,6 +1,6 @@
 /**
- * What the install skill's two test files share (deploy-camp.test.ts, camp-care.test.ts): a made-up
- * repository with copies of the scripts, and stand-ins for Cloudflare, DNS and the address. Nothing
+ * What the install skill's test files share (deploy-camp.test.ts, camp-care.test.ts,
+ * camp-update.test.ts): a made-up repository with copies of the scripts, and stand-ins for Cloudflare, DNS and the address. Nothing
  * here touches the network or an account.
  *
  * The scripts take no setting that says where the repository or wrangler is. Each test copies them
@@ -33,7 +33,8 @@ const SCRIPTS = [
   "deploy-camp.sh",
   "take-down.sh",
   "check-camp.sh",
-  "camp-settings.sh"
+  "camp-settings.sh",
+  "camp-health.sh"
 ];
 const READERS = [
   "camp-file.mjs",
@@ -226,7 +227,14 @@ if (args[0] === "deploy") {
   args.forEach((arg, at) => {
     if (args[at - 1] === "--var") vars[arg.slice(0, arg.indexOf(":"))] = arg.slice(arg.indexOf(":") + 1);
   });
+  if (worker) writeFileSync(dir + "/worker.before.json", JSON.stringify(worker));
   writeFileSync(dir + "/worker.json", JSON.stringify({ version: "v" + Date.now() + "-" + process.pid, vars }));
+}
+if (args[0] === "rollback") {
+  if (there("rollback-fails")) fail("The rollback failed." + more());
+  if (!there("rollback-declined") && there("worker.before.json") && read("worker.before.json").version === args[1]) {
+    writeFileSync(dir + "/worker.json", JSON.stringify(read("worker.before.json")));
+  }
 }
 // What can happen between an upload or a delete and the look after it.
 if (args[0] === "deploy" || args[0] === "delete") {
@@ -262,10 +270,11 @@ beforeEach(() => {
     path.join(bin, "dig"),
     `${note("dig")}; [ -e "${dir}/dig-fails" ] && exit 9; if [ -e "${dir}/dns" ]; then cat "${dir}/dns"; else echo ";; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 1"; fi`
   );
-  // curl: nothing answers, unless a test put an answer in `answer` ("<code> <redirect>").
+  // curl: nothing answers, unless a test put an answer in `answer` ("<code> <redirect>"). A stranger
+  // checking a Shoresh that is there (check-camp.sh) is sent to the sign-in.
   standIn(
     path.join(bin, "curl"),
-    `${note("curl")}; case "$*" in *https://one.one.one.one/) [ ! -e "${dir}/doh-fails" ] || exit 6; exit 0 ;; esac; [ -e "${dir}/answer" ] || exit 6; cat "${dir}/answer"`
+    `${note("curl")}; case "$*" in *https://one.one.one.one/) [ ! -e "${dir}/doh-fails" ] || exit 6; exit 0 ;; *http_code*) printf '302|https://made-up.cloudflareaccess.com/x|'; exit 0 ;; esac; [ -e "${dir}/answer" ] || exit 6; cat "${dir}/answer"`
   );
   startDay();
   says("clock.cjs", clock());
@@ -365,7 +374,9 @@ export const somebodys = (): void => {
 /** The calls that change something: the build and wrangler's upload or delete. */
 export const changes = (): string[] =>
   calls().filter((call) =>
-    /^(cargo|npm|wrangler deploy|wrangler delete)( |$)/.test(call)
+    /^(cargo|npm|wrangler deploy|wrangler delete|wrangler rollback)( |$)/.test(
+      call
+    )
   );
 export const uploads = (): string[] =>
   calls().filter((call) => call.startsWith("wrangler deploy "));

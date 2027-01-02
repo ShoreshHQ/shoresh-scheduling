@@ -587,7 +587,8 @@ describe("the skill's pages", () => {
       "account.md",
       "sign-in.md",
       "go-back.md",
-      "remove.md"
+      "remove.md",
+      "health.md"
     ]) {
       // Each numbered step with the lines indented under it, and each table row.
       for (const [step] of text(page).matchAll(

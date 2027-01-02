@@ -1,8 +1,10 @@
 /**
  * Looks at a camp file before an update (deploy-camp.sh): whole and unchanged, saved today or not,
- * and how much it holds. It prints counts only, never a name from the camp: an agent reads this.
+ * and how much it holds. With two, says whether every record in them is the same (update.md). It
+ * prints counts only, never a name from the camp: an agent reads this.
  *
  *   node camp-file.mjs <file>
+ *   node camp-file.mjs <before> <after>   ends 0 the same, 1 not, or one isn't a sound camp file
  *
  * Prints three lines and ends 0: the file's print, "today" or "older", and what it holds. Ends 1 with
  * the reason when it isn't a sound camp file. The print is the one Shoresh puts in the file
@@ -72,13 +74,49 @@ export function lookAt(file) {
             "camper"
           )
         ].join(", ");
-  return { print, when: isToday ? "today" : "older", holds };
+  return { print, when: isToday ? "today" : "older", holds, kept };
+}
+
+/** Whether two sound camp files hold the same, and the counts of what differs. */
+export function compare(before, after) {
+  const [one, two] = [before, after].map((file) => lookAt(file));
+  const records = ({ kept }) =>
+    new Map(
+      kept.rows.map((row) => [
+        JSON.stringify([row?.kind, row?.id]),
+        JSON.stringify(row)
+      ])
+    );
+  if (one.print === two.print) {
+    return {
+      same: true,
+      said: `SAME: both hold ${one.holds}, and all ${counted(one.kept.rows.length, "record")} are the same.`
+    };
+  }
+  const [first, second] = [records(one), records(two)];
+  const shared = [...first.keys()].filter((key) => second.has(key));
+  const changed = shared.filter((key) => first.get(key) !== second.get(key));
+  const camp =
+    JSON.stringify(one.kept.camp) === JSON.stringify(two.kept.camp)
+      ? "the same"
+      : "different";
+  return {
+    same: false,
+    said: `NOT THE SAME: ${counted(changed.length, "record")} changed, ${first.size - shared.length} only in the first, ${second.size - shared.length} only in the second; seasons and schedules are ${camp}. With nothing counted, the order or the file's form differs.`
+  };
 }
 
 if (import.meta.main ?? process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
-    const { print, when, holds } = lookAt(process.argv[2] ?? "");
-    console.log([print, when, holds].join("\n"));
+    const [file = "", second] = process.argv.slice(2);
+    if (second === undefined) {
+      const { print, when, holds } = lookAt(file);
+      console.log([print, when, holds].join("\n"));
+    } else {
+      const { same, said } = compare(file, second);
+      console.log(said);
+      process.exitCode = same ? 0 : 1;
+    }
   } catch (error) {
     console.error(error.message);
     process.exit(1);

@@ -14,10 +14,18 @@ settings and the records stay.
 3. **Look:** `sh skills/install-cloudflare/deploy-camp.sh update "<the camp file>"`. It says what runs
    now (keep that commit: it is the way back), what the file holds, and prints the command to run.
    Show the person all of it, and say what changes for them.
-4. After their yes, run that command. It takes effect at once.
-5. **Check:** `check-camp.sh <address>` and `camp-settings.sh` end 0. The person signs in, reloads, and
-   sees their camp. Behind the sign-in no script can see which version answers:
-   `check-camp.sh <address> <commit>` says how the person reads it.
+4. After their yes, run that command. It takes effect at once. It then checks from outside, as a
+   stranger. If an update made that fail, it **puts the version from before back by itself** and says
+   `WENT BACK`, unless the camp's tables changed: then it says so and stops. Tell the person either
+   way. A mend is never taken back.
+5. **Check what no script can see.** The person signs in, reloads and sees their camp. If they can't,
+   that is "A camp that won't open", below. `camp-health.sh` ([health.md](health.md)) ends 0.
+6. **Every record the same?** Before anyone changes anything, the person saves another camp file:
+   `node skills/install-cloudflare/camp-file.mjs "<the file of step 1>" "<the new one>"` says `SAME`.
+   If it doesn't, tell the person what it counted; their first file holds the camp as it was.
+
+Which version answers can't be seen from outside the sign-in: `check-camp.sh <address> <commit>` says
+how the person reads it.
 
 ## Undoing an update
 
