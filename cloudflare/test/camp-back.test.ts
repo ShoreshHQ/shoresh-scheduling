@@ -19,6 +19,8 @@ import {
   unsay,
   installed,
   changes,
+  uploads,
+  standIn,
   commit,
   HEAD,
   asPrinted,
@@ -38,6 +40,7 @@ describe("the version from before, put back on request", () => {
   const SETTINGS = {
     SCHEDULER_INSTALL: INSTALL,
     SCHEDULER_ADDRESS: HOST,
+    SCHEDULER_BACK: "yes",
     ACCESS_TEAM_DOMAIN: "https://made-up.cloudflareaccess.com",
     ACCESS_AUD: "f".repeat(64),
     OWNER_EMAIL: "owner@example.org"
@@ -292,35 +295,57 @@ describe("the version from before, put back on request", () => {
     assert.match(cut.out, /^STOPPED: .*didn't finish/m);
   });
 
-  it("never offers the update that was taken back", () => {
-    ran({ ...SETTINGS, SCHEDULER_COMMIT: HEAD() });
-    commit("note.txt", "an update that opens the site");
-    outside(SIGN_IN, "200||");
-    const update = go("deploy-camp.sh", "update");
-    assert.match(update.out, /^WENT BACK/m);
-    refuses2(/isn't in the history/);
+  /** The version at `open` answers strangers; every other one sends them to the sign-in. */
+  const openAt = (open: string): void => {
+    outside(SIGN_IN, SIGN_IN);
+    standIn(
+      path.join(dir, "bin/curl"),
+      `case "$*" in *http_code*) if grep -q ${open} "${dir}/worker.json"; then printf '200||'; else printf '${SIGN_IN}'; fi ;; *) exit 6 ;; esac`
+    );
+  };
+
+  for (const way of ["mend", "update"]) {
+    it(`never offers an open version after ${way} put a fix over it`, () => {
+      const was = HEAD();
+      commit("note.txt", "opens the site");
+      const open = HEAD();
+      commit("note.txt", "fixed");
+      ran(
+        { ...SETTINGS, SCHEDULER_COMMIT: was },
+        { ...SETTINGS, SCHEDULER_COMMIT: open }
+      );
+      openAt(open);
+      const fixed = asPrinted(run("deploy-camp.sh", way, copy).out);
+      refuses2(/check failed or never ran/);
+      assert.match(uploads()[0] ?? "", / SCHEDULER_BACK:no /, fixed.out);
+    });
+  }
+
+  it("never offers the update that was taken back, though it was an older commit", () => {
+    const old = HEAD();
+    commit("note.txt", "what runs");
+    const now = HEAD();
+    ran({ ...SETTINGS, SCHEDULER_COMMIT: now });
+    openAt(old);
+    checkout(old);
+    assert.match(go("deploy-camp.sh", "update").out, /^WENT BACK/m);
+    checkout(now);
+    refuses2(/was itself put back/);
   });
 
-  it("never offers what was mended from the version before it", () => {
-    const first = HEAD();
-    commit("note.txt", "the broken one");
-    const broken = HEAD();
-    checkout(first);
-    commit("fix.txt", "the older code, mended");
-    ran(
-      { ...SETTINGS, SCHEDULER_COMMIT: first },
-      { ...SETTINGS, SCHEDULER_COMMIT: broken },
-      { ...SETTINGS, SCHEDULER_COMMIT: HEAD() }
-    );
-    refuses(/taken back or mended/);
-  });
-
-  it("says what has to be true of the version before", () => {
-    broke();
-    assert.match(
-      look().out,
-      /^Only if: .*opened.*never open to strangers.*mend/m
-    );
+  it("takes an update that is broken behind the sign-in back once, not twice", () => {
+    for (const before of [SIGN_IN, "403||"]) {
+      const was = HEAD();
+      ran({ ...SETTINGS, SCHEDULER_COMMIT: was });
+      commit(`${String(before.length)}.txt`, "broken behind the sign-in");
+      outside(before, SIGN_IN);
+      go("deploy-camp.sh", "update");
+      assert.match(uploads().at(-1) ?? "", / SCHEDULER_BACK:yes /);
+      const done = asPrinted(look().out);
+      assert.equal(done.code, before === SIGN_IN ? 0 : 2, done.out);
+      assert.equal(live(), "v0");
+      refuses2(/^STOPPED: /m);
+    }
   });
 
   /** Four versions of four commits, each made from the one before. */

@@ -474,7 +474,7 @@ describe("the deploy script uploads", () => {
     assert.match(
       uploads()[0] ?? "",
       new RegExp(
-        `^wrangler deploy --var RUNS_ON:cloudflare --var SCHEDULER_INSTALL:[0-9a-f]{32} --var SCHEDULER_COMMIT:[0-9a-f]{40} --var SCHEDULER_ADDRESS:${HOST} --message Shoresh [0-9a-f]{40} --durable-objects-code-update-mode immediate --domain ${HOST} --config wrangler\\.jsonc$`
+        `^wrangler deploy --var RUNS_ON:cloudflare --var SCHEDULER_INSTALL:[0-9a-f]{32} --var SCHEDULER_COMMIT:[0-9a-f]{40} --var SCHEDULER_ADDRESS:${HOST} --var SCHEDULER_BACK:no --message Shoresh [0-9a-f]{40} --durable-objects-code-update-mode immediate --domain ${HOST} --config wrangler\\.jsonc$`
       )
     );
     const env = uploadedWith();

@@ -284,6 +284,9 @@ go_back_one() {
   case "$earlier" in
     '' | *[!A-Za-z0-9-]*) stop "there is no earlier version to go back to." "$mend_it" ;;
   esac
+  # The one running ran, another did, and it runs again: it was put back over what ran between.
+  [ "$(printf '%s' "$history" | from_json "((ids) => ids.lastIndexOf('$version') > ids.findIndex((one) => one !== '$version'))(json.sort((a, b) => b.created_on.localeCompare(a.created_on)).map((one) => one.versions.find((each) => each.percentage === 100)?.version_id))")" = false ] || stop "the version running was itself put back, so the one before it is what was taken back." "$mend_it"
+  [ "$(setting SCHEDULER_BACK)" = yes ] || stop "the version before may have been open to strangers: the one running is a mend, or went up over one whose check failed or never ran, so the one before isn't put back." "$mend_it"
   now_live="$live"
   kept_settings="$(theirs)"
   live="$(wrangle looking versions view "$earlier" --name "$name" --json 2>/dev/null)" || cant_ask
@@ -305,8 +308,6 @@ go_back_one() {
     *secret_text*) stop "a setting the person makes is hidden (added as a secret), so it can't be told that the version before has the same." "$mend_it" ;;
   esac
   [ "$was" != "$running" ] || stop "the version before runs the same code (commit $was), so going back would not mend anything." "$mend_it"
-  # Only to code this one was made from: else it may be the update that was taken back, or mended.
-  git -C "$repo" merge-base --is-ancestor "$was" "$running" || stop "the version before isn't in the history of the one running (as far as this copy of the code tells), so it may be one that was taken back or mended, and it isn't put back." "$mend_it"
 
   say
   say "Account: $account_name (the person checks this is the camp's)"
@@ -315,7 +316,6 @@ go_back_one() {
   say "Back to: commit $was, the version that ran just before"
   say "Will:    put that version back at once, with the same sign-in settings, and check from outside."
   say "Not:     the camp's records are not touched or copied: they stay as they are now, with whatever the newer version did to them. No camp file is needed, as a broken Shoresh can't save one, so the last one the person saved may be older than the records."
-  say "Only if: that version opened, and was never open to strangers. Never after a mend or a WENT BACK: mend again (update.md)."
   [ -z "$newer" ] || say "Note:    $newer"
 
   if [ -z "$code_given" ]; then
@@ -442,6 +442,12 @@ say "Uploading."
 # `immediate`: the camp's storage takes the new code at once, not up to five minutes later.
 set -- deploy --var RUNS_ON:cloudflare --var "$mark:$id" --var "SCHEDULER_COMMIT:$commit"
 [ -z "$address" ] || set -- "$@" --var "SCHEDULER_ADDRESS:$address"
+# Whether `back` may put the version before this one back: never over one a mend or a failed check left.
+can_back=no
+case "$mend$outside_before" in
+  00 | 02) can_back=yes ;;
+esac
+set -- "$@" --var "SCHEDULER_BACK:$can_back"
 set -- "$@" --message "Shoresh $commit" --durable-objects-code-update-mode immediate
 [ "$update" -eq 1 ] || set -- "$@" --domain "$address"
 not_asked

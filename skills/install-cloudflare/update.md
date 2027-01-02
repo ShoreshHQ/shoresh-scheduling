@@ -57,11 +57,10 @@ An update broke it, so nobody can save today's camp file. Only when the person s
 open. There is no support after setup: you, the camp's own AI, find the cause and fix it. Shut
 nothing unless a stranger is answered ([remove.md](remove.md), "When to shut").
 
-**First, put the version before straight back**, unless it has been mended or an update said
-`WENT BACK`: then mend again, never `back`. `sh skills/install-cloudflare/deploy-camp.sh back`
+**First, put the version before straight back.** `sh skills/install-cloudflare/deploy-camp.sh back`
 looks. Show the person all it says, and after their yes run the command it printed. Then steps 5
 and 6, comparing with the newest file they have. It needs no camp file and touches no records: what
-the broken version did to them stays. If the page is still blank, the update wasn't the cause: look
+the broken version did to them stays. If the page is still blank, the update may not be the cause: look
 at the error log ([health.md](health.md)) before changing anything.
 
 **If it refuses, or Shoresh still won't open because of the update, mend it,** never to save them

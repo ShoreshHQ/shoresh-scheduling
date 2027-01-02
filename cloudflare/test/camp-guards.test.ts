@@ -17,6 +17,7 @@ import {
   unsay,
   installed,
   changes,
+  uploads,
   go,
   commit,
   HEAD,
@@ -156,6 +157,7 @@ describe("an update that stops", () => {
     assert.equal(code, 1, out);
     assert.deepEqual(rollbacks(), []);
     assert.match(out, /^STOPPED: .*didn't finish/m);
+    assert.match(uploads()[0] ?? "", / SCHEDULER_BACK:no /);
   });
 
   it("stops while more than one version is live", () => {

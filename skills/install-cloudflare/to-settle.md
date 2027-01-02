@@ -17,7 +17,8 @@ rollback`, here a stand-in), with its settings and the camp's records as they we
    every request 500; delete that policy right after. This step ends only when `check-camp.sh` ends 0.
 8. The same for `deploy-camp.sh back` on that made-up camp: does `wrangler deployments list` give the
    past versions as the script reads them, and does the version before come back with its settings
-   and records?
+   and records? The script takes it that the list shows a version put back as a second entry, and
+   only the 10 latest.
 9. Shut it both ways ([remove.md](remove.md)): delete `OWNER_EMAIL`, then remove the address under
    **Domains & Routes** and add it again. Are the camp's records all still there each time?
 10. Is every step marked [not seen] as written? Mark each one seen, with the date, only once it was.
