@@ -45,4 +45,6 @@ Delete only what was made for this address.
 ## If it says it won't touch something
 
 The account has a `camp-scheduling` without the `SCHEDULER_INSTALL` setting, which every upload of this skill
-carries. Nothing is changed. The person looks in the dashboard and decides.
+carries. Nothing is changed. Under **Workers & Pages**, the person looks at when it was last changed
+and what address it has [not seen]. Then either they use another account of the camp's, or, only if
+they are sure it is nobody's, they remove it themselves.

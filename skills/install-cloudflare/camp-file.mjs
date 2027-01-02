@@ -50,6 +50,14 @@ export function lookAt(file) {
   if (print !== printed || !Array.isArray(rows)) {
     no("that camp file is cut off or has been changed.");
   }
+  // Anyone can make a file with a print that fits: only counts of lists are printed, so that nothing
+  // written in it reaches whoever reads this.
+  if (
+    camp !== null &&
+    !(Array.isArray(camp?.seasons) && Array.isArray(camp.schedules))
+  ) {
+    no("that isn't a camp file Shoresh saved.");
+  }
   // Both: a copy made today of an older file keeps the older day in its name.
   const today = day(new Date());
   const isToday = path.basename(file).includes(today) && day(changed) === today;
@@ -60,7 +68,7 @@ export function lookAt(file) {
           counted(camp.seasons.length, "season"),
           counted(camp.schedules.length, "week") + " of schedules",
           counted(
-            rows.filter(({ kind }) => kind === "campers").length,
+            rows.filter((row) => row?.kind === "campers").length,
             "camper"
           )
         ].join(", ");

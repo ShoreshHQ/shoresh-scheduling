@@ -13,9 +13,12 @@
 set -u
 # Its own names, cleared: one the person's shell had exported would be handed on to what it starts.
 unset address commit bad open answered unread readable major minor format what url got code \
-  rest to said host plain hsts held moved
+  rest to said host plain hsts held moved shown
 
-stop() { echo "STOPPED: $1 Next: $2" >&2; exit 1; }
+# Never `echo`, which reads \n and \0047 in what it is given. No control character in a value can
+# start a line of its own.
+say() { printf '%s' "$*" | LC_ALL=C tr '\000-\037\177' ' '; printf '\n'; }
+stop() { say "STOPPED: $1 Next: $2" >&2; exit 1; }
 { [ $# -eq 1 ] || [ $# -eq 2 ]; } || stop "those aren't words this knows." "run 'sh check-camp.sh <address> [commit]'."
 address="$1"
 commit="${2-}"
@@ -47,7 +50,7 @@ ask() {
   url="$2"
   shift 2
   got="$(curl -sS --max-time 20 -o /dev/null -w "$format" "$@" "$url" 2>/dev/null)" || {
-    echo "FAIL  $what: no answer, so it can't be told"
+    say "FAIL  $what: no answer, so it can't be told"
     bad=1
     return
   }
@@ -69,15 +72,15 @@ ask() {
     30[2378]:https://*)
       case "$host" in
         *.cloudflareaccess.com)
-          echo "ok    $what: sent to Cloudflare's sign-in"
+          say "ok    $what: sent to Cloudflare's sign-in"
           return
           ;;
       esac
-      echo "FAIL  $what: sent somewhere else ($code)"
+      say "FAIL  $what: sent somewhere else ($code)"
       bad=1
       ;;
     401:* | 403:* | 503:*)
-      echo "SHUT  $what: refused ($code), but not sent to the sign-in"
+      say "SHUT  $what: refused ($code), but not sent to the sign-in"
       open=1
       # Shoresh's own answer says which version gave it.
       if [ -n "$commit" ] && [ "$readable" -eq 0 ]; then
@@ -86,17 +89,23 @@ ask() {
         if [ "$said" = "$commit" ]; then
           answered=1
         else
-          echo "FAIL  $what: answered by version '${said:-unsaid}', not the one asked about"
+          # What a site sent is shown only when it is a commit.
+          shown="${said:+not a commit}"
+          case "$said" in
+            *[!0123456789abcdef]*) ;;
+            ????????????????????????????????????????) shown="$said" ;;
+          esac
+          say "FAIL  $what: answered by version '${shown:-unsaid}', not the one asked about"
           bad=1
         fi
       fi
       ;;
     2??:*)
-      echo "FAIL  $what: a stranger was answered ($code)"
+      say "FAIL  $what: a stranger was answered ($code)"
       bad=1
       ;;
     *)
-      echo "FAIL  $what: answered $code, so it can't be told"
+      say "FAIL  $what: answered $code, so it can't be told"
       bad=1
       ;;
   esac
@@ -115,30 +124,30 @@ case "$plain" in
 esac
 case "${plain%%|*}" in
   2??)
-    echo "FAIL  plain http: a stranger was answered ($plain)"
+    say "FAIL  plain http: a stranger was answered (${plain%%|*})"
     bad=1
     ;;
-  *) echo "ok    plain http: nothing handed out" ;;
+  *) say "ok    plain http: nothing handed out" ;;
 esac
-[ "$moved" -eq 1 ] || echo "NOTE  secure address: plain http isn't sent on to https (account.md, 'The secure address')"
+[ "$moved" -eq 1 ] || say "NOTE  secure address: plain http isn't sent on to https (account.md, 'The secure address')"
 if [ "$readable" -eq 1 ]; then
   case "$hsts" in
-    *max-age=[1-9]*) echo "ok    secure address: browsers are told to use https only" ;;
-    *) echo "NOTE  secure address: browsers aren't told to use https only (account.md, 'The secure address')" ;;
+    *max-age=[1-9]*) say "ok    secure address: browsers are told to use https only" ;;
+    *) say "NOTE  secure address: browsers aren't told to use https only (account.md, 'The secure address')" ;;
   esac
 fi
 
 [ "$bad" -eq 0 ] || stop "a stranger was answered, another version answered, or it can't be told (FAIL above)." "if the only FAIL lines say 'no answer', wait up to 30 minutes and check again; if it still fails, or anything else failed, shut the site as remove.md says and tell the person."
-[ "$unread" -eq 0 ] || echo "NEEDS YOU: this computer's curl is too old to read which version answered (7.84 is needed). Next: run this on one with a newer curl." >&2
+[ "$unread" -eq 0 ] || say "NEEDS YOU: this computer's curl is too old to read which version answered (7.84 is needed). Next: run this on one with a newer curl." >&2
 if [ "$open" -ne 0 ]; then
-  [ "$answered" -eq 0 ] || echo "ok    version: commit $commit answered"
-  echo "NEEDS YOU: Shoresh is there and lets nobody in, and Cloudflare's sign-in is not in front of it. Next: the person sets it up (sign-in.md)." >&2
+  [ "$answered" -eq 0 ] || say "ok    version: commit $commit answered"
+  say "NEEDS YOU: Shoresh is there and lets nobody in, and Cloudflare's sign-in is not in front of it. Next: the person sets it up (sign-in.md)." >&2
   exit 2
 fi
 [ "$unread" -eq 0 ] || exit 2
 if [ -n "$commit" ]; then
-  echo "NEEDS YOU: every address sends a stranger to the sign-in, so which version answers can't be seen from outside. Next: the person signs in, opens https://$address/me and reads the 'camp-scheduling-version' response header in the browser's developer tools; it should be $commit." >&2
+  say "NEEDS YOU: every address sends a stranger to the sign-in, so which version answers can't be seen from outside. Next: the person signs in, opens https://$address/me and reads the 'camp-scheduling-version' response header in the browser's developer tools; it should be $commit." >&2
   exit 2
 fi
-echo "DONE: every address sends a stranger to the sign-in."
-echo "Not seen: Shoresh's own settings behind the sign-in, who the sign-in lets in, and whether anyone gets in at all. Next: the person opens https://$address/ in a private window and signs in."
+say "DONE: every address sends a stranger to the sign-in."
+say "Not seen: Shoresh's own settings behind the sign-in, who the sign-in lets in, and whether anyone gets in at all. Next: the person opens https://$address/ in a private window and signs in."

@@ -8,8 +8,8 @@ nobody here has clicked through them. If a screen differs, stop and say what it 
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A Cloudflare account, on the free plan [not seen]                                                                                                                                                                                    | Signing up accepts Cloudflare's terms. That is the camp's to do.                                                                                                                                                                                   |
 | **Two-step sign-in**: **My Profile**, **Authentication**, add an authenticator app or a security key, and keep the backup codes somewhere safe ([2FA](https://developers.cloudflare.com/fundamentals/user-profiles/2fa/)) [not seen] | Whoever gets into this account can read and delete the camp's records.                                                                                                                                                                             |
-| A domain active in it [not seen]                                                                                                                                                                                                     | Buying one costs money. Moving a domain to Cloudflare changes how the whole site is found.                                                                                                                                                         |
-| **Zero Trust**, turned on once: a team name and a plan. Then, under **Settings**, note `<team>.cloudflareaccess.com` [not seen]                                                                                                      | Asks for **payment details, even for the free plan**, which [Cloudflare says](https://developers.cloudflare.com/cloudflare-one/setup/) is not charged. Free is for [50 people](https://www.cloudflare.com/plans/zero-trust-services/) who sign in. |
+| A domain active in it: **Domains**, the domain, its **Overview** shows the status **Active** ([statuses](https://developers.cloudflare.com/dns/zone-setups/reference/domain-status/)) [not seen]                                     | If it isn't there or isn't Active, stop: the person decides. Buying one costs money. Moving a domain to Cloudflare changes how the whole site is found.                                                                                            |
+| **Zero Trust**, turned on once: a team name and a plan. Then, under **Zero Trust**, **Settings**, note `<team>.cloudflareaccess.com` ([where](https://developers.cloudflare.com/cloudflare-one/faq/getting-started-faq/)) [not seen] | Asks for **payment details, even for the free plan**, which [Cloudflare says](https://developers.cloudflare.com/cloudflare-one/setup/) is not charged. Free is for [50 people](https://www.cloudflare.com/plans/zero-trust-services/) who sign in. |
 
 **The address** is one of its own: a name under the domain that nothing uses, such as
 `camp.<domain>`. Never a path on the camp's website, and never a name something else is on.
@@ -20,16 +20,18 @@ requests fail; nothing is billed.
 
 ## The secure address
 
-After the upload, so that a browser never uses the address without encryption. If the domain serves
-**nothing else**, the two switches for the whole domain will do:
+After the upload, so that a browser never uses the address without encryption. Ask the person whether
+anything else is on the domain. Only if they are sure it serves **nothing else** will the two switches
+for the whole domain do:
 
 1. The domain, **SSL/TLS**, **Edge Certificates**: turn on **Always Use HTTPS** [not seen].
 2. In the same place, **HTTP Strict Transport Security (HSTS)**, **Enable HSTS**. Leave preload off
    [not seen].
 
-If the domain has a website or anything else on it, **don't use those**: they change every name on
-it, and HSTS can't be taken back quickly. Make two rules for this one name instead, changing no rule
-that is there:
+If the domain has a website or anything else on it, or they aren't sure, **don't use those**: they
+change every name on it, and HSTS can't be taken back quickly. Make two rules for this one name
+instead, changing no rule that is there. Skip the first if `check-camp.sh` printed no `NOTE` that plain
+http isn't sent on to https:
 
 1. The domain, **Rules**, **Overview**, **Create rule**, **Redirect Rule**: when the hostname is the
    address and the request is plain http, send it to the same page at `https://`, status 301

@@ -19,29 +19,29 @@ look_at_account
 # after a delete may be answered from memory.
 unlooked="Not checked: the camp's records (Durable Objects), the address's DNS record and certificate, and the sign-in's application and policy. Look at each by hand (remove.md, 'After deleting')."
 if [ "$worker" = none ]; then
-  echo "DONE: the account $account_name has no Worker called $name, so there is no Worker to take down."
-  echo "$unlooked"
+  say "DONE: the account $account_name has no Worker called $name, so there is no Worker to take down."
+  say "$unlooked"
   exit 0
 fi
 
-echo
-echo "Account: $account_name (the person checks this is the camp's)"
-echo "Found:   Shoresh's Worker ($name, install $id)"
-echo "Address: https://${recorded:-(not recorded)}, as recorded (SCHEDULER_ADDRESS)"
-echo "Will:    delete it, its address and every camp record it holds. This cannot be undone."
-echo "Also:    Other Workers that use this one would stop working. This script can't see whether any do."
-echo "Instead: to shut the door and keep the records, the person deletes OWNER_EMAIL in the dashboard (remove.md)."
+say
+say "Account: $account_name (the person checks this is the camp's)"
+say "Found:   Shoresh's Worker ($name, install $id)"
+say "Address: https://${recorded:-(not recorded)}, as recorded (SCHEDULER_ADDRESS)"
+say "Will:    delete it, its address and every camp record it holds. This cannot be undone."
+say "Also:    Other Workers that use this one would stop working. This script can't see whether any do."
+say "Instead: to shut the door and keep the records, the person deletes OWNER_EMAIL in the dashboard (remove.md)."
 if [ $# -eq 1 ]; then
   new_code take-down
-  echo "Nothing was deleted."
+  say "Nothing was deleted."
   needs_you "deleting needs the person's yes to what is above." "show it to them, and after their yes run 'sh $here/take-down.sh $name go $code'."
 fi
 use_code "$3" take-down
 
-wrangle looking delete --name "$name"
+change looking delete --name "$name"
 # Wrangler ends well when it is told no: only a Worker that is gone counts.
 after="the delete"
 look_at_account
 [ "$worker" = none ] || stop "the Worker is still there: it was not deleted." "the person looks in the Cloudflare dashboard at why, then run this again without 'go'."
-echo "DONE: deleted. The Worker $name is gone."
-echo "$unlooked"
+say "DONE: deleted. The Worker $name is gone."
+say "$unlooked"

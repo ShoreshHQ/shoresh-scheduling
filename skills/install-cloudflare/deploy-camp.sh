@@ -14,7 +14,8 @@
 #
 # It stops when: the address isn't a plain lower-case name under a domain; the working tree has
 # changes; a .env or .dev.vars file is under cloudflare/ (git ignores them, wrangler reads them); the
-# Worker isn't named `camp-scheduling`; the account has a `camp-scheduling` without Shoresh's mark; on a first
+# Worker isn't named `camp-scheduling` or its storage settings wouldn't keep the records; the account has a
+# `camp-scheduling` without Shoresh's mark (the person is needed); on a first
 # install, the address has a DNS record or answers, or the Shoresh there was given another or is
 # already set up; on an update, there is no Worker, or no sound camp file saved that day is named (one
 # of any day will do to mend, or to go back to an earlier commit; neither goes back over a change of
@@ -150,20 +151,21 @@ check_account
 check_copy_day
 check_free
 
-echo
-echo "Account: $account_name (the person checks this is the camp's)"
-echo "Found:   $([ "$worker" = ours ] && echo "Shoresh's Worker ($name, install $id), running commit ${running:-unknown}" || echo "no Worker called $name in this account")"
+say
+say "Account: $account_name (the person checks this is the camp's)"
+say "Found:   $([ "$worker" = ours ] && say "Shoresh's Worker ($name, install $id), running commit ${running:-unknown}" || say "no Worker called $name in this account")"
 if [ "$update" -eq 1 ]; then
-  echo "Address: https://${recorded:-(not recorded)}, as recorded (SCHEDULER_ADDRESS)"
-  echo "Will:    put this build over it. Its address, sign-in settings and records stay."
-  echo "Runs:    commit ${running:-unknown} now (keep it: it is the way back)"
-  git -C "$repo" cat-file -e "$running^{commit}" 2>/dev/null || echo "Note:    this copy of the code doesn't hold that commit, so it can't be told whether this build is older, and the way back isn't here."
-  echo "Copy:    the camp file named holds $copy_holds$([ "$copy_day" = today ] && echo ", saved today" || echo ", NOT saved today")"
-  [ "$mend" -eq 0 ] || echo "Mend:    $([ "$copy_day" = today ] || echo "NOT saved today: ")use this only because Shoresh won't open. What was saved after the file isn't in it."
+  say "Address: https://${recorded:-(not recorded)}, as recorded (SCHEDULER_ADDRESS)"
+  say "Will:    put this build over it. Its address, sign-in settings and records stay."
+  say "Runs:    commit ${running:-unknown} now (keep it: it is the way back)"
+  [ "$older" -eq 0 ] || say "Note:    this is an earlier version than the one running."
+  git -C "$repo" cat-file -e "$running^{commit}" 2>/dev/null || say "Note:    this copy of the code doesn't hold that commit, so it can't be told whether this build is older, and the way back isn't here."
+  say "Copy:    the camp file named holds $copy_holds$([ "$copy_day" = today ] && say ", saved today" || say ", NOT saved today")"
+  [ "$mend" -eq 0 ] || say "Mend:    $([ "$copy_day" = today ] || say "NOT saved today: ")use this only because Shoresh won't open. What was saved after the file isn't in it."
 else
-  echo "Will:    $([ "$worker" = ours ] && echo "finish an install: upload it again and give it" || echo "upload a new Worker, $name, at") https://$address"
+  say "Will:    $([ "$worker" = ours ] && say "finish an install: upload it again and give it" || say "upload a new Worker, $name, at") https://$address"
 fi
-echo "Build:   commit $commit"
+say "Build:   commit $commit"
 
 # The words to say again, the file's name quoted for the shell.
 words="$first"
@@ -171,12 +173,12 @@ words="$first"
 tied="$first ${copy_print-}"
 if [ -z "$code_given" ]; then
   new_code "$tied" "$commit"
-  echo "Nothing was uploaded."
+  say "Nothing was uploaded."
   needs_you "this goes online only with the person's yes to what is above." "show it to them, and after their yes run 'sh $here/deploy-camp.sh $words go $code'."
 fi
 use_code "$code_given" "$tied" "$commit"
 
-echo "Building."
+say "Building."
 in_a_turn sh -c 'cd "$1/core" && ./build-wasm.sh && ./build-wasm.sh --features live --target-dir target/live' sh "$repo" || stop "the core didn't build, and nothing was uploaded." "fix what it says above (SKILL.md, step 1), then start again without 'go'."
 in_a_turn sh -c 'cd "$1" && npm run page' sh "$app" || stop "the pages didn't build, and nothing was uploaded." "fix what it says above (SKILL.md, step 1), then start again without 'go'."
 
@@ -196,19 +198,19 @@ check_free
 before="$version"
 was="$running"
 
-echo "Uploading."
+say "Uploading."
 # `immediate`: the camp's storage takes the new code at once, not up to five minutes later.
 set -- deploy --var RUNS_ON:cloudflare --var "$mark:$id" --var "SCHEDULER_COMMIT:$commit"
 [ -z "$address" ] || set -- "$@" --var "SCHEDULER_ADDRESS:$address"
 set -- "$@" --message "Shoresh $commit" --durable-objects-code-update-mode immediate
 [ "$update" -eq 1 ] || set -- "$@" --domain "$address"
-wrangle skills/install-cloudflare/deploy-camp.sh "$@" || stop "the upload failed, and part of it may be there." "run the same again without 'go': it looks afresh and says what it finds."
+change skills/install-cloudflare/deploy-camp.sh "$@" || stop "the upload failed, and part of it may be there." "run the same again without 'go': it looks afresh and says what it finds."
 
 # Wrangler ending well isn't enough: the new version has to be there.
 after="the upload"
 look_at_account
 [ "$worker" = ours ] && [ "$running" = "$commit" ] && [ "$version" != "$before" ] || stop "Cloudflare doesn't show a new version of this build, so it can't be told that it was uploaded." "run the same without 'go': it says what is there."
 # An update can't see the addresses the dashboard has, so it claims none.
-[ "$update" -eq 0 ] || [ -z "$was" ] || echo "To go back: check out commit $was and run this update again with the same camp file (update.md)."
-[ "$update" -eq 0 ] || { echo "DONE: uploaded. Next: run 'sh $here/check-camp.sh <address> $commit' with the address the camp uses now; the one recorded is https://${address:-(none)} (SKILL.md, step 5)."; exit 0; }
-echo "DONE: uploaded to https://$address. Next: run 'sh $here/check-camp.sh $address $commit' (SKILL.md, step 5)."
+[ "$update" -eq 0 ] || [ -z "$was" ] || say "To go back: check out commit $was and run this update again with the same camp file (update.md)."
+[ "$update" -eq 0 ] || { say "DONE: uploaded. Next: run 'sh $here/check-camp.sh <address> $commit' with the address the camp uses now; the one recorded is https://${address:-(none)} (SKILL.md, step 5)."; exit 0; }
+say "DONE: uploaded to https://$address. Next: run 'sh $here/check-camp.sh $address $commit' (SKILL.md, step 5)."
