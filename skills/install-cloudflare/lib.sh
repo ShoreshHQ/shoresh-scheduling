@@ -4,8 +4,13 @@
 # Every line with a value in it goes through this, never `echo`, which reads \n and \0047 in what it
 # is given. No control character in a value can start a line of its own.
 say() { printf '%s' "$*" | LC_ALL=C tr '\000-\037\177' ' '; printf '\n'; }
-stop() { say "STOPPED: $1 Next: $2" >&2; exit "${3:-1}"; }
-needs_you() { say "NEEDS YOU: $1 Next: $2" >&2; exit 2; }
+# `warned` and `unasked` are what every ending from then on has to say as well (deploy-camp.sh).
+stop() { say "STOPPED: $1 Next: $2${warned-}${unasked-}" >&2; exit "${3:-1}"; }
+needs_you() { say "NEEDS YOU: $1 Next: $2${warned-}${unasked-}" >&2; exit 2; }
+
+# What check-camp.sh said inside another run, marked so that its closing words can't be read as that
+# run's result.
+inner() { printf '%s\n' "$1" | sed 's/^/  check: /'; }
 
 # The scripts' own names, cleared first: one the person's shell had exported would stay exported, so
 # `wrangle` below would wipe it, and what the script starts would be handed its value.
@@ -13,7 +18,8 @@ unset name mark here repo app wrangler go_file cf_token chosen account_id after 
   who asked signed accounts line account_name version id running recorded status live worker state \
   code given kept agreed usage code_given update mend lock address commit named label taken kind reply built before \
   resolver unlooked file older was words first tied looked copy copy_print copy_day copy_holds \
-  quiet heard outside seen again outside_before tables kept_up ways failed wrong person well unwell uploaded newer
+  quiet heard outside seen again outside_before tables kept_up ways failed wrong person well unwell uploaded newer \
+  count warned unasked kept_settings back history earlier now_live earlier_settings earlier_mark mend_it
 
 name=camp-scheduling
 # The lasting mark: a setting every upload carries, with a random id made at the first. It is how a
@@ -83,7 +89,7 @@ tell_heard() {
 
 # The value in wrangler's JSON answer: $1 is a JavaScript expression over `json`.
 from_json() {
-  node -e 'const all = require("fs").readFileSync(0, "utf8"); const json = JSON.parse(all.slice(all.indexOf("{"), all.lastIndexOf("}") + 1)); process.stdout.write(String((new Function("json", "return " + process.argv[1]))(json) ?? ""))' "$1" 2>/dev/null
+  node -e 'const all = require("fs").readFileSync(0, "utf8"); const text = all.trim(); const json = JSON.parse(text.startsWith("[") ? text : all.slice(all.indexOf("{"), all.lastIndexOf("}") + 1)); process.stdout.write(String((new Function("json", "return " + process.argv[1]))(json) ?? ""))' "$1" 2>/dev/null
 }
 
 # What wrangler would read besides what the script gives it, and the Worker's name. An account_id in
@@ -153,6 +159,12 @@ look_at_account() {
   running=""
   recorded=""
   if status="$(wrangle looking deployments status --name "$name" --json 2>/dev/null)"; then
+    count="$(printf '%s' "$status" | from_json 'json.versions.length')"
+    case "$count" in
+      1) ;;
+      '' | 0 | *[!0-9]*) cant_ask ;;
+      *) stop "Cloudflare has $count versions of Shoresh live at once, so it can't be told which one people get." "the person puts one of them at 100% in the Cloudflare dashboard, then run this again." ;;
+    esac
     version="$(printf '%s' "$status" | from_json 'json.versions[0].version_id')"
     [ -n "$version" ] || cant_ask
     live="$(wrangle looking versions view "$version" --name "$name" --json 2>/dev/null)" || cant_ask

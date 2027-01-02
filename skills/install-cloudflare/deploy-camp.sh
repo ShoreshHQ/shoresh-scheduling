@@ -7,6 +7,8 @@
 #                                            there; the file is the camp as saved that day
 #   sh deploy-camp.sh mend <camp file>     the same, for a camp that won't open, so no file can be saved
 #                                            today: a sound one of any day will do
+#   sh deploy-camp.sh back                   looks, for the version that ran just before this one, to put
+#                                            straight back when an update broke Shoresh
 #   ... then the same with `go <code>`, the code the look printed, once the person said yes
 #
 # Ends: 0 uploaded, 1 stopped, 2 the person is needed, 3 stopped as the Shoresh there has another
@@ -19,7 +21,9 @@
 # install, the address has a DNS record or answers, or the Shoresh there was given another or is
 # already set up; on an update, there is no Worker, or no sound camp file saved that day is named (one
 # of any day will do to mend, or to go back to an earlier commit; neither goes back over a change of
-# the camp's tables); the code doesn't fit; or any of that can't be told. All of it is looked
+# the camp's tables); going `back`, there is no earlier version, the camp's tables changed or can't be
+# compared, or a sign-in setting is missing there or differs; the code doesn't fit; more than one
+# version is live; or any of that can't be told. All of it is looked
 # at again after the build, and DONE is said only when Cloudflare shows the new version.
 # Wrangler, run with no one at the keyboard, replaces another
 # Worker's address or a DNS record without asking, so a first install looks first; an update names no
@@ -27,10 +31,11 @@
 set -u
 . "$(dirname "$0")/lib.sh"
 
-usage="run 'sh deploy-camp.sh <address>' for a first install, or 'sh deploy-camp.sh update <camp file>' ('mend <camp file>' only for a camp that won't open), and add 'go <code>' only after the person's yes."
+usage="run 'sh deploy-camp.sh <address>' for a first install, or 'sh deploy-camp.sh update <camp file>' ('mend <camp file>' or 'back' only for a camp that won't open), and add 'go <code>' only after the person's yes."
 copy="the person opens Shoresh, Settings, Save Camp File; then run 'sh $(dirname "$0")/deploy-camp.sh update <that file>'."
 update=0
 mend=0
+back=0
 address=""
 file=""
 code_given=""
@@ -52,7 +57,8 @@ if [ $# -eq 3 ]; then
   [ "$2" = go ] && [ -n "$3" ] || stop "those aren't words this knows." "$usage"
   code_given="$3"
 fi
-if [ "$update" -eq 0 ]; then
+[ "$first" != back ] || back=1
+if [ "$update" -eq 0 ] && [ "$back" -eq 0 ]; then
   address="$first"
   case "$address" in
     *[!a-z0-9.-]*) stop "the address has a character that is not a lower-case letter, a digit, a dot or a hyphen." "give the bare name, such as camp.example.org." ;;
@@ -134,12 +140,26 @@ check_free() {
   esac
 }
 
+stranger_in() { case "$seen" in *": a stranger was answered ("*) return 0 ;; esac; return 1; }
+
+# The settings a person makes, of the version in `live`, never printed. A hidden one (added as a
+# secret) has no readable value: only whether it is there can be compared. The address is one of them.
+theirs() {
+  printf '%s' "$live" | from_json "JSON.stringify(json.resources.bindings.filter((one) => ['ACCESS_TEAM_DOMAIN', 'ACCESS_AUD', 'OWNER_EMAIL', 'GO_BACK', 'SCHEDULER_ADDRESS'].includes(one.name)).map((one) => [one.name, one.type, one.text]).sort())"
+}
+
 # From outside, as a stranger: sets `outside` to check-camp.sh's end and `seen` to what it said. A
 # failure is asked about again, as a new version can be slow to answer.
 ask_outside() {
   for again in 1 2 3; do
     seen="$(sh "$here/check-camp.sh" "$recorded" 2>&1)"
     outside=$?
+    seen="$(inner "$seen")"
+    # Never asked over: a later ask that looks well doesn't undo what a stranger got.
+    if stranger_in; then
+      warned=" A stranger was answered at https://$recorded during this run: tell the person that too."
+      return 0
+    fi
     [ "$outside" -eq 1 ] && [ "$again" -lt 3 ] || return 0
     sleep 20
   done
@@ -153,11 +173,30 @@ look_again() {
   look_at_account
 }
 
+# Says that nothing is known from outside, on every ending until the address has been asked.
+not_asked() { unasked=" Nothing was checked from outside since: run 'sh $here/check-camp.sh ${recorded:-${address:-<address>}}' now."; }
+
+# Puts the version `before` (commit `was`) back and asks from outside. `failed` and `ways` are the
+# caller's, for `not_back`.
+put_back() {
+  not_asked
+  change looking rollback "$before" --name "$name" --message "Shoresh: back to $was" --durable-objects-code-update-mode immediate --yes || not_back
+  after="the going back"
+  look_again
+  [ "$worker" = ours ] && [ "$version" = "$before" ] || { tell_heard; not_back; }
+  [ -n "$recorded" ] || return 0
+  ask_outside
+  unasked=""
+  say "Checked again:"
+  printf '%s\n' "$seen"
+}
+
 # After an update or a mend: what a stranger gets now. An update that made that fail is taken back to
 # the version that was there, unless the camp's tables may have changed, which the old code refuses.
 check_after() {
   [ -n "$recorded" ] || needs_you "uploaded, but no address is recorded, so it was NOT checked from outside and can't be put back by itself." "the person sets SCHEDULER_ADDRESS (account.md, 'A new address'), then run 'sh $here/check-camp.sh <address>'."
   ask_outside
+  unasked=""
   say
   say "Checked from outside after the upload, as a stranger, at the address recorded (https://$recorded):"
   printf '%s\n' "$seen"
@@ -167,10 +206,13 @@ check_after() {
   # Anything but a fail is the check itself not finishing: no reason to go back, and no pass.
   [ "$outside" -eq 1 ] || stop "uploaded, but the check from outside didn't finish, so it is NOT checked. $kept_up" "run 'sh $here/check-camp.sh $recorded' and read what it says."
   ways="fix it and upload again (update.md, 'A camp that won't open'), or shut the site (remove.md)."
-  case "$seen" in
-    *": a stranger was answered ("*) ways="shut the site first (remove.md), as a stranger is being answered; then fix it and upload again (update.md, 'A camp that won't open')." ;;
+  ! stranger_in || ways="shut the site first (remove.md), as a stranger is being answered; then fix it and upload again (update.md, 'A camp that won't open')."
+  # Only a check that ran to its end and didn't fail can show that the update broke it.
+  case "$outside_before" in
+    0 | 2) ;;
+    1) stop "uploaded, and the check fails (FAIL above). It failed before this update too, perhaps differently, so it isn't taken back. $kept_up" "$ways" ;;
+    *) stop "uploaded, and the check fails (FAIL above). The check before this update didn't finish, so it can't be told that the update caused it, and it isn't taken back. $kept_up" "$ways" ;;
   esac
-  [ "$outside_before" -ne 1 ] || stop "uploaded, and the check fails (FAIL above). It failed before this update too, perhaps differently, so it isn't taken back. $kept_up" "$ways"
   [ "$mend" -eq 0 ] || stop "uploaded, and the check fails (FAIL above). What ran before was the broken one, so it isn't put back. $kept_up" "$ways"
   case "$tables" in
     changed) stop "uploaded, and the check fails (FAIL above), but the camp's tables changed with this update, so it is not taken back: the version before would refuse them. $kept_up" "$ways" ;;
@@ -183,13 +225,9 @@ check_after() {
   uploaded="$version"
   look_again
   [ "$worker" = ours ] && [ "$version" = "$uploaded" ] || stop "uploaded, and the check failed (FAIL above), but the camp's Shoresh was changed in Cloudflare since, so it is not taken back over that change." "run 'sh $here/camp-health.sh': it says what runs now. Then $ways"
-  change looking rollback "$before" --name "$name" --message "Shoresh: back to $was" --durable-objects-code-update-mode immediate --yes || not_back
-  after="the going back"
-  look_again
-  [ "$worker" = ours ] && [ "$version" = "$before" ] || { tell_heard; not_back; }
-  ask_outside
-  say "Checked again:"
-  printf '%s\n' "$seen"
+  # One changed while it uploaded is in the version before too, as it was: a shut site would open.
+  [ "$(theirs)" = "$kept_settings" ] || stop "uploaded, and the check failed (FAIL above), but a setting the person makes isn't what it was before the upload, so it is not taken back over that change." "run 'sh $here/camp-health.sh': it says what is there. Then $ways"
+  put_back
   say "WENT BACK: Cloudflare runs the version from before again, commit $was. The update is not online; the camp file and the camp's records were not touched.${newer:+ $newer}"
   stop "the update failed its check and was taken back." "tell the person it was tried, failed and was taken back, and have them sign in to see their camp. Fix the code before trying again.$([ "$outside" -ne 1 ] || say " The check still FAILS after going back, so the update may not be the cause. If a stranger is answered, shut the site first (remove.md).")"
 }
@@ -197,6 +235,86 @@ check_after() {
 # The form commit $1 saves the camp's records in.
 saved_form() {
   git -C "$repo" show "$1:screens/records/kept-camp.ts" 2>/dev/null | grep 'KEPT_FORMAT ='
+}
+
+# Sets `tables` (same, changed or unknown) for going from commit $2 back to commit $1, and `newer`
+# when the two save the camp's records in different forms.
+compare_tables() {
+  tables=unknown
+  newer=""
+  git -C "$repo" cat-file -e "$1^{commit}" 2>/dev/null && git -C "$repo" cat-file -e "$2^{commit}" 2>/dev/null || return 0
+  git -C "$repo" diff --quiet "$1" "$2" -- cloudflare/src/storage/migrations.ts
+  case $? in
+    0) tables=same ;;
+    1) tables=changed ;;
+  esac
+  [ "$(saved_form "$1")" = "$(saved_form "$2")" ] || newer="The two save records in different forms: if the older one says a newer Shoresh saved the camp, upload the newer commit again; nothing is lost."
+}
+
+# `back`: the version that ran just before this one, as it is. It uploads nothing, so it needs no
+# clean code; and no camp file, as a broken Shoresh can't save one.
+go_back_one() {
+  check_settings
+  look_at_account
+  [ "$worker" = ours ] || stop "the account has no Shoresh." "install it first (SKILL.md)."
+  mend_it="fix the code and mend it (update.md, 'A camp that won't open')."
+  history="$(wrangle looking deployments list --name "$name" --json 2>/dev/null)" || cant_ask
+  case "$version" in
+    *[!A-Za-z0-9-]*) cant_ask ;;
+  esac
+  # As wrangler's own rollback picks one: the latest before this that had a single version.
+  earlier="$(printf '%s' "$history" | from_json "json.sort((a, b) => b.created_on.localeCompare(a.created_on)).map((one) => one.versions.find((each) => each.percentage === 100)).find((each) => each && each.version_id !== '$version')?.version_id")"
+  case "$earlier" in
+    '' | *[!A-Za-z0-9-]*) stop "there is no earlier version to go back to." "$mend_it" ;;
+  esac
+  now_live="$live"
+  kept_settings="$(theirs)"
+  live="$(wrangle looking versions view "$earlier" --name "$name" --json 2>/dev/null)" || cant_ask
+  earlier_mark="$(setting "$mark")"
+  was="$(setting SCHEDULER_COMMIT)"
+  hex_of "$was" 40 || was=""
+  earlier_settings="$(theirs)"
+  signed="$(printf '%s' "$live" | from_json "['ACCESS_TEAM_DOMAIN', 'ACCESS_AUD', 'OWNER_EMAIL'].every((name) => json.resources.bindings.some((one) => one.name === name))")"
+  live="$now_live"
+  [ "$earlier_mark" = "$id" ] || stop "the version before isn't this Shoresh's, so it isn't put back." "$mend_it"
+  compare_tables "$was" "$running"
+  case "$tables" in
+    changed) stop "the camp's tables changed between the version before and this one, which the old code would refuse." "go forward: $mend_it" ;;
+    unknown) stop "the camp's tables can't be compared: this copy of the code doesn't hold both commits." "$mend_it" ;;
+  esac
+  [ "$signed" = true ] || stop "the version before lacks the sign-in settings, so nobody could get in." "$mend_it"
+  [ "$earlier_settings" = "$kept_settings" ] || stop "a setting the person makes (the sign-in, who the owner is, GO_BACK or the address) was changed since the version before, and going back would undo that, which could open a site that was shut." "$mend_it"
+  [ "$was" != "$running" ] || stop "the version before runs the same code (commit $was), so going back would not mend anything." "$mend_it"
+
+  say
+  say "Account: $account_name (the person checks this is the camp's)"
+  say "Address: https://${recorded:-(not recorded)}, as recorded (SCHEDULER_ADDRESS)"
+  say "Runs:    commit $running now"
+  say "Back to: commit $was, the version that ran just before"
+  say "Will:    put that version back at once, with the same sign-in settings, and check from outside."
+  say "Not:     the camp's records are not touched or copied: they stay as they are now, with whatever the newer version did to them. No camp file is needed, as a broken Shoresh can't save one, so the last one the person saved may be older than the records."
+  ! git -C "$repo" merge-base --is-ancestor "$running" "$was" || say "Note:    that is a NEWER version than the one running: it may be the one that was taken back."
+  [ -z "$newer" ] || say "Note:    $newer"
+
+  if [ -z "$code_given" ]; then
+    new_code back "$was"
+    say "Nothing was changed."
+    needs_you "this goes online only with the person's yes to what is above." "show it to them, and after their yes run 'sh $here/deploy-camp.sh back go $code'."
+  fi
+  use_code "$code_given" back "$was"
+  before="$earlier"
+  failed="going back didn't happen or can't be told. The version that doesn't work may still be what runs."
+  ways="$mend_it If a stranger is answered, shut the site first (remove.md)."
+  put_back
+  [ -n "$recorded" ] || needs_you "the version from before is back, but no address is recorded, so it was NOT checked from outside." "the person sets SCHEDULER_ADDRESS (account.md, 'A new address'), then run 'sh $here/check-camp.sh <address>'."
+  case "$outside" in
+    0) ;;
+    2) needs_you "the version from before is back, but Cloudflare's sign-in isn't in front of it (SHUT above), so nobody gets in." "the person sets it up (sign-in.md), then run 'sh $here/camp-health.sh'." ;;
+    1) stop "the version from before is back, and the check fails (FAIL above)." "$ways" ;;
+    *) stop "the version from before is back, but the check from outside didn't finish, so it is NOT checked." "run 'sh $here/check-camp.sh $recorded' and read what it says." ;;
+  esac
+  say "DONE: Cloudflare runs commit $was again. Next: the person signs in, reloads and sees their camp (update.md, step 5). Fix the code before updating again."
+  exit 0
 }
 
 # A heavy build takes a turn on a shared Mac (core/build-wasm.sh refuses outside one). A run that
@@ -210,6 +328,8 @@ in_a_turn() {
   fi
 }
 
+[ "$back" -eq 0 ] || go_back_one
+
 check_code
 check_copy
 check_account
@@ -219,14 +339,7 @@ check_free
 # Whether a failed update could be taken back: not over a change of the camp's tables.
 tables=unknown
 newer=""
-if [ "$update" -eq 1 ] && git -C "$repo" cat-file -e "$running^{commit}" 2>/dev/null; then
-  git -C "$repo" diff --quiet "$running" "$commit" -- cloudflare/src/storage/migrations.ts
-  case $? in
-    0) tables=same ;;
-    1) tables=changed ;;
-  esac
-  [ "$(saved_form "$running")" = "$(saved_form "$commit")" ] || newer="The two save records in different forms: if the older one says a newer Shoresh saved the camp, upload the newer commit again; nothing is lost."
-fi
+[ "$update" -eq 0 ] || compare_tables "$running" "$commit"
 
 say
 say "Account: $account_name (the person checks this is the camp's)"
@@ -274,6 +387,11 @@ outside_before=1
 if [ "$update" -eq 1 ] && [ -n "$recorded" ]; then
   ask_outside
   outside_before="$outside"
+  if stranger_in; then
+    say
+    say "WARNING: before this update a stranger was already answered at https://$recorded. Tell the person now:"
+    printf '%s\n' "$seen"
+  fi
 fi
 
 # The build takes minutes: everything is looked at again, right before the upload.
@@ -291,6 +409,7 @@ check_free
 [ "$update" -eq 0 ] || address="$recorded"
 before="$version"
 was="$running"
+kept_settings="$(theirs)"
 
 say "Uploading."
 # `immediate`: the camp's storage takes the new code at once, not up to five minutes later.
@@ -298,6 +417,7 @@ set -- deploy --var RUNS_ON:cloudflare --var "$mark:$id" --var "SCHEDULER_COMMIT
 [ -z "$address" ] || set -- "$@" --var "SCHEDULER_ADDRESS:$address"
 set -- "$@" --message "Shoresh $commit" --durable-objects-code-update-mode immediate
 [ "$update" -eq 1 ] || set -- "$@" --domain "$address"
+not_asked
 change skills/install-cloudflare/deploy-camp.sh "$@" || stop "the upload failed, and part of it may be there." "run the same again without 'go': it looks afresh and says what it finds."
 
 # Wrangler ending well isn't enough: the new version has to be there.
@@ -308,5 +428,7 @@ look_at_account
 [ "$update" -eq 0 ] || check_after
 [ "$update" -eq 0 ] || say "Not checked: whether it opens for a signed-in person, and the camp's records. The person signs in and looks."
 [ "$update" -eq 0 ] || [ -z "$was" ] || say "To go back: check out commit $was and run this update again with the same camp file (update.md)."
+# Never a plain success over an address that was open.
+[ -z "${warned-}" ] || needs_you "uploaded, and this is no plain success: the camp's records may have been seen." "tell the person, then have them sign in and see their camp (update.md, step 5)."
 [ "$update" -eq 0 ] || { say "DONE: uploaded. Next: the person signs in with the address the camp uses now, reloads and sees their camp (update.md, step 5), right away (if it won't open: 'A camp that won't open' there); the one recorded is https://${address:-(none)}."; exit 0; }
 say "DONE: uploaded to https://$address. Next: run 'sh $here/check-camp.sh $address $commit' (SKILL.md, step 5)."

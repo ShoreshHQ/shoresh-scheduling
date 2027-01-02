@@ -41,8 +41,10 @@ if [ -z "$recorded" ]; then
   wrong=1
   unwell="$unwell no address is recorded, so it can't be asked from outside (account.md, 'A new address');"
 else
-  sh "$here/check-camp.sh" "$recorded"
-  case $? in
+  seen="$(sh "$here/check-camp.sh" "$recorded" 2>&1)"
+  outside=$?
+  inner "$seen"
+  case $outside in
     0) well="$well from outside, only Cloudflare's sign-in answers;" ;;
     2)
       person=1

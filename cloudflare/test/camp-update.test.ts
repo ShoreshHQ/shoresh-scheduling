@@ -14,8 +14,6 @@ import {
   saved,
   put,
   standIn,
-  note,
-  calls,
   sh,
   script,
   run,
@@ -29,39 +27,30 @@ import {
   commit,
   HEAD,
   asPrinted,
-  TABLES
+  TABLES,
+  SIGN_IN,
+  outside,
+  rollbacks,
+  live,
+  changed,
+  endings
 } from "./install-camp.ts";
 
 describe("an update checks itself", () => {
-  const SIGN_IN = "302|https://made-up.cloudflareaccess.com/x|";
-  /**
-   * What a stranger gets: `before` while the version that was there is live, `after` once another is.
-   */
-  const outside = (before: string, after: string): void => {
-    standIn(
-      path.join(dir, "bin/curl"),
-      `case "$*" in *http_code*) ${note("curl")}; if grep -q '"version":"v0"' "${dir}/worker.json"; then printf '${before}'; else printf '${after}'; fi ;; *) exit 6 ;; esac`
-    );
-    standIn(
-      path.join(dir, "bin/sleep"),
-      `[ "$1" != 20 ] || { ${note("sleep")}; exit 0; }; exec /bin/sleep "$@"`
-    );
-  };
-  const rollbacks = (): string[] =>
-    calls().filter((call) => call.startsWith("wrangler rollback "));
-  const live = (): string =>
-    (
-      JSON.parse(readFileSync(path.join(dir, "worker.json"), "utf8")) as {
-        version: string;
-      }
-    ).version;
-  /** A camp running this code, and a change of its own to upload. */
-  const changed = (file = "note.txt"): string => {
-    const was = HEAD();
-    installed({ SCHEDULER_COMMIT: was });
-    commit(file, "a change of the camp's own");
-    return was;
-  };
+  it("has one line that reads as its result, whatever the checks inside it said", () => {
+    for (const [after, said] of [
+      [SIGN_IN, "DONE"],
+      ["500||", "STOPPED"]
+    ] as const) {
+      changed(`${said}.txt`);
+      outside(SIGN_IN, after);
+      const { out } = go("deploy-camp.sh", "update");
+      assert.deepEqual(endings(out), [said], out);
+    }
+    installed({ SCHEDULER_COMMIT: HEAD() });
+    outside(SIGN_IN, SIGN_IN);
+    assert.deepEqual(endings(run("camp-health.sh").out), []);
+  });
 
   it("goes back by itself when the check fails afterwards, and says so", () => {
     const was = changed();
@@ -71,7 +60,7 @@ describe("an update checks itself", () => {
     assert.equal(uploads().length, 1);
     assert.equal(rollbacks().length, 1, out);
     assert.equal(live(), "v0");
-    assert.match(out, /^FAIL /m);
+    assert.match(out, /^ +check: FAIL /m);
     assert.match(out, new RegExp(`WENT BACK.*${was}`));
     assert.match(out, /update is not online/);
     // At once, as the upload is: else the camp's storage runs the bad code for minutes more.
@@ -203,7 +192,7 @@ describe("an update checks itself", () => {
     assert.equal(code, 0, out);
     assert.deepEqual(rollbacks(), []);
     assert.match(out, /^DONE: uploaded/m);
-    assert.match(out, /^ok +the app: sent to Cloudflare's sign-in/m);
+    assert.match(out, /^ +check: ok +the app: sent to Cloudflare's sign-in/m);
     assert.match(out, /Not checked: .*signed-in/);
   });
 
