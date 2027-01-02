@@ -70,11 +70,15 @@ quiet=""
 
 # An upload or a delete. After a deploy from the dashboard, wrangler 4.177.0 warns with the settings
 # that differ, values and all (one is the owner's email): only errors are asked of it, and what it
-# says is shown only when it fails, through redact.mjs.
+# says is shown only when it fails or the change isn't there afterwards, through redact.mjs.
 change() {
   heard="$(quiet=1; wrangle "$@" 2>&1)" && return 0
-  printf '%s\n' "$heard" | node "$here/redact.mjs" >&2
+  tell_heard
   return 1
+}
+tell_heard() {
+  printf '%s\n' "$heard" | node "$here/redact.mjs" >&2
+  heard=""
 }
 
 # The value in wrangler's JSON answer: $1 is a JavaScript expression over `json`.

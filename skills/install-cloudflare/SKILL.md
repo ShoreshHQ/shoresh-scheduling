@@ -64,7 +64,7 @@ ends well. This warning leaves the skill once the rehearsal is done.
    `sh skills/install-cloudflare/check-camp.sh <address> <commit>`. It should say that commit answered
    and lets nobody in (2). A new address can take some minutes. If the only FAIL lines say
    "no answer", wait up to 30 minutes and check again; if it still fails, or anything else failed,
-   shut the site as [remove.md](remove.md) says and tell the person.
+   tell the person and go no further. Before step 6 nobody has been let in, so nothing needs shutting.
 6. **The sign-in and who gets in** (the person): [sign-in.md](sign-in.md).
 7. **The secure address** (the person): [account.md](account.md), "The secure address".
 8. **Check everything:**

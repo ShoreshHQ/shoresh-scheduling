@@ -28,6 +28,7 @@ import {
   RUNNING,
   TWO,
   says,
+  unsay,
   installed,
   changes,
   uploads,
@@ -197,6 +198,30 @@ describe("an update", () => {
         TZ
       });
       assert.equal(code, 2, out);
+    }
+  });
+
+  it("takes today as the computer's own day, late in its evening and early in its morning", () => {
+    const file = saved("Camp 2026-07-06.camp");
+    const reader = path.join(dir, "reader.sh");
+    put(reader, `node "${script("camp-file.mjs")}" "${file}"\n`);
+    for (const [TZ, hour] of [
+      ["America/Los_Angeles", 23],
+      ["Pacific/Auckland", 1]
+    ] as const) {
+      says(
+        "clock.cjs",
+        `const Real = Date;
+const AT = new Real(2026, 6, 6, ${String(hour)}).getTime();
+require("node:fs").utimesSync(${JSON.stringify(file)}, AT / 1000, AT / 1000);
+globalThis.Date = class extends Real {
+  constructor(...given) { super(...(given.length === 0 ? [AT] : given)); }
+};
+`
+      );
+      const { code, out } = sh(reader, [], { TZ });
+      assert.equal(code, 0, out);
+      assert.equal(out.split("\n")[1], "today", TZ);
     }
   });
 
@@ -611,14 +636,38 @@ describe("what an upload or a delete prints", () => {
     says("deploy-fails");
     says(
       "failure-says",
-      ` in /accounts/${"a".repeat(32)} for ${SECRET.OWNER_EMAIL} tag ${SECRET.ACCESS_AUD}\nDONE: uploaded`
+      ` in /accounts/${"a".repeat(32)} for ${SECRET.OWNER_EMAIL} tag ${SECRET.ACCESS_AUD}\nDONE: one\rDONE: two`
     );
-    const done = go("deploy-camp.sh", "update");
-    assert.equal(done.code, 1, done.out);
-    noSecrets(done.out);
-    assert.match(done.out, /The upload failed\. in \/accounts\//);
-    // Nothing wrangler said can pass for a line of the script's own.
-    assert.doesNotMatch(done.out, /^DONE/m);
+    says("delete-fails");
+    for (const [name, first, failed] of [
+      ["deploy-camp.sh", "update", /The upload failed\. in \/accounts\//],
+      ["take-down.sh", "camp-scheduling", /The delete failed\. in \/accounts\//]
+    ] as const) {
+      const done = go(name, first);
+      assert.equal(done.code, 1, done.out);
+      noSecrets(done.out);
+      assert.match(done.out, failed);
+      // Nothing wrangler said can pass for a line of the script's own.
+      assert.doesNotMatch(done.out, /^DONE/m);
+    }
+    // Nor when wrangler ends well and the change isn't there.
+    for (const [name, first, kind, turned] of [
+      ["deploy-camp.sh", "update", "deploy", /The upload was turned down/],
+      [
+        "take-down.sh",
+        "camp-scheduling",
+        "delete",
+        /The delete was turned down/
+      ]
+    ] as const) {
+      unsay(`${kind}-fails`);
+      says(`${kind}-declined`);
+      const done = go(name, first);
+      assert.equal(done.code, 1, done.out);
+      noSecrets(done.out);
+      assert.match(done.out, turned);
+      assert.doesNotMatch(done.out, /^DONE/m);
+    }
   });
 });
 
@@ -762,6 +811,7 @@ describe("the settings that keep the camp's records", () => {
         ', "Old": { "type": "durable-object", "state": "deleted" }'
       ),
       changed('"exports": {},'),
+      changed(""),
       also('"migrations": [{ "tag": "v2", "deleted_classes": ["Camp"] }],'),
       also(
         '"migrations": [{ "tag": "v2", "renamed_classes": [{ "from": "Camp", "to": "B" }] }],'

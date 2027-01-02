@@ -42,6 +42,6 @@ change looking delete --name "$name"
 # Wrangler ends well when it is told no: only a Worker that is gone counts.
 after="the delete"
 look_at_account
-[ "$worker" = none ] || stop "the Worker is still there: it was not deleted." "the person looks in the Cloudflare dashboard at why, then run this again without 'go'."
+[ "$worker" = none ] || { tell_heard; stop "the Worker is still there: it was not deleted." "the person looks in the Cloudflare dashboard at why, then run this again without 'go'."; }
 say "DONE: deleted. The Worker $name is gone."
 say "$unlooked"

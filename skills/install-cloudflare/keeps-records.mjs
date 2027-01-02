@@ -58,20 +58,16 @@ if (
   refuse("durable_objects", "CAMP");
 }
 
-if (config.exports !== undefined) {
-  const { state = "created", type, storage } = config.exports.Camp ?? {};
-  if (
-    state !== "created" ||
-    type !== "durable-object" ||
-    storage !== "sqlite"
-  ) {
-    refuse("exports", "Camp");
-  }
-  // Any other entry with a state is a class being deleted, renamed or moved.
-  for (const [name, one] of Object.entries(config.exports)) {
-    if ((one.state ?? "created") !== "created") {
-      refuse("exports", name);
-    }
+// None at all is as bad as an empty one: wrangler sends the same for both.
+const exported = config.exports ?? {};
+const { state = "created", type, storage } = exported.Camp ?? {};
+if (state !== "created" || type !== "durable-object" || storage !== "sqlite") {
+  refuse("exports", "Camp");
+}
+// Any other entry with a state is a class being deleted, renamed or moved.
+for (const [name, one] of Object.entries(exported)) {
+  if ((one?.state ?? "created") !== "created") {
+    refuse("exports", name);
   }
 }
 

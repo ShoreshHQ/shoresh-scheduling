@@ -209,7 +209,7 @@ change skills/install-cloudflare/deploy-camp.sh "$@" || stop "the upload failed,
 # Wrangler ending well isn't enough: the new version has to be there.
 after="the upload"
 look_at_account
-[ "$worker" = ours ] && [ "$running" = "$commit" ] && [ "$version" != "$before" ] || stop "Cloudflare doesn't show a new version of this build, so it can't be told that it was uploaded." "run the same without 'go': it says what is there."
+[ "$worker" = ours ] && [ "$running" = "$commit" ] && [ "$version" != "$before" ] || { tell_heard; stop "Cloudflare doesn't show a new version of this build, so it can't be told that it was uploaded." "run the same without 'go': it says what is there."; }
 # An update can't see the addresses the dashboard has, so it claims none.
 [ "$update" -eq 0 ] || [ -z "$was" ] || say "To go back: check out commit $was and run this update again with the same camp file (update.md)."
 [ "$update" -eq 0 ] || { say "DONE: uploaded. Next: run 'sh $here/check-camp.sh <address> $commit' with the address the camp uses now; the one recorded is https://${address:-(none)} (SKILL.md, step 5)."; exit 0; }

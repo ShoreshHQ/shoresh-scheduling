@@ -137,7 +137,7 @@ if [ "$readable" -eq 1 ]; then
   esac
 fi
 
-[ "$bad" -eq 0 ] || stop "a stranger was answered, another version answered, or it can't be told (FAIL above)." "if the only FAIL lines say 'no answer', wait up to 30 minutes and check again; if it still fails, or anything else failed, shut the site as remove.md says and tell the person."
+[ "$bad" -eq 0 ] || stop "a stranger was answered, another version answered, or it can't be told (FAIL above)." "if the only FAIL lines say 'no answer', wait up to 30 minutes and check again; if it still fails, or anything else failed, tell the person, and if the camp is already in use, shut the site as remove.md says."
 [ "$unread" -eq 0 ] || say "NEEDS YOU: this computer's curl is too old to read which version answered (7.84 is needed). Next: run this on one with a newer curl." >&2
 if [ "$open" -ne 0 ]; then
   [ "$answered" -eq 0 ] || say "ok    version: commit $commit answered"

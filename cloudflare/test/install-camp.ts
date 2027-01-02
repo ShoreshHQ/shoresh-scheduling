@@ -178,6 +178,7 @@ const fail = (message) => {
   process.stderr.write("\\n[ERROR] " + message + "\\n" + logged);
   process.exit(1);
 };
+const more = () => there("failure-says") ? readFileSync(dir + "/failure-says", "utf8") : "";
 const accounts = there("accounts.json") ? read("accounts.json") : [{ id: "a".repeat(32), name: "Made-up Camp" }];
 appendFileSync(dir + "/keyboard.log", (fstatSync(0).isCharacterDevice() ? "none" : "there") + "\\n");
 // The account, in wrangler's order: the settings file, the variable, the one it remembers.
@@ -219,8 +220,8 @@ if (args[0] === "deploy") {
     const differs = Object.entries(worker.vars).map(([name, text]) => "- " + name + ": " + text).join("\\n");
     process.stderr.write("[WARNING] The remote configuration differs:\\n" + differs + "\\nUploading the Worker will override the remote configuration.\\n");
   }
-  if (there("deploy-fails")) fail("The upload failed." + (there("failure-says") ? readFileSync(dir + "/failure-says", "utf8") : ""));
-  if (there("deploy-declined")) process.exit(0);
+  if (there("deploy-fails")) fail("The upload failed." + more());
+  if (there("deploy-declined")) { console.log("The upload was turned down." + more()); process.exit(0); }
   const vars = { ...(worker ? worker.vars : {}) };
   args.forEach((arg, at) => {
     if (args[at - 1] === "--var") vars[arg.slice(0, arg.indexOf(":"))] = arg.slice(arg.indexOf(":") + 1);
@@ -233,8 +234,8 @@ if (args[0] === "deploy" || args[0] === "delete") {
   if (there("then-account-fails")) writeFileSync(dir + "/account-fails", "");
 }
 if (args[0] === "delete") {
-  if (there("delete-fails")) fail("The delete failed.");
-  if (there("delete-declined")) process.exit(0);
+  if (there("delete-fails")) fail("The delete failed." + more());
+  if (there("delete-declined")) { console.log("The delete was turned down." + more()); process.exit(0); }
   rmSync(dir + "/worker.json", { force: true });
 }
 `;
