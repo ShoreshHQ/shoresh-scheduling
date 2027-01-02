@@ -16,6 +16,7 @@ interface DurableObjectStorage {
   readonly kv: {
     get(key: string): unknown;
     put(key: string, value: unknown): void;
+    delete(key: string): boolean;
   };
   transactionSync<T>(work: () => T): T;
 }

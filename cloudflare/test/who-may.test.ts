@@ -170,6 +170,41 @@ describe("who may open and save the camp", () => {
     assert.doesNotMatch(place.server().log(), /Zelda|Quackenbush|@home|@camp/);
   });
 
+  it("a camp file is opened by an admin alone, since it replaces published weeks", async () => {
+    const local = await made();
+    assert.equal(
+      (await ask(local, "/camp/save", SAVE, as(SCHEDULER))).status,
+      200
+    );
+    const before = await kept(local);
+    const revision = (await ask(local, "/camp/read", READ, as(SCHEDULER))).text;
+    const from = Number(/"revision":(\d+)/.exec(revision)?.[1]);
+    const camp = {
+      format: 1,
+      campWords: [],
+      saves: [],
+      seasons: [],
+      schedules: [],
+      goneSeasons: [],
+      goneSchedules: []
+    };
+    const file = {
+      part: 0,
+      of: 1,
+      save: { from, saveId: "file", camp, rows: [] }
+    };
+    const scheduler = await ask(local, "/camp/open", file, as(SCHEDULER));
+    assert.deepEqual(
+      [scheduler.status, scheduler.says],
+      [403, "notAllowed"],
+      scheduler.text
+    );
+    assert.deepEqual(await kept(local), before);
+    const admin = await ask(local, "/camp/open", file, as(ADMIN));
+    assert.equal(admin.status, 200, admin.text);
+    assert.notDeepEqual(await kept(local), before);
+  });
+
   it("what the browser says about who is asking is never believed", async () => {
     const local = await made();
     const claims = {
@@ -495,6 +530,7 @@ describe("every address there is", () => {
       ["/", "GET", "seeCamp"],
       ["/camp/read", "POST", "seeCamp"],
       ["/camp/save", "POST", "changeCamp"],
+      ["/camp/open", "POST", "openCampFile"],
       ["/camp/go-back", "POST", "choosePeople"],
       ["/me", "GET", "seeCamp"],
       ["/people", "GET", "choosePeople"],

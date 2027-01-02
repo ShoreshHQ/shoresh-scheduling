@@ -231,7 +231,7 @@ function changeOf(held: ReturnType<typeof heldOf>, camp: KeptCamp): CampChange {
 
 const keyOf = (kind: string, id: string): string => `${kind} ${id}`;
 /** A seat or a choice is stored with its run (kept-camp.ts). */
-const bundleOf = ({ kind, row }: KeptRow): string | null =>
+export const bundleOf = ({ kind, row }: KeptRow): string | null =>
   (BUNDLED_KINDS as readonly string[]).includes(kind) && row !== null
     ? (row as { readonly run: string }).run
     : null;
@@ -240,7 +240,10 @@ const bundleOf = ({ kind, row }: KeptRow): string | null =>
  * Why, in the words a screen shows. No reply keeps its own shape: the screens can't tell then. `sent`:
  * the rows of the save refused.
  */
-function whyNot(failure: Failure, sent: CampSave["rows"] = []): FromServer {
+export function whyNot(
+  failure: Failure,
+  sent: CampSave["rows"] = []
+): FromServer {
   // The camp is read again before anything else, so there is nothing to reload.
   if (failure.kind === "changedSince") {
     return changedFromServer(CHANGED_MEANWHILE);
@@ -728,6 +731,7 @@ export async function openWebShelf(
   return {
     ...first,
     putBack: opening.putBack,
+    revision: opening.revision,
     isForgetful: false,
     started: Date.now(),
     keep,

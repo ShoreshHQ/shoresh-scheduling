@@ -1,0 +1,199 @@
+/**
+ * Open Camp File on a camp's own site, walked in a real Chrome on the Worker on this computer: an admin
+ * chooses a file saved before, is asked, saves the camp as it is now, and only then can replace it. A
+ * scheduler has no such button. What the server refuses and what a file is checked for are
+ * test/camp-file.test.ts's and test/who-may.test.ts's.
+ */
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+import type { Download, Page } from "playwright-core";
+import { localCamp } from "../../local/camp.ts";
+import {
+  OWNER,
+  SCHEDULER,
+  startLocal,
+  type LocalServer
+} from "../../local/server.ts";
+import {
+  NARROWEST,
+  picture,
+  resize,
+  useChrome,
+  type Served
+} from "./chrome.ts";
+import { menuGo } from "./menu-go.ts";
+
+const DESK = { width: 1280, height: 900 } as const;
+
+let server: LocalServer;
+
+async function camp(): Promise<Served> {
+  const recordsIn = mkdtempSync(path.join(tmpdir(), "camp-file-"));
+  server = await startLocal({
+    minutes: 3,
+    recordsIn,
+    settings: { LOCAL_PEOPLE: undefined }
+  });
+  return {
+    url: `${server.url}/`,
+    stop: async () => {
+      await server.stop();
+      rmSync(recordsIn, { recursive: true, force: true });
+    }
+  };
+}
+
+const tables = () => localCamp(server, "camp");
+async function seasonsKept(): Promise<number> {
+  const [ran] = await tables().run({
+    query: `SELECT "id" FROM "keptSeason"`,
+    values: []
+  });
+  return ran?.rows.length ?? -1;
+}
+
+const card = (page: Page) => page.locator('[data-id="camp-file"]');
+const pressed = (page: Page, id: string) =>
+  card(page).locator(`[data-id="${id}"]`);
+
+async function downloaded(page: Page, id: string) {
+  const coming: Promise<Download> = page.waitForEvent("download");
+  await pressed(page, id).click();
+  const file = await coming;
+  const text = readFileSync(await file.path(), "utf8");
+  return {
+    name: file.suggestedFilename(),
+    text,
+    held: JSON.parse(text) as { camp: { seasons: unknown[] } }
+  };
+}
+
+const choose = (page: Page, text: string) =>
+  card(page)
+    .locator('input[type="file"]')
+    .setInputFiles({
+      name: "Maple Grove before.camp",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from(text)
+    });
+
+const signedInAs =
+  (email: string) =>
+  async (page: Page): Promise<void> => {
+    await page.setExtraHTTPHeaders({
+      "cf-access-jwt-assertion": server.access.signIn(email)
+    });
+  };
+
+/** Settings, on a camp with its name and one season, made if this walk is the first. */
+async function atSettings(page: Page): Promise<void> {
+  const name = page.locator('[data-id="camp-name"] input');
+  await name.or(page.locator("c-roots")).first().waitFor();
+  if (await name.isVisible()) {
+    await name.fill("Maple Grove");
+    await page.getByRole("button", { name: "Create camp" }).click();
+    await page.locator('[data-field="name"] input').fill("Summer 2026");
+    await page.locator('[data-field="start"] input').fill("2026-06-22");
+    await page.locator('[data-field="end"] input').fill("2026-07-03");
+    await page.getByRole("button", { name: /^Create/ }).click();
+    await page.locator("c-roots").first().waitFor();
+  }
+  await menuGo(page, "learned");
+}
+
+describe("opening a camp file, walked", () => {
+  const chrome = useChrome(camp);
+
+  it("asks, saves the camp as it is first, and puts the file in its place", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await atSettings(page);
+        const before = await downloaded(page, "save-file");
+        assert.equal(before.held.camp.seasons.length, 1);
+        // The season is lost.
+        await tables().run(
+          { query: `DELETE FROM "keptSeason"`, values: [] },
+          {
+            query: `UPDATE "keptCamp" SET "revision" = "revision" + 1`,
+            values: []
+          }
+        );
+        await page.reload();
+        await menuGo(page, "learned");
+
+        // A file that is cut off asks nothing.
+        await choose(page, before.text.slice(0, -10));
+        await card(page).getByRole("alert").getByText(/\w/).waitFor();
+        assert.ok(!(await pressed(page, "open-copy").isVisible()));
+
+        await choose(page, before.text);
+        await pressed(page, "open-copy").waitFor();
+        assert.match(await card(page).innerText(), /Maple Grove/);
+        // Nothing can replace the camp before the copy.
+        assert.ok(!(await pressed(page, "open-replace").isVisible()));
+        await pressed(page, "open-cancel").click();
+        await pressed(page, "open-copy").waitFor({ state: "hidden" });
+        assert.equal(await seasonsKept(), 0);
+
+        await choose(page, before.text);
+        const copy = await downloaded(page, "open-copy");
+        assert.equal(copy.held.camp.seasons.length, 0);
+        await pressed(page, "open-replace").waitFor();
+        assert.equal(await seasonsKept(), 0);
+        await picture(page, "camp-file-open-1280");
+        await resize(page, NARROWEST);
+        await pressed(page, "open-replace").scrollIntoViewIfNeeded();
+        await picture(page, "camp-file-open-768");
+        assert.ok(
+          await card(page).evaluate((one) => one.scrollWidth <= one.clientWidth)
+        );
+        await resize(page, DESK);
+
+        const loaded = page.waitForEvent("load");
+        await pressed(page, "open-replace").click();
+        await loaded;
+        await menuGo(page, "learned");
+        await card(page)
+          .getByRole("status")
+          .getByText(/Maple Grove before\.camp/)
+          .waitFor();
+        assert.equal(await seasonsKept(), 1);
+        // A camp with a season is asked about by its name.
+        await choose(page, before.text);
+        await pressed(page, "open-copy").waitFor();
+        assert.match(await card(page).innerText(), /Summer 2026/);
+        await pressed(page, "open-cancel").click();
+        await menuGo(page, "roots");
+        await page.getByText("Summer 2026").first().waitFor();
+      },
+      { at: "", start: signedInAs(OWNER) }
+    ));
+
+  it("has no button for a scheduler, who still saves", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await atSettings(page);
+        await pressed(page, "save-file").waitFor();
+        await page
+          .locator('[data-id="signed-in"]')
+          .getByText(SCHEDULER)
+          .waitFor();
+        assert.ok(!(await pressed(page, "open-file").isVisible()));
+      },
+      {
+        at: "",
+        start: async (page) => {
+          await tables().run({
+            query: `INSERT OR IGNORE INTO "person" ("email", "role") VALUES (?, ?)`,
+            values: [SCHEDULER, "scheduler"]
+          });
+          await signedInAs(SCHEDULER)(page);
+        }
+      }
+    ));
+});

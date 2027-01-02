@@ -2,9 +2,21 @@
  * Save Camp File on a camp's own site, on the Settings screen: the whole camp as one file, to this
  * computer (door/camp-file.ts). Everyone has it, for they can read all of the camp already. Its
  * sentence is the desktop app's (ADR 2026-10-13, whole-camp file).
+ *
+ * Open Camp File, for an admin: a file in place of all the camp keeps. The file is checked first. Over a
+ * camp that has anything, it says what goes, and the camp as it is now is saved to this computer before
+ * the button that replaces it is there to press. A browser never says whether a download arrived, so the
+ * person is asked to look.
  */
 import { reasonOf } from "c/errors";
-import { campFile } from "../door/camp-file.ts";
+import { WAIT_MS } from "../../../screens/records/web.ts";
+import {
+  campFile,
+  holds,
+  openCampFile,
+  readCampFile,
+  type ToOpen
+} from "../door/camp-file.ts";
 import { askToSignIn } from "./sign-in-again.ts";
 import { deepFind } from "./signed-in.ts";
 
@@ -36,7 +48,64 @@ function toThisComputer(text: string, name: string): void {
   link.click();
 }
 
-function saveCard(): HTMLElement {
+/** What was just opened, said once on the page that loads after. */
+const OPENED = "camp-file-opened";
+
+const made = <K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  words = "",
+  className = ""
+): HTMLElementTagNameMap[K] => {
+  const one = document.createElement(tag);
+  one.textContent = words;
+  one.className = className;
+  return one;
+};
+
+const button = (words: string, look: string): HTMLButtonElement => {
+  const one = made("button", words, `slds-button ${look}`);
+  one.type = "button";
+  return one;
+};
+
+const counted = (n: number, one: string): string =>
+  `${String(n)} ${one}${n === 1 ? "" : "s"}`;
+
+/** What of the camp a person would miss. */
+function whatGoes(
+  now: Awaited<ReturnType<typeof campFile>>,
+  file: string
+): string {
+  const { campName, seasons, weeks, campers } = holds(now.camp, now.rows);
+  const what = [
+    ...seasons,
+    ...(weeks > 0 ? [`${counted(weeks, "week")} of schedules`] : []),
+    ...(campers > 0 ? [counted(campers, "camper")] : [])
+  ];
+  const all = what.length > 0 ? `: ${what.join(", ")}` : "";
+  return `Opening ${file} replaces everything in ${campName ?? "this camp"}${all}. Who can sign in stays as it is.`;
+}
+
+/** Null when it can't be told now. */
+async function mayOpen(): Promise<boolean | null> {
+  try {
+    const response = await fetch("me", {
+      redirect: "manual",
+      signal: AbortSignal.timeout(WAIT_MS)
+    });
+    if (!response.ok) {
+      return null;
+    }
+    const { answer } = (await response.json()) as {
+      answer: { may: { openCampFile: boolean } };
+    };
+    return answer.may.openCampFile;
+  } catch {
+    return null;
+  }
+}
+
+function fileCard(): HTMLElement {
   // In the People card's own looks (page/people.css).
   const card = document.createElement("section");
   card.className = "people";
@@ -46,48 +115,187 @@ function saveCard(): HTMLElement {
   const note = document.createElement("span");
   note.className = "people-who";
   note.textContent = "This file isn't protected — keep it somewhere private.";
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "slds-button slds-button_neutral";
-  button.textContent = "Save Camp File";
-  row.append(note, button);
+  const saving = button("Save Camp File", "slds-button_neutral");
+  row.append(note, saving);
   const said = document.createElement("p");
   said.className = "people-said";
   said.setAttribute("role", "status");
   const refused = document.createElement("p");
   refused.className = "people-refused";
   refused.setAttribute("role", "alert");
-  card.append(row, said, refused);
+  // An admin's alone, and there once the camp says they are one.
+  const openRow = made("p", "", "people-said people-rows");
+  openRow.hidden = true;
+  const opening = button("Open Camp File", "slds-button_neutral");
+  const chosen = made("input");
+  chosen.type = "file";
+  chosen.accept = ".camp";
+  chosen.hidden = true;
+  openRow.append(made("span", "", "people-who"), opening, chosen);
+  const question = made("div", "", "people-said people-rows");
+  question.hidden = true;
+  question.setAttribute("role", "group");
+  question.setAttribute("aria-label", "Open Camp File");
+  const asks = made("span", "", "people-who");
+  const cancel = button("Cancel", "slds-button_neutral");
+  const copy = button("Save a Copy First", "slds-button_brand");
+  const replace = button("Replace the Camp", "slds-button_brand");
+  question.append(asks, cancel, copy, replace);
+  card.append(row, openRow, question, said, refused);
+  saving.dataset["id"] = "save-file";
+  opening.dataset["id"] = "open-file";
+  cancel.dataset["id"] = "open-cancel";
+  copy.dataset["id"] = "open-copy";
+  replace.dataset["id"] = "open-replace";
 
-  const save = async (): Promise<void> => {
-    said.textContent = "Saving…";
-    refused.textContent = "";
-    try {
-      const { campName, text } = await campFile(".", undefined, askToSignIn);
-      const name = fileName(campName);
-      toThisComputer(text, name);
-      said.textContent = `Look for ${name} in your downloads.`;
-    } catch (error) {
-      said.textContent = "";
-      refused.textContent = reasonOf(error);
+  /** One thing at a time. Not disabled meanwhile: that would drop a keyboard's place. */
+  let isBusy = false;
+  const doing = (words: string, work: () => Promise<void>): void => {
+    if (isBusy) {
+      return;
     }
+    isBusy = true;
+    said.textContent = words;
+    refused.textContent = "";
+    work()
+      .catch((error: unknown) => {
+        said.textContent = "";
+        refused.textContent = reasonOf(error);
+      })
+      .finally(() => {
+        isBusy = false;
+      });
   };
-  let isSaving = false;
-  // Not disabled while it saves: that would drop a keyboard's place.
-  button.addEventListener("click", () => {
-    if (!isSaving) {
-      isSaving = true;
-      void save().finally(() => {
-        isSaving = false;
+  /** The camp as it is now, to this computer: what was read, and the name it went under. */
+  const copied = async () => {
+    const now = await campFile(".", undefined, askToSignIn);
+    const name = fileName(now.campName);
+    toThisComputer(now.text, name);
+    return { now, name };
+  };
+
+  /** The file chosen, and the camp as it was when the question was asked. */
+  let asked: {
+    readonly file: ToOpen;
+    readonly name: string;
+    from: number;
+  } | null = null;
+  const close = (): void => {
+    asked = null;
+    question.hidden = true;
+    opening.focus();
+  };
+  const open = async (
+    file: ToOpen,
+    name: string,
+    from: number
+  ): Promise<void> => {
+    await openCampFile(".", file, from, undefined, askToSignIn);
+    sessionStorage.setItem(OPENED, name);
+    // All that is on the screen is the camp as it was.
+    location.reload();
+  };
+
+  saving.addEventListener("click", () => {
+    doing("Saving…", async () => {
+      const { name } = await copied();
+      said.textContent = `Look for ${name} in your downloads.`;
+    });
+  });
+  opening.addEventListener("click", () => {
+    chosen.click();
+  });
+  chosen.addEventListener("change", () => {
+    const one = chosen.files?.[0];
+    // So the same file chosen again is a change again.
+    chosen.value = "";
+    if (one === undefined) {
+      return;
+    }
+    asked = null;
+    question.hidden = true;
+    doing("Checking the file…", async () => {
+      const file = await readCampFile(await one.text());
+      const now = await campFile(".", undefined, askToSignIn);
+      if (now.camp === null && now.rows.length === 0) {
+        said.textContent = "Opening…";
+        await open(file, one.name, now.revision);
+        return;
+      }
+      asked = { file, name: one.name, from: now.revision };
+      asks.textContent = whatGoes(now, one.name);
+      said.textContent = "";
+      copy.hidden = false;
+      replace.hidden = true;
+      question.hidden = false;
+      copy.focus();
+    });
+  });
+  cancel.addEventListener("click", () => {
+    if (!isBusy) {
+      said.textContent = "";
+      close();
+    }
+  });
+  copy.addEventListener("click", () => {
+    const its = asked;
+    if (its === null) {
+      return;
+    }
+    doing("Saving a copy…", async () => {
+      const { now, name } = await copied();
+      // The camp replaced is the one in this copy: anyone's save since, and it is refused.
+      its.from = now.revision;
+      asks.textContent = whatGoes(now, its.name);
+      said.textContent = `Look for ${name} in your downloads. It is the camp as it is now.`;
+      copy.hidden = true;
+      replace.hidden = false;
+      cancel.focus();
+    });
+  });
+  replace.addEventListener("click", () => {
+    const its = asked;
+    if (its === null) {
+      return;
+    }
+    doing("Opening…", async () => {
+      try {
+        await open(its.file, its.name, its.from);
+      } catch (error) {
+        // Asked again from the start: the copy may no longer be the camp.
+        close();
+        throw error;
+      }
+    });
+  });
+
+  const opened = sessionStorage.getItem(OPENED);
+  if (opened !== null) {
+    said.textContent = `Opened ${opened}.`;
+    sessionStorage.removeItem(OPENED);
+  }
+  // Asked when Settings is shown, until the camp answers, as the People card does. The server refuses
+  // anyone who may not, whoever signs in later in another tab.
+  let isAsking = false;
+  const shown = new IntersectionObserver((seen) => {
+    if (!isAsking && seen.some((one) => one.isIntersecting)) {
+      isAsking = true;
+      void mayOpen().then((may) => {
+        isAsking = false;
+        if (may !== null) {
+          openRow.hidden = !may;
+          shown.disconnect();
+        }
       });
     }
   });
+  shown.observe(card);
   return card;
 }
 
 /** Puts the card below who is signed in, and below the People card for those who have it. */
 export function campFileInSettings(page: Document): void {
-  const card = saveCard();
+  const card = fileCard();
   let settings: HTMLElement | null = null;
   // Looked for now and then: a MutationObserver is shown nothing inside a component here.
   setInterval(() => {

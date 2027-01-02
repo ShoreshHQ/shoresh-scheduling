@@ -96,7 +96,7 @@ async function atSettings(page: Page): Promise<void> {
 /** Save Camp File pressed: the name the file came to this computer under, and what is in it. */
 async function savedFile(page: Page) {
   const coming = page.waitForEvent("download");
-  await page.locator('[data-id="camp-file"] button').click();
+  await page.locator('[data-id="save-file"]').click();
   const download = await coming;
   return {
     name: download.suggestedFilename(),
@@ -240,12 +240,12 @@ describe("signing out of a camp's own site, walked", () => {
         await chromeItself.send("Browser.setDownloadBehavior", {
           behavior: "deny"
         });
-        await card.locator("button").click();
+        await page.locator('[data-id="save-file"]').click();
         const status = card.getByRole("status");
         await status.getByText(/\.camp/).waitFor();
         assert.doesNotMatch(await status.innerText(), /\bsaved\b/i);
         await page.route("**/camp/read", (route) => route.abort());
-        await card.locator("button").click();
+        await page.locator('[data-id="save-file"]').click();
         await card.getByRole("alert").getByText(/./).waitFor();
         assert.equal(await card.getByRole("status").innerText(), "");
       },

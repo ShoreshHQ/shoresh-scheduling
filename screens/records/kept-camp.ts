@@ -211,6 +211,19 @@ export const campSave = record({
 });
 export type CampSave = Of<typeof campSave>;
 
+/**
+ * One part of a camp file being opened, which replaces all the camp keeps. A camp of several summers is
+ * more than one request may be, so it is sent as `of` parts, each the shape of a save and all with the
+ * same `from` and `saveId`. Nothing changes until the last, and then all of it does.
+ */
+export const campOpen = record({
+  /** From 0. */
+  part: whole(0, 999),
+  of: whole(1, 1000),
+  save: campSave
+});
+export type CampOpen = Of<typeof campOpen>;
+
 export interface WholeCamp {
   readonly revision: number;
   /**

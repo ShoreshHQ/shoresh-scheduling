@@ -94,6 +94,20 @@ export const ROUTES: Routes = new Map<string, Route>([
     }
   ],
   [
+    // A camp file opened over the camp (storage/kept-camp.ts, `open`).
+    "/camp/open",
+    {
+      method: "POST",
+      needs: "openCampFile",
+      reply: (request, person, { camp }) =>
+        answerRecords(
+          request,
+          (sent) => camp.openWhole(sent, person),
+          MOST_SAVE_BYTES
+        )
+    }
+  ],
+  [
     // The owner alone, and only when turned on: ./go-back.ts says both.
     "/camp/go-back",
     {

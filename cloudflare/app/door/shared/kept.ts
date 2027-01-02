@@ -141,6 +141,15 @@ const isWholeCamp = ({
 }): boolean =>
   file === null &&
   (camp !== null || !rows.some(({ kind }) => NEEDS_CAMP.has(kind)));
+/**
+ * Whether a camp of its own could open these and answer every screen: the checks it makes as it opens.
+ * For a camp file, before any of it is kept.
+ */
+export function isReadable(camp: unknown, rows: unknown): boolean {
+  const read = readAs(keptText, { file: null, camp, rows });
+  return "answer" in read && isWholeCamp(read.answer);
+}
+
 /** A made-up camp's file: the camp, and the families' rows it starts with (its campers, say). */
 export const campFile = record({ camp: keptCamp, rows });
 
