@@ -14,7 +14,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")/../.." && pwd -P)
 shelf=${ENGINE_SHELF:-}
-[ -n "$shelf" ] || [ ! -d "${HOME:-/nonexistent}/Library/Caches" ] || shelf=$HOME/Library/Caches/shoresh-engines
+[ -n "$shelf" ] || [ ! -d "${HOME:-/nonexistent}/Library/Caches" ] || shelf=$HOME/Library/Caches/built-engines
 KEEP=10
 say() { echo "$@" >&2; }
 engine_of() {
