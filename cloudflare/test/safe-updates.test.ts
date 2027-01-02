@@ -271,7 +271,7 @@ describe("the samples", () => {
   it("the newest holds every kind of row, and every field of it something", () => {
     const sample = sampleOf(KEPT_FORMAT);
     assert.deepEqual(
-      sample.rows.map(({ kind }) => kind).toSorted(),
+      [...new Set(sample.rows.map(({ kind }) => kind))].toSorted(),
       Object.keys(KINDS).toSorted()
     );
     const fields = new Map<string, boolean>();
@@ -315,7 +315,7 @@ it("the newest holds, in every field, each other thing it may: nothing, a blank,
       look(held, row, shape, row, `${kind}.*`);
     }
   }
-  const { format: _, ...camp } = campIn(sample) as Fields;
+  const camp = bare(campIn(sample));
   const save = {
     from: 0,
     saveId: "x",
@@ -411,7 +411,8 @@ describe("a kept camp opens in this build", () => {
     });
     const [stored] = await local.run({
       query: `SELECT "kind", "entries" FROM "keptRow"
-              WHERE "kind" IN ('campers', 'seats') ORDER BY "kind"`,
+              WHERE ("kind", "name") IN (VALUES ('campers', 'camper-1'), ('seats', 'run-1'))
+              ORDER BY "kind"`,
       values: []
     });
     const [camperNow, seatNow] = (stored?.rows as { entries: string }[]).map(
@@ -489,7 +490,11 @@ describe("a kept camp opens in this build", () => {
         ...answer.camp.schedules.map((one) => one["format"]),
         ...new Set(answer.rows.map((one) => one.format))
       ],
-      [0, 0, 0, 0]
+      // The camp, each season and week, and every row.
+      Array.from(
+        { length: 2 + older.seasons.length + older.weeks.length },
+        () => 0
+      )
     );
 
     const now = sampleOf(KEPT_FORMAT);
