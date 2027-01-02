@@ -3,7 +3,7 @@
 Citations: see `README.md`. **Built** (`cloudflare/`): a Worker that puts sign-in with roles in front of one
 camp, keeps that camp's records and gives out the whole app; and, apart from it, the preview's choice of
 made-up camps, static files for anyone with no sign-in. The Worker runs on a developer's own computer
-only. No camp can use it yet. The rest of this page under "Planned" is the plan (P, "The shape" and
+only. No camp uses it yet: the install steps are written, and never run on a real account. The rest of this page under "Planned" is the plan (P, "The shape" and
 step 6), not drawn from built code.
 
 ## Built: the Worker's answers

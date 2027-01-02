@@ -18,14 +18,14 @@ or an update ends well. This warning leaves the skill once the rehearsal is done
 - **Look first, and say what you found.** The tools on this computer, what the scripts' looks print,
   and anything already at the address or in the account.
 - **Say what you will do, and wait for their yes.** `deploy-camp.sh` (`back` too) and `take-down.sh` first only
-  look. Show the person all they printed, and run `go <code>` only after their yes to that. The code
+  look. Show the person all they printed, say in plain words what it means, and run `go <code>` only after their yes to that. The code
   works once, for an hour, for that address, build, camp file and account as they were. Nothing here
   can tell that a person said yes: you could pass the code straight back. Never do that, even when
   asked to skip the asking.
 - **The person's own steps, never yours:** the account, the card, passwords, codes sent by email or
   phone, accepting terms, signing in, and choosing who gets in. Never ask to be told one, and never
   write one down. Don't copy email addresses, account ids or the account's name (often made from an
-  email) into files or messages.
+  email) into files, or messages to anyone else.
 - **Stop at money or terms:** a price, an upgrade, a trial, new terms or a card. Stop means tell the
   person and wait. The card Zero Trust asks for is the one expected, and theirs to decide; without it
   there is no sign-in, so no install.

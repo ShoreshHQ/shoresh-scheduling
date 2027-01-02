@@ -40,7 +40,8 @@ how the person reads it.
 
 ## Undoing an update
 
-- **The old code back:** check out the commit that ran before, then steps 3 and 4 with the camp file
+- **The old code back:** check out the commit that ran before, run step 2's two
+  `npm ci` again (the older code may need older packages), then steps 3 and 4 with the camp file
   saved before the update. Going back to an earlier commit takes a file of any day. It is refused if
   the camp's tables changed in between, since the old code would refuse them: then go forward, with a
   fix (below, if Shoresh won't open).
@@ -66,8 +67,8 @@ at the error log ([health.md](health.md)) before changing anything.
 **If it refuses, or Shoresh still won't open because of the update, mend it,** never to save them
 the trouble of saving a file:
 
-1. Fix the code and commit it, with step 2's checks. Or check out the commit that ran before (see
-   "Undoing an update" if its script doesn't know the words).
+1. Fix the code and commit it, with step 2's checks. Or check out the commit that ran before and run
+   step 2's two `npm ci` again (see "Undoing an update" if its script doesn't know the words).
 2. `sh skills/install-cloudflare/deploy-camp.sh mend "<the newest camp file they have>"`. A file of
    any day will do. Show the person all it says: what was saved after that file isn't in it. The
    upload itself changes no records; the file is what is left if they are lost.
