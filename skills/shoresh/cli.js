@@ -15,8 +15,12 @@ const SCRIPTS = {
   remove: `${CAMP}/take-down.sh`,
   preview: "skills/put-trial-online/deploy-preview.sh",
   previewCheck: "skills/put-trial-online/check-live.sh",
-  schedule: "connect/cli.js"
+  schedule: "connect/cli.js",
+  build: "scripts/build-connect.js"
 };
+// The connector's built copy. Only it builds weeks and makes or imports files: connect/ run as it
+// is lacks the screens' modules.
+const BUILT = "force-app/main/default/staticresources/Connector/cli.js";
 
 // The written steps behind each command.
 const PAGES = {
@@ -50,7 +54,7 @@ const LIST = `Look after a camp
   shoresh undo-update              put the version before back
   shoresh remove camp-scheduling   take it down
 Schedule
-  shoresh schedule [action]        read and change schedules
+  shoresh schedule [action]        read and change schedules (all the connector does)
 Preview
   shoresh preview                  update the try-it site
 Building Shoresh
@@ -100,6 +104,31 @@ function actionList(actions) {
     .filter(([, lines]) => lines.length)
     .map(([heading, lines]) => [heading, ...lines].join("\n"))
     .join("\n");
+}
+
+/** One input as typed: its flag, what goes after it, and what it is for. */
+function inputLine(name, { type, enum: one, description = "" }, needed) {
+  const what = one
+    ? one.join("|")
+    : type === "string"
+      ? "text"
+      : `JSON ${type}`;
+  return `  --${name} <${what}>${needed ? " (needed)" : ""}  ${description}`.trimEnd();
+}
+
+function actionHelp({ name, title, description, inputSchema }) {
+  const { properties = {}, required = [] } = inputSchema;
+  const inputs = Object.entries(properties).map(([field, of]) =>
+    inputLine(field, of, required.includes(field))
+  );
+  return [
+    `shoresh schedule ${name}: ${title}`,
+    "",
+    description,
+    "",
+    inputs.length ? "Inputs:" : "No inputs.",
+    ...inputs
+  ].join("\n");
 }
 
 /** How many letters to add, drop or change to turn one word into the other. */
@@ -157,8 +186,40 @@ function run(
     return 0;
   };
 
+  // The connector's rules for every AI (API-1.165), which nothing else says once it is off.
+  const rules = () => require(path.join(root, "connect/skills")).goldenRules();
+  // Builds the connector's copy and runs that; where it can't be built, connect/'s own command
+  // line, which says itself what it lacks.
+  const schedule = (words) => {
+    const built = spawn(
+      process.execPath,
+      [
+        "-e",
+        "require(process.argv[1]).build().catch((e) => { console.error(e.message); process.exit(1); })",
+        path.join(root, SCRIPTS.build)
+      ],
+      { stdio: ["ignore", "ignore", "inherit"] }
+    );
+    return start(
+      process.execPath,
+      built.status === 0 ? BUILT : SCRIPTS.schedule,
+      words
+    );
+  };
+
   if (command === undefined || (command === "help" && !rest.length)) {
     out.write(LIST);
+    return 0;
+  }
+  if (command === "help" && rest[0] === "schedule" && rest.length > 1) {
+    const action = actions().find((one) => one.name === rest[1]);
+    if (!action)
+      return unknown(
+        rest[1],
+        actions().map((one) => one.name),
+        err
+      );
+    out.write(`${rules()}\n\n${actionHelp(action)}\n`);
     return 0;
   }
   if (command === "help")
@@ -177,13 +238,13 @@ function run(
   if (command === "schedule") {
     if (!rest.length) {
       out.write(
-        `shoresh schedule <action> [--<input> <value> ...]\n\n${actionList(actions())}\n`
+        `${rules()}\n\nshoresh schedule <action> [--<input> <value> ...]\nshoresh help schedule <action> says what it does and takes.\n\n${actionList(actions())}\n`
       );
       return 0;
     }
     const names = actions().map((one) => one.name);
     return names.includes(rest[0]) || rest[0].startsWith("-")
-      ? start(process.execPath, SCRIPTS.schedule, rest)
+      ? schedule(rest)
       : unknown(rest[0], names, err);
   }
   if (command === "preview" && rest[0] === "check")

@@ -1,12 +1,14 @@
 ---
 name: shoresh
-description: Install, check, update or take down a camp's own Shoresh on its Cloudflare, read or change its schedules from the command line, update the try-it site, or open one of Shoresh's building pages, all through the one `./shoresh` command. Use for any of these, and only when the person has asked.
+description: Shoresh's one command, `./shoresh`, for a camp's own Cloudflare copy (install, health, update, remove), its schedules, the try-it site and our building pages. Use only when asked.
 ---
 
 # Shoresh from one command
 
 Run `./shoresh` from the top of the code for the list. **Before using a command, run
-`./shoresh help <command>` and follow that page.** A script may name itself in what it prints
+`./shoresh help <command>` and follow that page.** Before any schedule work, run
+`./shoresh schedule`: it opens with the rules the connector sends every AI (never do these
+silently), then lists what it can do. Follow them. A script may name itself in what it prints
 (`sh .../deploy-camp.sh back go <code>`); that line works as printed.
 
 ## Rules that guard people, on every command

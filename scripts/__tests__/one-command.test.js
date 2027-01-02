@@ -8,6 +8,9 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { run, PAGES, SCRIPTS } = require("../../skills/shoresh/cli");
+const { parse } = require("../../connect/cli");
+const mcp = require("../../connect/mcp");
+const { goldenRules } = require("../../connect/skills");
 const { CAPABILITIES } = require("../../connect/capabilities");
 
 const REPO = path.resolve(__dirname, "../..");
@@ -79,22 +82,96 @@ it("preview check looks at the site", () => {
   ]);
 });
 
-it("schedule hands an action to the connector's command line and ends as it does", () => {
-  const rest = ["read_group_schedule", "--week", "Week 2", "--csv"];
-  // The real actions, beside the stand-in command line.
-  const out = [];
-  const status = run(["schedule", ...rest], {
+/** What `schedule <words>` starts, with nothing really run. */
+function started(words, { built = 0 } = {}) {
+  const ran = [];
+  const status = run(["schedule", ...words], {
     root: made,
     actions: () => CAPABILITIES,
     spawn: (program, args, how) => {
-      out.push([program, args, how.stdio]);
-      return { status: 3 };
+      ran.push({ args, how });
+      return { status: ran.length === 1 ? built : 3 };
     }
   });
-  expect(out).toEqual([
-    [process.execPath, [path.join(made, "connect/cli.js"), ...rest], "inherit"]
-  ]);
+  return { ran, status };
+}
+
+it.each([
+  [
+    "the built copy",
+    0,
+    "force-app/main/default/staticresources/Connector/cli.js"
+  ],
+  ["connect/'s own, where it can't be built", 1, "connect/cli.js"]
+])("schedule hands an action to %s and ends as it does", (_, built, cli) => {
+  const words = ["read_group_schedule", "--week", "Week 2", "--csv"];
+  const { ran, status } = started(words, { built });
+  expect(ran[0].args.at(-1)).toBe(path.join(made, "scripts/build-connect.js"));
+  // The build prints nothing over the action's answer.
+  expect(ran[0].how.stdio[1]).toBe("ignore");
+  expect(ran[1].args).toEqual([path.join(made, cli), ...words]);
+  expect(ran[1].how.stdio).toBe("inherit");
   expect(status).toBe(3);
+});
+
+/*
+ * Everything the connector does, `shoresh schedule` does (Greg, 2027-01-02: the connector goes off
+ * on this Mac). The known differences, each with its reason:
+ * - run_script is the connector's only: a person at a shell runs several commands, or a Node script
+ *   that requires connect/code.js.
+ * - undo_last_change is there but can't work: each command is its own run, so nothing is held to
+ *   undo (API-1.14, connect/cli.js NO_UNDO_HERE).
+ * - Asking first: the connector asks on the person's screen; the command line answers with a
+ *   `confirm` to show them, so it takes one more input.
+ * - A PDF named by its place: the connector asks the person before reading it (API-1.160); the
+ *   command line reads it without asking, as any file the shell can open.
+ * - The week's picture beside a schedule read (API-1.26) is the chat app's; the command line has
+ *   the words and the link.
+ */
+const CONNECTOR_ONLY = ["run_script"];
+const tools = mcp.tools().filter((t) => !CONNECTOR_ONLY.includes(t.name));
+
+/** A value of the kind the input takes, as typed. */
+const typedAs = ({ type, enum: one }) =>
+  one?.[0] ??
+  { string: "x", array: "[]", object: "{}", boolean: "true", number: "1" }[
+    type
+  ] ??
+  "1";
+
+it("every action the connector registers is a schedule command, with its help", () => {
+  const listed = said("schedule").out.match(/(?<=^ {2})[a-z]+_[a-z_]+/gm);
+  expect(
+    mcp
+      .tools()
+      .map((t) => t.name)
+      .filter((name) => !listed.includes(name))
+  ).toEqual(CONNECTOR_ONLY);
+  for (const { name, description, inputSchema } of tools) {
+    const full = CAPABILITIES.find((c) => c.name === name);
+    const { status, out } = said("help", "schedule", name);
+    expect([name, status]).toEqual([name, 0]);
+    // An ask-first action's words differ: the command line's say to send `confirm`.
+    expect(out).toContain(full.asksFirst ? full.description : description);
+    const inputs = Object.keys(inputSchema.properties);
+    for (const input of inputs) expect(out).toContain(`--${input} <`);
+    const extra = Object.keys(full.inputSchema.properties).filter(
+      (input) => !inputs.includes(input)
+    );
+    expect([name, extra]).toEqual([name, full.asksFirst ? ["confirm"] : []]);
+    // The command line takes each input the connector's tool takes.
+    const words = Object.entries(inputSchema.properties).flatMap(
+      ([input, of]) => [`--${input}`, typedAs(of)]
+    );
+    expect(Object.keys(parse([name, ...words]).input)).toEqual(inputs);
+    expect(started([name]).ran[1].args[1]).toBe(name);
+  }
+});
+
+it("before any action, says the rules the connector sends every AI", () => {
+  expect(goldenRules()).toBeTruthy();
+  for (const argv of [["schedule"], ["help", "schedule", "publish_week"]])
+    expect(said(...argv).out).toContain(goldenRules());
 });
 
 it("a script stopped by a signal is not a success", () => {
@@ -158,7 +235,9 @@ it("dev names the six building pages", () => {
 it("schedule alone lists every action once, under a heading", () => {
   const { status, out } = said("schedule");
   expect(status).toBe(0);
-  const listed = out.match(/(?<=^ {2})[a-z]+_[a-z_]+/gm);
+  const listed = out
+    .slice(out.indexOf("shoresh help schedule"))
+    .match(/(?<=^ {2})[a-z]+_[a-z_]+/gm);
   expect(listed.sort()).toEqual(CAPABILITIES.map((c) => c.name).sort());
   // An action no heading takes would be listed here: give it one.
   expect(out).not.toMatch(/^Other$/m);

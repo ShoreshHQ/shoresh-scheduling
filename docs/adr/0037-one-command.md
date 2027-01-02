@@ -15,7 +15,7 @@ ones): 242 with eleven worktrees.
 ## Choices
 
 1. **`./shoresh`** (`skills/shoresh/cli.js`) is the front door: `install`, `health`, `update`, `mend`,
-   `undo-update`, `remove`, `schedule`, `preview`, `dev`, and `help <command>`. It only dispatches.
+   `undo-update`, `remove`, `schedule`, `preview`, `dev`, and `help <command>`. `schedule` runs the connector's built copy, so it does all the connector does but `run_script`. It only dispatches.
    The scripts keep their own guards and words, and run as before.
 2. **One listed skill, `shoresh`.** Our building pages are `./shoresh dev <name>`.
 3. **The Salesforce pages are not skills.** They are in `.claude/salesforce/`, named by a rule that
