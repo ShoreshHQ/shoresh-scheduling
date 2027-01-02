@@ -250,9 +250,12 @@ export function weekRecords(
       return await (change.what === "handEdit" || change.what === "locks"
         ? saveByHand(found.answer, change, askCore)
         : saveBuilt(found.answer, change, askCore));
-    } catch {
-      // The core couldn't be asked. Nothing is kept, and the same save can be sent again.
-      return NO_ANSWER;
+    } catch (error) {
+      // The core couldn't be asked. Nothing is kept, and the same save can be sent again. A core that
+      // didn't start says why: a sign-in that ended, or an update.
+      // Read off what was thrown: its class is of screens/week, which is above these records.
+      const why = (error as { readonly failure?: Failure }).failure;
+      return why?.kind === "refused" ? { failure: why } : NO_ANSWER;
     }
   }
 

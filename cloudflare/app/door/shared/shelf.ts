@@ -52,6 +52,8 @@ export interface Shelf {
    * was seen of the camp under another mark may count the same and be another camp's.
    */
   readonly putBack?: string | null;
+  /** Only where the camp is kept elsewhere: the revision it was opened at. */
+  readonly revision?: number;
   /** Answers once it is written, all of it; else throws, and nothing of it is. One at a time. */
   readonly keep: (save: Save) => Promise<void>;
   /**

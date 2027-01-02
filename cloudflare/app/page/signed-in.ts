@@ -13,7 +13,10 @@ const SETTINGS = 'div[data-screen="learned"]';
 const LOOK_MS = 250;
 
 /** Looks inside components (their shadow roots) for the first element that matches. */
-function deepFind(root: ParentNode, selector: string): HTMLElement | null {
+export function deepFind(
+  root: ParentNode,
+  selector: string
+): HTMLElement | null {
   const here = root.querySelector<HTMLElement>(selector);
   if (here !== null) {
     return here;
@@ -25,6 +28,26 @@ function deepFind(root: ParentNode, selector: string): HTMLElement | null {
     }
   }
   return null;
+}
+
+const ASK_AGAIN_MS = 5000;
+const waiting = new WeakMap<IntersectionObserver, number>();
+
+/**
+ * For a card whose question of who is signed in got no answer: has `shown` told anew about `at` in a
+ * while, so it asks again if that is still on the screen.
+ */
+export function lookAgain(shown: IntersectionObserver, at: Element): void {
+  clearTimeout(waiting.get(shown));
+  waiting.set(
+    shown,
+    window.setTimeout(() => {
+      if (at.isConnected) {
+        shown.unobserve(at);
+        shown.observe(at);
+      }
+    }, ASK_AGAIN_MS)
+  );
 }
 
 /** The email signed in with, or null when it can't be told now. */

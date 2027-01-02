@@ -52,6 +52,7 @@ import {
   thrown,
   type FromServer
 } from "./shared/errors.ts";
+import { broughtUp, STEPS, type Step } from "./kept-steps.ts";
 import { isSaid, type KeptRow } from "./shared/kept.ts";
 import { NewerCamp, type Save, type Shelf } from "./shared/shelf.ts";
 
@@ -196,7 +197,7 @@ type CampChange = Omit<
   "seasons" | "schedules" | "campWords" | "saves"
 > &
   Pick<KeptCamp, "seasons" | "schedules" | "campWords" | "saves"> & {
-    readonly format: typeof KEPT_FORMAT;
+    readonly format: number;
   };
 
 function changeOf(held: ReturnType<typeof heldOf>, camp: KeptCamp): CampChange {
@@ -230,7 +231,7 @@ function changeOf(held: ReturnType<typeof heldOf>, camp: KeptCamp): CampChange {
 
 const keyOf = (kind: string, id: string): string => `${kind} ${id}`;
 /** A seat or a choice is stored with its run (kept-camp.ts). */
-const bundleOf = ({ kind, row }: KeptRow): string | null =>
+export const bundleOf = ({ kind, row }: KeptRow): string | null =>
   (BUNDLED_KINDS as readonly string[]).includes(kind) && row !== null
     ? (row as { readonly run: string }).run
     : null;
@@ -239,7 +240,10 @@ const bundleOf = ({ kind, row }: KeptRow): string | null =>
  * Why, in the words a screen shows. No reply keeps its own shape: the screens can't tell then. `sent`:
  * the rows of the save refused.
  */
-function whyNot(failure: Failure, sent: CampSave["rows"] = []): FromServer {
+export function whyNot(
+  failure: Failure,
+  sent: CampSave["rows"] = []
+): FromServer {
   // The camp is read again before anything else, so there is nothing to reload.
   if (failure.kind === "changedSince") {
     return changedFromServer(CHANGED_MEANWHILE);
@@ -289,12 +293,16 @@ const isSignedOut = (reply: Reply): boolean =>
   reply.failure.kind === "refused" &&
   reply.failure.problem.says === "signInNeeded";
 
-/** `base`: where the camp's Shoresh is, from the page (".": beside it). */
+/**
+ * `base`: where the camp's Shoresh is, from the page (".": beside it). `steps`: how what was kept in an
+ * earlier form is brought up as it is read (a test's own, or else kept-steps.ts).
+ */
 export async function openWebShelf(
   base: string,
   send?: Send,
   signIn: SignIn = () => Promise.resolve(false),
-  heard?: Heard
+  heard?: Heard,
+  steps: readonly Step[] = STEPS
 ): Promise<Shelf> {
   const ask = asking(base, send);
   /** `asked` again for as long as the sign-in has ended and they go on to sign in. */
@@ -330,11 +338,12 @@ export async function openWebShelf(
     if ("failure" in read) {
       throw new Error("the camp didn't come");
     }
+    const { camp, rows } = broughtUp(read.answer, steps);
     return {
-      camp: read.answer.camp as KeptCamp | null,
+      camp: camp as KeptCamp | null,
       revision: read.answer.revision,
       putBack: read.answer.putBack,
-      rows: read.answer.rows,
+      rows,
       apart: read.answer.apart
     };
   };
@@ -722,6 +731,7 @@ export async function openWebShelf(
   return {
     ...first,
     putBack: opening.putBack,
+    revision: opening.revision,
     isForgetful: false,
     started: Date.now(),
     keep,

@@ -65,6 +65,20 @@ export function lastPutBack({ kv }: DurableObjectStorage): PutBack | undefined {
   return last as PutBack | undefined;
 }
 
+/**
+ * Marks the camp as another than open pages read, as a put-back does: one counts its weeks and special
+ * schedules from where they were, so it does nothing more until reloaded (web-shelf.ts). For a camp file
+ * opened over it. `of` is kept, so `renew` doesn't mark the same way back again. In the caller's
+ * transaction.
+ */
+export function markReplaced(storage: DurableObjectStorage): void {
+  const replaced: PutBack = {
+    of: lastPutBack(storage)?.of ?? "",
+    mark: crypto.randomUUID()
+  };
+  storage.kv.put(PUT_BACK_KEY, replaced);
+}
+
 /** The camp itself with nothing in it, as its first save writes it (kept-camp.ts). */
 const NO_WORDS = JSON.stringify({ campWords: [], saves: [] });
 

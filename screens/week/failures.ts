@@ -11,6 +11,8 @@ const TRY_AGAIN = "Try again.";
 /** A save that was done, and can't be shown (CORE-6.25). */
 export const DONE_UNSHOWN =
   "Done, but the screen couldn't show it yet. Reload the page.";
+/** A file this page needs went with an update (cloudflare/page/core-in-background.ts). */
+export const UPDATED = "Shoresh was updated. Reload the page.";
 export const CHANGED_SINCE =
   "Someone else changed this schedule since you opened it.";
 
@@ -27,7 +29,8 @@ export const ABOUT_THE_PERSON: Readonly<Record<string, string>> = {
   fromAnotherSite:
     "That didn't come from Shoresh's own page, so nothing was done. Open Shoresh and try again.",
   savedByNewerVersion:
-    "A newer Shoresh saved this. Reload the page to use the newer one."
+    "A newer Shoresh saved this. Reload the page to use the newer one.",
+  appUpdated: UPDATED
 };
 
 /** Why a week can't be opened, when it is about the week. */
@@ -39,7 +42,9 @@ const ABOUT_THE_WEEK: Readonly<Record<string, string>> = {
 export function needsFreshPage(failure: Failure): boolean {
   return (
     failure.kind === "refused" &&
-    ["signInNeeded", "savedByNewerVersion"].includes(failure.problem.says)
+    ["signInNeeded", "savedByNewerVersion", "appUpdated"].includes(
+      failure.problem.says
+    )
   );
 }
 

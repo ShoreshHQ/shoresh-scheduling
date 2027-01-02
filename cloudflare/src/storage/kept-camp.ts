@@ -23,6 +23,7 @@ import {
   KEPT_FORMAT,
   KEPT_KINDS,
   MOST_STORED,
+  type CampOpen,
   type CampSave,
   type CampToRead,
   type KeptCampRow,
@@ -30,7 +31,7 @@ import {
   type WholeCamp
 } from "../../../screens/records/kept-camp.ts";
 import type { Person } from "../access/people.ts";
-import { lastPutBack } from "./go-back.ts";
+import { lastPutBack, markReplaced } from "./go-back.ts";
 
 /** The most a part holds, unless one row alone is bigger. */
 const PART_BYTES = 1_000_000;
@@ -38,6 +39,16 @@ const PART_BYTES = 1_000_000;
 const PIECE_CHARS = 4 * 1024 * 1024;
 /** How many of the last saves are known again when sent again. One older is refused as changed since. */
 const SAVES_KNOWN = 50;
+/** Where the parts of a camp file wait for the last one, out of the tables. */
+const OPENING = "opening";
+/** Of a part's text, so one stored value stays well under the most it may be. */
+const CHUNK_CHARS = 500_000;
+
+/** Whose parts are waiting, and how many stored values each takes. */
+interface Opening {
+  readonly id: string;
+  readonly chunks: readonly number[];
+}
 
 /** The stored rows that are a run's. */
 const IN_RUNS = `"kind" IN (${BUNDLED_KINDS.map((kind) => `'${kind}'`).join(", ")})`;
@@ -85,11 +96,31 @@ class Stop extends Error {
   }
 }
 
+/** Kept in a later form than this one writes, or in none that can be told. */
+const isNewer = (format: unknown): boolean =>
+  !(typeof format === "number" && format <= KEPT_FORMAT);
+
+/**
+ * A season, a week or the words as stored, with the form it was kept in, said only when it isn't the
+ * first: one stored before forms were noted is of the first. An earlier one is the page's to bring up.
+ */
+function formed(text: string): object {
+  const { format = 1, ...kept } = JSON.parse(text) as { format?: number };
+  if (isNewer(format)) {
+    throw new Stop(NEWER);
+  }
+  return format === 1 ? kept : { ...kept, format };
+}
+
+/** As it is stored, its form noted. */
+const noted = (one: object): string =>
+  JSON.stringify({ ...one, format: KEPT_FORMAT });
+
 function entriesOf(kind: string, text: string): Entry[] {
   const entries = JSON.parse(text) as Entry[];
   if (
     !(KEPT_KINDS as readonly string[]).includes(kind) ||
-    entries.some(({ format }) => format !== KEPT_FORMAT)
+    entries.some(({ format }) => isNewer(format))
   ) {
     throw new Stop(NEWER);
   }
@@ -253,12 +284,13 @@ export class WholeCampRows {
         break;
       }
       has += entries.length;
-      for (const { place, id, row } of entriesOf(kind, entries)) {
+      for (const { place, format, id, row } of entriesOf(kind, entries)) {
         const known = kind as KeptCampRow["kind"];
         rows.push([
           place,
           {
-            format: KEPT_FORMAT,
+            // Its own, for the page to bring up.
+            format,
             kind: known,
             id,
             bundle: BUNDLED_KINDS.includes(known) ? name : null,
@@ -300,21 +332,150 @@ export class WholeCampRows {
       const words =
         save.camp === null ? head.words : this.#saveCamp(save.camp, next, by);
       this.#saveRows(save.rows, next, by);
-      this.#storage.sql.exec(
-        `INSERT OR REPLACE INTO "keptCamp"
-           ("one", "revision", "nextPlace", "format", "words", "done", "savedBy", "savedAt")
-         VALUES (1, ?, ?, ?, ?, ?, ?, ?)`,
+      this.#saveHead(
         revision,
         place,
-        KEPT_FORMAT,
         words,
-        JSON.stringify(
-          [...done, { id: save.saveId, print, revision }].slice(-SAVES_KNOWN)
-        ),
-        ...by
+        [...done, { id: save.saveId, print, revision }].slice(-SAVES_KNOWN),
+        by
       );
+      // The camp has moved on, so an open left halfway can never end: its campers aren't kept on.
+      const left: unknown = this.#storage.kv.get(OPENING);
+      if (left !== undefined) {
+        this.#dropParts(left as Opening);
+      }
       return { revision };
     });
+  }
+
+  /**
+   * A camp file, part by part (`campOpen`). The last replaces all the camp keeps with all the parts, or
+   * changes nothing; those before it are only kept aside. Refused when anyone saved since `from`, so the
+   * copy the page saved of the camp is the camp replaced.
+   */
+  open(
+    { part, of, save }: CampOpen,
+    print: string,
+    person: Person
+  ): Answer<{ readonly revision: number } | { readonly waiting: number }> {
+    return this.#atOnce(() => {
+      const head = this.#head();
+      const done = JSON.parse(head.done) as Done[];
+      const before = done.find(({ id }) => id === save.saveId);
+      if (before !== undefined) {
+        if (before.print !== print) {
+          throw new Stop(refused("saveIdUsed"));
+        }
+        return { revision: before.revision };
+      }
+      if (save.from !== head.revision) {
+        throw new Stop(changedSince("campChangedSince", {}));
+      }
+      const { kv, sql } = this.#storage;
+      const held: unknown = kv.get(OPENING);
+      let waiting = held as Opening | undefined;
+      if (part === 0) {
+        this.#dropParts(waiting);
+        waiting = { id: save.saveId, chunks: [] };
+      }
+      // Sent again because its reply was lost: it waits already.
+      if (
+        part < of - 1 &&
+        waiting?.id === save.saveId &&
+        waiting.chunks.length > part
+      ) {
+        return { waiting: part };
+      }
+      // Another file's first part takes the place of these.
+      if (waiting?.id !== save.saveId || waiting.chunks.length !== part) {
+        throw new Stop(changedSince("campChangedSince", {}));
+      }
+      if (part < of - 1) {
+        const text = JSON.stringify(save);
+        const chunks = Math.ceil(text.length / CHUNK_CHARS);
+        for (let n = 0; n < chunks; n++) {
+          kv.put(
+            `${OPENING}:${String(part)}:${String(n)}`,
+            text.slice(n * CHUNK_CHARS, (n + 1) * CHUNK_CHARS)
+          );
+        }
+        kv.put(OPENING, {
+          id: save.saveId,
+          chunks: [...waiting.chunks, chunks]
+        });
+        return { waiting: part };
+      }
+      for (const table of ["keptSeason", "keptWeek", "keptRow"]) {
+        sql.exec(`DELETE FROM "${table}"`);
+      }
+      const revision = Math.max(head.revision + 1, Date.now());
+      const by = [person.email, new Date().toISOString()] as const;
+      let place = 1;
+      const next = (): number => place++;
+      let words: string | null = null;
+      // One part in memory at a time.
+      for (let n = 0; n <= waiting.chunks.length; n++) {
+        const one = n < waiting.chunks.length ? this.#part(waiting, n) : save;
+        if (one.camp !== null) {
+          words = this.#saveCamp(one.camp, next, by);
+        }
+        this.#saveRows(one.rows, next, by);
+      }
+      if (words === null) {
+        // A camp with rows and no record of itself would be taken for a lost one.
+        throw new Stop(refused("requestMissing", { field: "camp" }));
+      }
+      this.#saveHead(
+        revision,
+        place,
+        words,
+        [{ id: save.saveId, print, revision }],
+        by
+      );
+      markReplaced(this.#storage);
+      this.#dropParts(waiting);
+      return { revision };
+    });
+  }
+
+  /** One that waited, as it was read when it came. */
+  #part({ chunks }: Opening, n: number): CampSave {
+    let text = "";
+    for (let c = 0; c < (chunks[n] ?? 0); c++) {
+      text += String(
+        this.#storage.kv.get(`${OPENING}:${String(n)}:${String(c)}`)
+      );
+    }
+    return JSON.parse(text) as CampSave;
+  }
+
+  #dropParts(opening: Opening | undefined): void {
+    opening?.chunks.forEach((chunks, n) => {
+      for (let c = 0; c < chunks; c++) {
+        this.#storage.kv.delete(`${OPENING}:${String(n)}:${String(c)}`);
+      }
+    });
+    this.#storage.kv.delete(OPENING);
+  }
+
+  #saveHead(
+    revision: number,
+    nextPlace: number,
+    words: string | null,
+    done: readonly Done[],
+    by: readonly [string, string]
+  ): void {
+    this.#storage.sql.exec(
+      `INSERT OR REPLACE INTO "keptCamp"
+         ("one", "revision", "nextPlace", "format", "words", "done", "savedBy", "savedAt")
+       VALUES (1, ?, ?, ?, ?, ?, ?, ?)`,
+      revision,
+      nextPlace,
+      KEPT_FORMAT,
+      words,
+      JSON.stringify(done),
+      ...by
+    );
   }
 
   /** In one transaction: a `Stop` or anything else thrown takes back all that was written. */
@@ -335,7 +496,7 @@ export class WholeCampRows {
         `SELECT "revision", "nextPlace", "format", "words", "done" FROM "keptCamp"`
       )
       .toArray();
-    if (head !== undefined && head.format !== KEPT_FORMAT) {
+    if (head !== undefined && isNewer(head.format)) {
       throw new Stop(NEWER);
     }
     return head ?? NEW_CAMP;
@@ -348,13 +509,14 @@ export class WholeCampRows {
           `SELECT "kept" FROM "${table}" ORDER BY "place"`
         )
         .toArray()
-        .map(({ kept }) => JSON.parse(kept) as T);
+        .map(({ kept }) => formed(kept) as T);
+    const { format = 1, ...said } = formed(words) as { format?: number } & Pick<
+      NonNullable<WholeCamp["camp"]>,
+      "campWords" | "saves"
+    >;
     return {
-      format: KEPT_FORMAT,
-      ...(JSON.parse(words) as Pick<
-        NonNullable<WholeCamp["camp"]>,
-        "campWords" | "saves"
-      >),
+      format,
+      ...said,
       seasons: inOrder("keptSeason"),
       schedules: inOrder("keptWeek")
     };
@@ -410,7 +572,7 @@ export class WholeCampRows {
            "savedBy" = excluded."savedBy", "savedAt" = excluded."savedAt"`,
         season.setup.season.id,
         next(),
-        JSON.stringify(season),
+        noted(season),
         ...by
       );
     }
@@ -425,11 +587,11 @@ export class WholeCampRows {
         week.program,
         week.week,
         next(),
-        JSON.stringify(week),
+        noted(week),
         ...by
       );
     }
-    return JSON.stringify(words);
+    return noted(words);
   }
 
   #saveRows(

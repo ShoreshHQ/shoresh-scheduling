@@ -93,7 +93,13 @@ export function whole(least: number, most: number): Shape<number> {
 export const yes: Shape<boolean> = (value, at) =>
   typeof value === "boolean" ? value : wrong(at);
 
+/** Every word some field must be one of: the kept samples hold each (cloudflare/test/safe-updates.test.ts). */
+export const LISTED = new Set<string>();
+
 export function oneOf<const T extends string>(...words: T[]): Shape<T> {
+  for (const word of words) {
+    LISTED.add(word);
+  }
   return (value, at) => words.find((word) => word === value) ?? wrong(at);
 }
 

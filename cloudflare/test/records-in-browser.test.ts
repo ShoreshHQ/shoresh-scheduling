@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { campInThisBrowser } from "../../screens/records/camp-in-browser.ts";
+import { refused } from "../../screens/records/failure.ts";
 import {
   recordsInThisBrowser,
   type AskCore,
@@ -40,6 +41,7 @@ import {
   byHandCases,
   shorterBuildCases
 } from "../../screens/records/test/by-hand-cases.ts";
+import { CoreNotStarted } from "../../screens/week/open-week.ts";
 import { trialCamps } from "../build/trial-camps.ts";
 import {
   campOfSize,
@@ -1027,6 +1029,18 @@ describe("what is locked, which the core says", () => {
     isThere = true;
     const saved = await camp.records.save(change);
     assert.ok("answer" in saved, JSON.stringify(saved));
+  });
+
+  it("a core that says why it didn't start is the save's answer", async () => {
+    const { failure } = refused("appUpdated");
+    let isThere = true;
+    const { camp } = made(tab(), (request) =>
+      isThere ? inNode(request) : Promise.reject(new CoreNotStarted(failure))
+    );
+    await camp.records.save(camp.built(await open(camp), 1));
+    const week = await open(camp);
+    isThere = false;
+    assert.deepEqual(await camp.records.save(camp.built(week, 2)), { failure });
   });
 });
 

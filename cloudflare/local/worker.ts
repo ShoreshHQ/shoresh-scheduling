@@ -87,7 +87,16 @@ class LocalCamp extends Camp {
     }
   }
 
-  override async saveWhole(sent: Uint8Array, person: Person): Promise<string> {
+  override saveWhole(sent: Uint8Array, person: Person): Promise<string> {
+    return this.#takenBack(() => super.saveWhole(sent, person));
+  }
+
+  override openWhole(sent: Uint8Array, person: Person): Promise<string> {
+    return this.#takenBack(() => super.openWhole(sent, person));
+  }
+
+  /** Does `work` with its rows refused as past the day once written, when the camp is to fail so. */
+  async #takenBack(work: () => Promise<string>): Promise<string> {
     const { storage } = this.ctx;
     const real = storage.transactionSync.bind(storage);
     if (fails(storage, "rows-written")) {
@@ -99,7 +108,7 @@ class LocalCamp extends Camp {
         });
     }
     try {
-      return await super.saveWhole(sent, person);
+      return await work();
     } finally {
       storage.transactionSync = real;
     }
@@ -220,6 +229,7 @@ class LocalCamp extends Camp {
           return cursor;
         }
       },
+      kv: storage.kv,
       transactionSync: <T>(work: () => T) => storage.transactionSync(work)
     } as unknown as DurableObjectStorage;
     const asked: unknown = JSON.parse(request);
@@ -340,7 +350,12 @@ function onlyThe(
     if (cut === "day-limit") {
       const spent = (): Promise<never> =>
         Promise.reject(new Error(PAST_THE_DAY));
-      return { readWhole: spent, saveWhole: spent, people: spent };
+      return {
+        readWhole: spent,
+        saveWhole: spent,
+        openWhole: spent,
+        people: spent
+      };
     }
     const camp = made();
     const lost = (): Promise<never> =>
@@ -349,6 +364,8 @@ function onlyThe(
       readWhole: (request: string) => camp.readWhole(request),
       saveWhole: (sent: Uint8Array, person: Person) =>
         camp.saveWhole(sent, person),
+      openWhole: (sent: Uint8Array, person: Person) =>
+        camp.openWhole(sent, person),
       findPoint: (to: GoingTo) => camp.findPoint(to),
       goBackTo: async (bookmark: string, id: string) => {
         if (cut === null) {

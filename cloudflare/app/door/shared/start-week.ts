@@ -17,6 +17,7 @@ import {
 import { startWeek } from "../../../../screens/records/start.ts";
 import { groupsAway } from "../../../../screens/setup/week-exceptions.ts";
 import { sayDay } from "../../../../screens/setup/day-words.ts";
+import { CoreNotStarted } from "../../../../screens/week/open-week.ts";
 import { refusalFromServer, thrown } from "./errors.ts";
 import { setupWordsOf } from "./words.ts";
 
@@ -69,8 +70,11 @@ export async function askedOf(
   let reply: Answer<unknown>;
   try {
     reply = JSON.parse(await askCore(JSON.stringify(request))) as typeof reply;
-  } catch {
-    throw thrown({ kind: "noAnswer" });
+  } catch (error) {
+    // A core that didn't start says why: a sign-in that ended, or an update.
+    throw thrown(
+      error instanceof CoreNotStarted ? error.failure : { kind: "noAnswer" }
+    );
   }
   if ("failure" in reply) {
     throw thrown(reply.failure);

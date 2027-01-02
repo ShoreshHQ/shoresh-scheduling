@@ -109,6 +109,8 @@ be held to. Versions and hand edits each had one. Say it in the PR, with who els
 - **Keep rows of your family's own** with `camp.keep`, all or none, and read them back with `camp.kept`. Each kind
   is a line in `door/shared/kept-kinds.ts` with its shape, and a row that isn't of it is refused as it is kept, so say in
   today's words first what a person can get wrong (a note too long).
+- **Changing the shape of anything kept** takes a step in `door/kept-steps.ts` (`test/safe-updates.test.ts` fails
+  without one; that file says how).
 - **What starts out in a camp** is in its file, `{camp, rows}`: the medium camp's campers and their choices are
   rows there (`camps/made-up.ts`), beneath whatever the tab has kept since.
 - **What goes with what:** a row that is nothing without another (a camper's choices without the camper) says so in

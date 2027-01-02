@@ -36,7 +36,7 @@ the protocol says it is Full.
 | Extra                                      | Status                                        |
 | ------------------------------------------ | --------------------------------------------- |
 | AI connector reaching Cloudflare           | Not built yet                                 |
-| Saving and opening a camp file             | Not built yet                                 |
+| Saving and opening a camp file (admins)    | Built                                         |
 | Outside systems sending or reading records | Not built yet, and not in the conversion plan |
 
 Sources: the wiki page "one core, a part for each place" (`projects/`, core-and-parts plan) ("The shape", step 6);

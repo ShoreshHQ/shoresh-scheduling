@@ -4,7 +4,11 @@
  */
 import { DurableObject } from "cloudflare:workers";
 import { refused, type Answer } from "../../../screens/records/failure.ts";
-import { campSave, campToRead } from "../../../screens/records/kept-camp.ts";
+import {
+  campOpen,
+  campSave,
+  campToRead
+} from "../../../screens/records/kept-camp.ts";
 import { readAs, type Shape } from "../../../screens/records/shape.ts";
 import { printOf } from "../../../screens/records/setup-store.ts";
 import {
@@ -107,8 +111,25 @@ export class Camp extends DurableObject {
     );
   }
 
+  /** One part of a camp file being opened, as a save is sent (kept-camp.ts, `open`). */
+  async openWhole(sent: Uint8Array, person: Person): Promise<string> {
+    return this.#written(sent, campOpen, (whole, part, print) =>
+      whole.open(part, print, person)
+    );
+  }
+
   /** As bytes, packed or not (sent.ts): a call takes 32 MiB of them, and a text with one Hebrew letter would be twice its size. */
   async saveWhole(sent: Uint8Array, person: Person): Promise<string> {
+    return this.#written(sent, campSave, (whole, save, print) =>
+      whole.save(save, print, person)
+    );
+  }
+
+  async #written<T>(
+    sent: Uint8Array,
+    shape: Shape<T>,
+    work: (whole: WholeCampRows, asked: T, print: string) => Answer<object>
+  ): Promise<string> {
     let request: string | null;
     try {
       request = await textSent(sent);
@@ -121,8 +142,8 @@ export class Camp extends DurableObject {
     // Worked out first: nothing else runs between the look and the reply.
     const print = await printOf(request);
     return this.#kept((kept) =>
-      this.#reply(kept, request, campSave, (whole, save) =>
-        whole.save(save, print, person)
+      this.#reply(kept, request, shape, (whole, asked) =>
+        work(whole, asked, print)
       )
     );
   }

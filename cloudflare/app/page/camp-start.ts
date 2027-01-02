@@ -3,6 +3,7 @@
  * (door/web-shelf.ts). No day limit, and nothing here ever takes it away.
  */
 import { openWebShelf } from "../door/web-shelf.ts";
+import { campFileInSettings } from "./camp-file.ts";
 import { openApp } from "./open-app.ts";
 import { came, heard, named } from "./opening-words.ts";
 import { peopleInSettings } from "./people.ts";
@@ -25,4 +26,5 @@ const shelving = openWebShelf(".", undefined, askToSignIn, {
 void openApp({ kind: "own" }, shelving).then(() => {
   peopleInSettings(document);
   signedInSettings(document);
+  campFileInSettings(document);
 });

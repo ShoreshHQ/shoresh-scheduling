@@ -9,6 +9,8 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Added
 
+- Online, on a camp's own site (which is not online yet), an admin can save the whole camp to a file
+  from Settings and put it back from one. The file holds campers' names (2027-01-02).
 - Online, a camp that is opening shows the page's outline and a bar that fills, and says when the
   connection is slow or Shoresh didn't open. Elective Seats and a slow save show the same way that
   something is on its way (2027-01-01).

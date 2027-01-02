@@ -5,7 +5,7 @@
  * stand-in answers it here and stops signing the page's requests.
  */
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -91,6 +91,20 @@ async function atSettings(page: Page): Promise<void> {
     await page.locator("c-roots").first().waitFor();
   }
   await menuGo(page, "learned");
+}
+
+/** Save Camp File pressed: the name the file came to this computer under, and what is in it. */
+async function savedFile(page: Page) {
+  const coming = page.waitForEvent("download");
+  await page.locator('[data-id="save-file"]').click();
+  const download = await coming;
+  return {
+    name: download.suggestedFilename(),
+    held: JSON.parse(readFileSync(await download.path(), "utf8")) as {
+      camp: { seasons: unknown[] };
+      rows: { kind: string; row: { name?: string } }[];
+    }
+  };
 }
 
 /** Every screen the menu has, each once. */
@@ -185,6 +199,85 @@ describe("signing out of a camp's own site, walked", () => {
       }
     ));
 
+  it("saves the whole camp to a file from Settings, for an admin and not a scheduler", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await atSettings(page);
+        const { name, held } = await savedFile(page);
+        assert.match(name, /^Maple Grove \d{4}-\d{2}-\d{2}\.camp$/);
+        assert.equal(held.camp.seasons.length, 1);
+        assert.equal(
+          held.rows.find(({ kind }) => kind === "campNamed")?.row.name,
+          "Maple Grove"
+        );
+        const card = page.locator('[data-id="camp-file"]');
+        await card.getByRole("status").getByText(name).waitFor();
+        await page
+          .locator('[data-id="people"] + [data-id="camp-file"]')
+          .waitFor();
+        await resize(page, NARROWEST);
+        await card.scrollIntoViewIfNeeded();
+        await picture(page, "own-site-camp-file-768");
+        assert.ok(
+          await card.evaluate((one) => one.scrollWidth <= one.clientWidth)
+        );
+        await resize(page, DESK);
+        // A download the browser refuses: the page is never told, so it claims nothing it can't know.
+        await page.reload();
+        await menuGo(page, "learned");
+        const browser = page.context().browser();
+        assert.ok(browser);
+        const chromeItself = await browser.newBrowserCDPSession();
+        await chromeItself.send("Browser.setDownloadBehavior", {
+          behavior: "deny"
+        });
+        await page.locator('[data-id="save-file"]').click();
+        const status = card.getByRole("status");
+        await status.getByText(/\.camp/).waitFor();
+        assert.doesNotMatch(await status.innerText(), /\bsaved\b/i);
+        await page.route("**/camp/read", (route) => route.abort());
+        await page.locator('[data-id="save-file"]').click();
+        await card.getByRole("alert").getByText(/./).waitFor();
+        assert.equal(await card.getByRole("status").innerText(), "");
+        await page.unroute("**/camp/read");
+        let files = 0;
+        page.on("download", () => (files += 1));
+        const alert = card.getByRole("alert");
+        // Nobody can say who is signed in at the press: no file.
+        await page.route("**/me", (route) => route.fulfill({ status: 503 }));
+        await page.locator('[data-id="save-file"]').click();
+        await alert.getByText(/who is signed in/).waitFor();
+        await page.unroute("**/me");
+        // A scheduler signs in, in another tab, with the admin's Settings still open: no file either.
+        await signedInAs(SCHEDULER)(page);
+        await page.locator('[data-id="save-file"]').click();
+        await alert.getByText(/Only an admin/).waitFor();
+        assert.equal(files, 0);
+        // And the card goes when Settings is next shown, and stays gone.
+        await menuGo(page, "programs");
+        await menuGo(page, "learned");
+        await card.waitFor({ state: "detached" });
+        // Time for it to be put back, which nothing announces.
+        await page.waitForTimeout(600);
+        assert.equal(await card.count(), 0);
+        await picture(page, "own-site-camp-file-scheduler-1280");
+      },
+      {
+        at,
+        // The browser's own lines: the request that was stopped, who is signed in not answered, and the
+        // People card the admin left behind, refused to the scheduler.
+        allowed: [/ERR_FAILED/, /503/, /403/],
+        start: async (page) => {
+          await localCamp(server, "camp").run({
+            query: `INSERT OR IGNORE INTO "person" ("email", "role") VALUES (?, ?)`,
+            values: [SCHEDULER, "scheduler"]
+          });
+          await signedInAs(OWNER)(page);
+        }
+      }
+    ));
+
   it("names nobody in Settings when it can't tell who is signed in now", () =>
     chrome.walked(
       DESK,
@@ -198,8 +291,8 @@ describe("signing out of a camp's own site, walked", () => {
         await who.waitFor({ state: "detached" });
         await signedIn(page).locator(signOut(page)).waitFor();
       },
-      // The browser's own line for the answer that didn't come.
-      { at, allowed: [/503/], start: signedInAs(OWNER) }
+      // The browser's own lines for the answers that didn't come: Sign Out's card and the camp file's.
+      { at, allowed: [/503/, /503/], start: signedInAs(OWNER) }
     ));
 
   it("offers Sign Out to someone signed in who isn't on the list", () =>

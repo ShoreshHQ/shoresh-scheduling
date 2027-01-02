@@ -449,12 +449,35 @@ describe("people and roles", () => {
 
   const everything = { seeCamp: true, changeCamp: true };
   const TABLE: [string, string, Record<string, boolean>][] = [
-    [OWNER, "admin", { ...everything, acceptTerms: true, choosePeople: true }],
-    [ADMIN, "admin", { ...everything, acceptTerms: true, choosePeople: true }],
+    [
+      OWNER,
+      "admin",
+      {
+        ...everything,
+        acceptTerms: true,
+        choosePeople: true,
+        useCampFile: true
+      }
+    ],
+    [
+      ADMIN,
+      "admin",
+      {
+        ...everything,
+        acceptTerms: true,
+        choosePeople: true,
+        useCampFile: true
+      }
+    ],
     [
       SCHEDULER,
       "scheduler",
-      { ...everything, acceptTerms: false, choosePeople: false }
+      {
+        ...everything,
+        acceptTerms: false,
+        choosePeople: false,
+        useCampFile: false
+      }
     ]
   ];
   for (const [email, role, may] of TABLE) {

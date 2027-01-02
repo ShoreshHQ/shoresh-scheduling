@@ -22,8 +22,11 @@ import {
   type Shape
 } from "./shape.ts";
 
-/** The form a family's row and the camp's own part are written in; a newer one is never guessed at. */
-export const KEPT_FORMAT = 1;
+/**
+ * The form everything kept is written in: a family's row, a season, a week and the camp's words. A newer
+ * one is never guessed at. It goes up with each step (cloudflare/app/door/kept-steps.ts).
+ */
+export const KEPT_FORMAT = 1 as number;
 
 /** Every kind of row a family keeps: the list of cloudflare/app/door/shared/kept-kinds.ts (a test compares). */
 export const KEPT_KINDS = [
@@ -208,6 +211,19 @@ export const campSave = record({
 });
 export type CampSave = Of<typeof campSave>;
 
+/**
+ * One part of a camp file being opened, which replaces all the camp keeps. A camp of several summers is
+ * more than one request may be, so it is sent as `of` parts, each the shape of a save and all with the
+ * same `from` and `saveId`. Nothing changes until the last, and then all of it does.
+ */
+export const campOpen = record({
+  /** From 0. */
+  part: whole(0, 999),
+  of: whole(1, 1000),
+  save: campSave
+});
+export type CampOpen = Of<typeof campOpen>;
+
 export interface WholeCamp {
   readonly revision: number;
   /**
@@ -217,7 +233,8 @@ export interface WholeCamp {
   readonly putBack?: string;
   /** Null until anything of the camp itself was saved. */
   readonly camp: {
-    readonly format: typeof KEPT_FORMAT;
+    /** The form of the words; a season or a week says its own, when it isn't 1. */
+    readonly format: number;
     readonly campWords: Of<(typeof words)["campWords"]>;
     readonly saves: Of<(typeof words)["saves"]>;
     readonly seasons: readonly KeptCampSeason[];
