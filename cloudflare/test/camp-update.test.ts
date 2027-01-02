@@ -400,10 +400,14 @@ describe("two camp files, before an update and after", () => {
       out,
       /^NOT THE SAME: 1 record changed, 1 only in the first, 1 only in the second/m
     );
-    assert.doesNotMatch(out, /Child|Made-up/);
+    assert.doesNotMatch(out, /Child|Made-up|order/);
 
-    const turned = withRows("turned.camp", (rows) => rows.toReversed());
-    assert.equal(compare(copy, turned).code, 1);
+    const turned = compare(
+      copy,
+      withRows("turned.camp", (rows) => rows.toReversed())
+    );
+    assert.equal(turned.code, 1);
+    assert.match(turned.out, /order/);
     assert.equal(compare(copy, saved("cut.camp", "{")).code, 1);
   });
 

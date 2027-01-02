@@ -111,12 +111,20 @@ export function compare(before, after) {
   );
   const shared = [...first.keys()].filter((key) => second.has(key));
   const changed = shared.filter((key) => first.get(key) !== second.get(key));
+  const counts = [
+    changed.length,
+    first.size - shared.length,
+    second.size - shared.length
+  ];
+  const isOrder = counts.every((n) => n === 0) && camp === "the same";
   const doubled = twice
     ? ` ${counted(twice, "record is", "records are")} held twice.`
-    : " With nothing counted, the order differs.";
+    : isOrder
+      ? " Only their order differs."
+      : "";
   return {
     same: false,
-    said: `NOT THE SAME: ${counted(changed.length, "record")} changed, ${first.size - shared.length} only in the first, ${second.size - shared.length} only in the second; seasons and schedules are ${camp}.${doubled}`
+    said: `NOT THE SAME: ${counted(counts[0], "record")} changed, ${counts[1]} only in the first, ${counts[2]} only in the second; seasons and schedules are ${camp}.${doubled}`
   };
 }
 
