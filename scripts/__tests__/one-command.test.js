@@ -98,15 +98,17 @@ it("preview check looks at the site", () => {
 /** What `schedule <words>` starts, with nothing really run. */
 function started(words, { built = 0 } = {}) {
   const ran = [];
+  let err = "";
   const status = run(["schedule", ...words], {
     root: made,
+    err: { write: (text) => (err += text) },
     actions: () => CAPABILITIES,
     spawn: (program, args, how) => {
       ran.push({ args, how });
       return { status: ran.length === 1 ? built : 3 };
     }
   });
-  return { ran, status };
+  return { ran, status, err };
 }
 
 it("schedule builds the connector's copy, then runs that and ends as it does", () => {
@@ -126,9 +128,11 @@ it("schedule builds the connector's copy, then runs that and ends as it does", (
 it.each(["read_group_schedule", "publish_week"])(
   "%s runs nothing where the build fails",
   (action) => {
-    const { ran, status } = started([action], { built: 1 });
+    const { ran, status, err } = started([action], { built: 1 });
     expect(ran).toHaveLength(1);
     expect(status).toBe(1);
+    // Said, not silent.
+    expect(err).not.toBe("");
   }
 );
 
@@ -267,18 +271,31 @@ it("every action the connector registers is a schedule command, with its help", 
   }
 });
 
+it("help says which inputs are typed as text", () => {
+  expect(said("help", "schedule", "publish_week").out).toContain(
+    "--week <text> (needed)"
+  );
+});
+
 it("before any action, says the rules the connector sends every AI", () => {
   expect(goldenRules()).toBeTruthy();
   for (const argv of [["schedule"], ["help", "schedule", "publish_week"]])
     expect(said(...argv).out).toContain(goldenRules());
 });
 
-it("a script stopped by a signal is not a success", () => {
-  const status = run(["health"], {
+it.each([
+  ["health", ["health"]],
+  ["the connector's build", ["schedule", "list_seasons"]]
+])("%s stopped by a signal ends the command the same way", (_, argv) => {
+  const stopped = [];
+  const status = run(argv, {
     root: made,
+    actions: () => CAPABILITIES,
+    err: { write: () => {} },
     spawn: () => ({ status: null, signal: "SIGKILL" }),
-    stop: () => {}
+    stop: (signal) => stopped.push(signal)
   });
+  expect(stopped[0]).toBe("SIGKILL");
   expect(status).not.toBe(0);
 });
 
@@ -345,6 +362,9 @@ it("schedule alone lists every action once, under a heading", () => {
 it.each([
   [["instal"], "install"],
   [["helth"], "health"],
+  // Letters too many are counted one each.
+  [["mendme"], "mend."],
+  [["help", "schedule", "publish_weeks"], "publish_week."],
   [["help", "updat"], "update"],
   [["dev", "engine-prof"], "engine-proof"],
   [["schedule", "publish_weeks"], "publish_week"]
