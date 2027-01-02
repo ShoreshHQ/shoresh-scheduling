@@ -25,7 +25,7 @@ platform-custom-field-generate, platform-permission-set-generate, platform-docs-
 experience-lwc-generate, experience-lwc-security-validate, experience-accessibility-validate,
 experience-lwc-base-components-integrate, design-systems-slds-apply, dx-code-analyzer-run.
 
-Review-only (descriptions shortened so they don't load on every LWC edit; preloaded by
+Review-only (descriptions shortened so they don't load on every LWC edit; read by
 `.claude/agents/salesforce-reviewer.md`): experience-lwc-security-validate,
 experience-accessibility-validate, dx-code-analyzer-run. experience-lds-best-practices-apply's
 description is shortened the same way.

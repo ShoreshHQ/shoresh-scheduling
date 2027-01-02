@@ -210,10 +210,9 @@ it("help says there is no Undo wherever an action's words promise one", () => {
   for (const name of promising)
     expect(said("help", "schedule", name).out).toContain(noUndo);
   expect(said("help", "schedule", "undo_last_change").out).toContain(instead);
-  // Restoring a version doesn't take back a learned answer.
-  expect(said("help", "schedule", "undo_learned_answer").out).not.toContain(
-    instead
-  );
+  // Restoring a version takes back neither a learned answer nor a special day's own schedule.
+  for (const name of ["undo_learned_answer", "change_special_schedule_cell"])
+    expect(said("help", "schedule", name).out).not.toContain(instead);
   expect(said("help", "schedule", "publish_week").out).not.toContain(noUndo);
 });
 

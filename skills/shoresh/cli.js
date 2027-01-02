@@ -15,7 +15,6 @@ const SCRIPTS = {
   remove: `${CAMP}/take-down.sh`,
   preview: "skills/put-trial-online/deploy-preview.sh",
   previewCheck: "skills/put-trial-online/check-live.sh",
-  schedule: "connect/cli.js",
   build: "scripts/build-connect.js"
 };
 // The connector's built copy. Only it builds weeks and makes or imports files: connect/ run as it
@@ -101,9 +100,11 @@ function noUndo(root, { name, description }) {
   const { NO_UNDO_HERE } = require(path.join(root, "connect/cli"));
   const [why, restore] = NO_UNDO_HERE.split(" Nothing was changed. ");
   const about = `${name} ${description}`;
-  // A version restores a week, never what Shoresh has learned.
-  if (about.includes(UNDOES[0])) return `${why} ${restore}`;
-  return about.includes(UNDOES[1]) ? why : "";
+  if (!UNDOES.some((undo) => about.includes(undo))) return "";
+  // A version restores a week: never a special day's own schedule, nor what Shoresh has learned.
+  const ofAWeek =
+    about.includes(UNDOES[0]) && !name.includes("special_schedule");
+  return ofAWeek ? `${why} ${restore}` : why;
 }
 
 function actionList(root, actions) {

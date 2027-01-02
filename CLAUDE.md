@@ -39,8 +39,8 @@ decisions live in the wiki (`~/Dev/wiki`: `projects/shoresh-scheduling-sf.md`, i
   this file and `.claude/rules/` beat the skill text. Never install sf-skills plugins. They are read
   as pages, not listed as skills (`.claude/rules/salesforce-pages.md` says which, when).
 - **One command, one skill** (`./shoresh`, `docs/adr/0037-one-command.md`): our building pages are
-  `./shoresh dev <name>`. Before changing a scheduling rule, read `./shoresh dev
-change-a-scheduling-rule`: nothing brings it up by itself.
+  `./shoresh dev <name>`. Before changing a scheduling rule, read
+  `./shoresh dev change-a-scheduling-rule`: nothing brings it up by itself.
 - **Apex and field-name lessons are in `.claude/rules/`** (`apex.md`, `names.md`); they load when
   matching files are touched. If they haven't loaded, read them before changing those files. Every
   reviewer reads them in full alongside the diff.
