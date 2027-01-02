@@ -300,5 +300,5 @@ look_at_account
 [ "$update" -eq 0 ] || check_after
 [ "$update" -eq 0 ] || say "Not checked: whether it opens for a signed-in person, and the camp's records. The person signs in and looks."
 [ "$update" -eq 0 ] || [ -z "$was" ] || say "To go back: check out commit $was and run this update again with the same camp file (update.md)."
-[ "$update" -eq 0 ] || { say "DONE: uploaded. Next: the person signs in with the address the camp uses now, reloads and sees their camp (update.md, step 5), now: if it won't open, see 'A camp that won't open' there. The one recorded is https://${address:-(none)}."; exit 0; }
+[ "$update" -eq 0 ] || { say "DONE: uploaded. Next: the person signs in with the address the camp uses now, reloads and sees their camp (update.md, step 5), right away (if it won't open: 'A camp that won't open' there); the one recorded is https://${address:-(none)}."; exit 0; }
 say "DONE: uploaded to https://$address. Next: run 'sh $here/check-camp.sh $address $commit' (SKILL.md, step 5)."
