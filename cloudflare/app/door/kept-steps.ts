@@ -6,6 +6,8 @@
  * records kept before can't be read as they are. So: add a step below, raise `KEPT_FORMAT`
  * (screens/records/kept-camp.ts) to match, and keep a sample of the new form in test/kept-samples/.
  * test/safe-updates.test.ts fails until all three are there. A step is never changed once released.
+ * No shape looks inside an import's kept files (`importFiles.text`, the screen's readings as JSON): a
+ * change to how they are written needs a step too.
  */
 import type { KeptKind } from "./shared/kept-kinds.ts";
 import { NewerCamp } from "./shared/shelf.ts";

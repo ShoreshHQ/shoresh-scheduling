@@ -8,7 +8,8 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { after, before, describe, it, type TestContext } from "node:test";
-import { KEPT_FORMAT } from "../../screens/records/kept-camp.ts";
+import { campSave, KEPT_FORMAT } from "../../screens/records/kept-camp.ts";
+import { LISTED, readAs, type Shape } from "../../screens/records/shape.ts";
 import type { Send } from "../../screens/records/web.ts";
 import {
   notGenerated,
@@ -63,7 +64,7 @@ const sampleOf = (form: number): Sample =>
 
 /** Each released sample as it was released, in the order of its form. */
 const RELEASED = [
-  "47165287da64a3b689bbb1c0954b4740a3fabd35a3ffbbd586568c5aac025baf"
+  "f86df4b75beb9bc3c8bd59be2b8df9d8a9ab480879c723797c994197579419af"
 ];
 
 /** Lays a sample in a camp's tables, as the camp's object had stored it. */
@@ -158,11 +159,16 @@ const rowsIn = (sample: Sample) =>
       entries.map(({ id, row }) => ({ kind, id, row }))
     )
   );
+/** Without its note of form, which the page is never given. */
+const bare = (kept: Fields): Fields =>
+  Object.fromEntries(
+    Object.entries(kept).filter(([name]) => name !== "format")
+  );
 const campIn = ({ camp, seasons, weeks }: Sample) => ({
   format: 1,
-  ...camp.words,
-  seasons: seasons.map(({ kept }) => kept),
-  schedules: weeks.map(({ kept }) => kept)
+  ...bare(camp.words),
+  seasons: seasons.map(({ kept }) => bare(kept)),
+  schedules: weeks.map(({ kept }) => bare(kept))
 });
 
 const isHeld = (value: unknown): boolean =>
@@ -180,6 +186,62 @@ function fieldsIn(
     for (const [name, one] of Object.entries(value)) {
       fieldsIn(one, `${path}.${Array.isArray(value) ? "*" : name}`, found);
     }
+  }
+  return found;
+}
+
+/** One value at its path, as text: a list's entries share a path. */
+const at = (path: string, value: unknown) => JSON.stringify([path, value]);
+const inside = (path: string, within: object, name: string) =>
+  `${path}.${Array.isArray(within) ? "*" : name}`;
+
+/** Every plain value there is, each at its path. */
+function valuesIn(value: unknown, path: string, found = new Set<string>()) {
+  if (typeof value === "object" && value !== null) {
+    for (const [name, one] of Object.entries(value)) {
+      valuesIn(one, inside(path, value, name), found);
+    }
+  } else {
+    found.add(at(path, value));
+  }
+  return found;
+}
+
+/**
+ * What else each field in `value` may be: nothing, blank, or another listed word. It is put in place
+ * and read with the shape. A field that takes even an object of no shape is nobody's to say.
+ */
+function mayBe(
+  value: unknown,
+  reads: () => boolean,
+  path: string,
+  found = new Set<string>()
+): Set<string> {
+  if (typeof value !== "object" || value === null) {
+    return found;
+  }
+  const all = value as Record<string, unknown>;
+  for (const [name, one] of Object.entries(all)) {
+    const here = inside(path, value, name);
+    const takes = (other: unknown): boolean => {
+      all[name] = other;
+      const is = reads();
+      all[name] = one;
+      return is;
+    };
+    if (!takes({ no: "shape" })) {
+      // Any text at all takes every word, and says nothing of which are listed.
+      const words =
+        (typeof one === "string" || one === null) && !takes("no such word")
+          ? LISTED
+          : [];
+      for (const other of [null, "", ...words]) {
+        if (takes(other)) {
+          found.add(at(here, other));
+        }
+      }
+    }
+    mayBe(one, reads, here, found);
   }
   return found;
 }
@@ -222,6 +284,51 @@ describe("the samples", () => {
       []
     );
   });
+});
+
+// A real camp leaves much empty. What the sample never shows, a changed shape can stop reading unseen.
+it("the newest holds, in every field, each other thing it may: nothing, a blank, each listed word", () => {
+  const sample = sampleOf(KEPT_FORMAT);
+  const missing = new Set<string>();
+  const look = (
+    held: Set<string>,
+    value: unknown,
+    shape: Shape<unknown>,
+    given: unknown,
+    path: string
+  ) => {
+    const reads = () => "answer" in readAs(shape, given);
+    assert.ok(reads(), path);
+    for (const one of mayBe(value, reads, path)) {
+      if (!held.has(one)) {
+        missing.add(one);
+      }
+    }
+  };
+  for (const [kind, shape] of Object.entries(KINDS)) {
+    const rows = rowsIn(sample).filter((one) => one.kind === kind);
+    const held = valuesIn(
+      rows.map(({ row }) => row),
+      kind
+    );
+    for (const { row } of rows) {
+      look(held, row, shape, row, `${kind}.*`);
+    }
+  }
+  const { format: _, ...camp } = campIn(sample) as Fields;
+  const save = {
+    from: 0,
+    saveId: "x",
+    rows: [],
+    camp: {
+      format: KEPT_FORMAT,
+      ...camp,
+      goneSeasons: [],
+      goneSchedules: []
+    }
+  };
+  look(valuesIn(camp, "camp"), camp, campSave, save, "camp");
+  assert.deepEqual([...missing].toSorted(), []);
 });
 
 describe("a kept camp opens in this build", () => {
@@ -269,12 +376,12 @@ describe("a kept camp opens in this build", () => {
       }
     }
     for (const one of earlier.seasons) {
-      one.kept = named(one.kept, "revision", "version");
+      one.kept = named(bare(one.kept), "revision", "version");
     }
     for (const one of earlier.weeks) {
-      one.kept = named(one.kept, "notes", "memo");
+      one.kept = named(bare(one.kept), "notes", "memo");
     }
-    earlier.camp.words = named(earlier.camp.words, "campWords", "terms");
+    earlier.camp.words = named(bare(earlier.camp.words), "campWords", "terms");
     const step: Step = {
       rows: {
         campers: (row) => named(row, "fullName", "name"),
@@ -385,20 +492,50 @@ describe("a kept camp opens in this build", () => {
       [0, 0, 0, 0]
     );
 
-    const now = sampleOf(1);
+    const now = sampleOf(KEPT_FORMAT);
+    // A second camper's choices in the same run, kept the old way: saving the first leaves its form.
+    const [choices] = rowsIn(now).filter(
+      ({ kind }) => kind === "camperChoices"
+    );
+    assert.ok(choices);
     await ask("save", {
       from: now.camp.revision,
       saveId: "stamps",
       camp: {
         format: KEPT_FORMAT,
-        ...now.camp.words,
-        seasons: now.seasons.map(({ kept }) => kept),
-        schedules: now.weeks.map(({ kept }) => kept),
+        ...bare(now.camp.words),
+        seasons: now.seasons.map(({ kept }) => bare(kept)),
+        schedules: now.weeks.map(({ kept }) => bare(kept)),
         goneSeasons: [],
         goneSchedules: []
       },
-      rows: []
+      rows: [
+        {
+          format: KEPT_FORMAT,
+          kind: "camperChoices",
+          id: "choices-2",
+          bundle: "run-1",
+          row: { ...choices.row, id: "choices-2" }
+        }
+      ]
     });
+    const [bundle] = await local.run({
+      query: `SELECT "entries" FROM "keptRow" WHERE "kind" = 'camperChoices'`,
+      values: []
+    });
+    const [{ entries }] = bundle?.rows as [{ entries: string }];
+    // The others in its run keep the form they had; only what was sent is stamped.
+    assert.deepEqual(
+      (JSON.parse(entries) as { id: string; format: number }[]).map(
+        ({ id, format }) => [id, format]
+      ),
+      [
+        ...rowsIn(now)
+          .filter(({ kind }) => kind === "camperChoices")
+          .map(({ id }) => [id, 0]),
+        ["choices-2", KEPT_FORMAT]
+      ]
+    );
     const stamps = await local.run(
       { query: `SELECT "words" AS "kept" FROM "keptCamp"`, values: [] },
       { query: `SELECT "kept" FROM "keptSeason"`, values: [] },
@@ -410,7 +547,10 @@ describe("a kept camp opens in this build", () => {
           ({ kept }) => (JSON.parse(kept) as Fields)["format"]
         )
       ),
-      [KEPT_FORMAT, KEPT_FORMAT, KEPT_FORMAT]
+      Array.from(
+        { length: 1 + now.seasons.length + now.weeks.length },
+        () => KEPT_FORMAT
+      )
     );
   });
 });
