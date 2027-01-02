@@ -1,6 +1,7 @@
 /** The core as the open week wants it (screens/week/open-week.ts), in a background worker. */
-import type { Failure } from "../../screens/records/failure.ts";
+import { refused, type Failure } from "../../screens/records/failure.ts";
 import { whyNotSent } from "../../screens/records/not-sent.ts";
+import { UPDATED } from "../../screens/week/failures.ts";
 import {
   CoreNotStarted,
   type CoreAtWork
@@ -45,6 +46,10 @@ async function file(address: string): Promise<Response> {
   }).catch(() => {
     throw new CoreNotStarted(noAnswer);
   });
+  // This page's own file, named for its build: gone only once an update has taken that build away.
+  if (reply.status === 404) {
+    throw new CoreNotStarted(refused("appUpdated", { words: UPDATED }).failure);
+  }
   if (!reply.ok) {
     throw new CoreNotStarted(await whyNotSent(reply));
   }

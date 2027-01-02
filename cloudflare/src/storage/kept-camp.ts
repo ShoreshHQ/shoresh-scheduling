@@ -85,11 +85,31 @@ class Stop extends Error {
   }
 }
 
+/** Kept in a later form than this one writes, or in none that can be told. */
+const isNewer = (format: unknown): boolean =>
+  !(typeof format === "number" && format <= KEPT_FORMAT);
+
+/**
+ * A season, a week or the words as stored, with the form it was kept in, said only when it isn't the
+ * first: one stored before forms were noted is of the first. An earlier one is the page's to bring up.
+ */
+function formed(text: string): object {
+  const { format = 1, ...kept } = JSON.parse(text) as { format?: number };
+  if (isNewer(format)) {
+    throw new Stop(NEWER);
+  }
+  return format === 1 ? kept : { ...kept, format };
+}
+
+/** As it is stored, its form noted. */
+const noted = (one: object): string =>
+  JSON.stringify({ ...one, format: KEPT_FORMAT });
+
 function entriesOf(kind: string, text: string): Entry[] {
   const entries = JSON.parse(text) as Entry[];
   if (
     !(KEPT_KINDS as readonly string[]).includes(kind) ||
-    entries.some(({ format }) => format !== KEPT_FORMAT)
+    entries.some(({ format }) => isNewer(format))
   ) {
     throw new Stop(NEWER);
   }
@@ -253,12 +273,13 @@ export class WholeCampRows {
         break;
       }
       has += entries.length;
-      for (const { place, id, row } of entriesOf(kind, entries)) {
+      for (const { place, format, id, row } of entriesOf(kind, entries)) {
         const known = kind as KeptCampRow["kind"];
         rows.push([
           place,
           {
-            format: KEPT_FORMAT,
+            // Its own, for the page to bring up.
+            format,
             kind: known,
             id,
             bundle: BUNDLED_KINDS.includes(known) ? name : null,
@@ -335,7 +356,7 @@ export class WholeCampRows {
         `SELECT "revision", "nextPlace", "format", "words", "done" FROM "keptCamp"`
       )
       .toArray();
-    if (head !== undefined && head.format !== KEPT_FORMAT) {
+    if (head !== undefined && isNewer(head.format)) {
       throw new Stop(NEWER);
     }
     return head ?? NEW_CAMP;
@@ -348,13 +369,14 @@ export class WholeCampRows {
           `SELECT "kept" FROM "${table}" ORDER BY "place"`
         )
         .toArray()
-        .map(({ kept }) => JSON.parse(kept) as T);
+        .map(({ kept }) => formed(kept) as T);
+    const { format = 1, ...said } = formed(words) as { format?: number } & Pick<
+      NonNullable<WholeCamp["camp"]>,
+      "campWords" | "saves"
+    >;
     return {
-      format: KEPT_FORMAT,
-      ...(JSON.parse(words) as Pick<
-        NonNullable<WholeCamp["camp"]>,
-        "campWords" | "saves"
-      >),
+      format,
+      ...said,
       seasons: inOrder("keptSeason"),
       schedules: inOrder("keptWeek")
     };
@@ -410,7 +432,7 @@ export class WholeCampRows {
            "savedBy" = excluded."savedBy", "savedAt" = excluded."savedAt"`,
         season.setup.season.id,
         next(),
-        JSON.stringify(season),
+        noted(season),
         ...by
       );
     }
@@ -425,11 +447,11 @@ export class WholeCampRows {
         week.program,
         week.week,
         next(),
-        JSON.stringify(week),
+        noted(week),
         ...by
       );
     }
-    return JSON.stringify(words);
+    return noted(words);
   }
 
   #saveRows(
