@@ -34,9 +34,9 @@ it: no real campers, families or staff.
 
 ## Install
 
-1. **The code and the tools**, on macOS or Linux: git, Node 22.19 or newer, Rust through `rustup` (it
-   reads `core/rust-toolchain.toml`), `curl` and `dig`. Say which are missing, and ask before
-   installing anything. Use the copy of the code the camp was given, as a git copy:
+1. **The code and the tools**, on macOS or Linux: git, `bash`, `ps`, Node 22.19 or newer, Rust
+   through `rustup` (it reads `core/rust-toolchain.toml`), `curl` and `dig`. Say which are missing, and
+   ask before installing anything. Use the copy of the code the camp was given, as a git copy:
 
        git clone https://github.com/ShoreshHQ/shoresh-scheduling.git && cd shoresh-scheduling
        npm ci && (cd cloudflare && npm ci)

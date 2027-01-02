@@ -1360,6 +1360,8 @@ describe("a camp that won't open", () => {
       "mend",
       saved("Camp 2020-07-01.camp", whole.replace("Other", "Another"))
     );
+    const { out } = run("deploy-camp.sh", "mend", saved("cut.camp", "{"));
+    assert.doesNotMatch(out, /opens Shoresh/);
     const fits = /doesn't fit what is here now/;
     let code = codeIn(run("deploy-camp.sh", "update", copy).out);
     stopped(fits, "mend", copy, "go", code);
@@ -1373,6 +1375,10 @@ describe("a camp that won't open", () => {
     installed({ SCHEDULER_COMMIT: HEAD() });
     checkout(first);
     stopped(/tables changed/, "mend", copy);
+    // Nor with a fix made on the code from before the change.
+    commit("fix.txt", "a fix on the old code");
+    stopped(/tables changed/, "mend", copy);
+    stopped(/tables changed/, "update", copy);
   });
 });
 

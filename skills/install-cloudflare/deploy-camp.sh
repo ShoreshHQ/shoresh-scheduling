@@ -40,6 +40,7 @@ if [ "${1-}" = update ] || [ "${1-}" = mend ]; then
   if [ "$1" = mend ]; then
     mend=1
     [ $# -ne 1 ] || stop "a mend needs a camp file, and none is named." "name the newest one the camp has (update.md, 'A camp that won't open')."
+    copy="name another camp file, the newest sound one the camp has (update.md, 'A camp that won't open')."
   fi
   [ $# -ne 1 ] || stop "an update needs a camp file saved today, and none is named." "$copy"
   file="$2"
@@ -85,8 +86,9 @@ check_copy() {
 check_copy_day() {
   [ "$update" -eq 1 ] || return 0
   older=0
-  if [ "$running" != "$commit" ] && git -C "$repo" merge-base --is-ancestor "$commit" "$running" 2>/dev/null; then
-    older=1
+  # Code without what runs now in its history: an earlier commit, or a fix made on one.
+  if git -C "$repo" cat-file -e "$running^{commit}" 2>/dev/null && ! git -C "$repo" merge-base --is-ancestor "$running" "$commit"; then
+    ! git -C "$repo" merge-base --is-ancestor "$commit" "$running" || older=1
     # A step over the camp's tables can't be gone back over: the code before refuses them.
     git -C "$repo" diff --quiet "$commit" "$running" -- cloudflare/src/storage/migrations.ts || stop "the camp's tables changed since this earlier version, which would refuse them." "go forward instead: run this from the newer version."
   fi
