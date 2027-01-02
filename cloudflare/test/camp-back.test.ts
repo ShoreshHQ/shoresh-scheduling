@@ -175,7 +175,7 @@ describe("the version from before, put back on request", () => {
       },
       now
     );
-    refuses(/isn't this Shoresh/);
+    refuses(/version before isn't this/);
   });
 
   it("takes no go-ahead once another version is live, or one made for an update", () => {
