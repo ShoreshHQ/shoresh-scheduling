@@ -1,9 +1,14 @@
 /**
- * Save Camp File on a camp's own site, on the Settings screen: the whole camp as one file, to this
- * computer (door/camp-file.ts). Everyone has it, for they can read all of the camp already. Its
- * sentence is the desktop app's (ADR 2026-10-13, whole-camp file).
+ * The camp file's card on a camp's own site, on the Settings screen, for an admin alone
+ * (src/access/roles.ts, `useCampFile`; Greg, 2027-01-02: "only admins can save it, names included").
  *
- * Open Camp File, for an admin: a file in place of all the camp keeps. The file is checked first. Over a
+ * For saving, the card is the whole rule: a scheduler's page already loads the whole camp to work with,
+ * so the server can't refuse that read without breaking scheduling.
+ *
+ * Save Camp File: the whole camp as one file, to this computer (door/camp-file.ts). Its sentence is the
+ * desktop app's (ADR 2026-10-13, whole-camp file), with the campers' names said too.
+ *
+ * Open Camp File: a file in place of all the camp keeps. The file is checked first. Over a
  * camp that has anything, it says what goes, and the camp as it is now is saved to this computer before
  * the button that replaces it is there to press. A browser never says whether a download arrived, so the
  * person is asked to look.
@@ -101,7 +106,7 @@ const whatGoes = (
   `Opening ${name} replaces everything in ${listed(now, "this camp")}. The file holds ${listed(file, "a camp with no name")}. Who can sign in stays as it is.`;
 
 /** Null when it can't be told now. */
-async function mayOpen(): Promise<boolean | null> {
+async function mayUse(): Promise<boolean | null> {
   try {
     const response = await fetch("me", {
       redirect: "manual",
@@ -111,9 +116,9 @@ async function mayOpen(): Promise<boolean | null> {
       return null;
     }
     const { answer } = (await response.json()) as {
-      answer: { may: { openCampFile: boolean } };
+      answer: { may: { useCampFile: boolean } };
     };
-    return answer.may.openCampFile;
+    return answer.may.useCampFile;
   } catch {
     return null;
   }
@@ -128,7 +133,8 @@ function fileCard(): HTMLElement {
   row.className = "people-said people-rows";
   const note = document.createElement("span");
   note.className = "people-who";
-  note.textContent = "This file isn't protected — keep it somewhere private.";
+  note.textContent =
+    "This file holds campers' names and isn't protected — keep it somewhere private.";
   const saving = button("Save Camp File", "slds-button_neutral");
   row.append(note, saving);
   const said = document.createElement("p");
@@ -137,9 +143,7 @@ function fileCard(): HTMLElement {
   const refused = document.createElement("p");
   refused.className = "people-refused";
   refused.setAttribute("role", "alert");
-  // An admin's alone, and there once the camp says they are one.
   const openRow = made("p", "", "people-said people-rows");
-  openRow.hidden = true;
   const opening = button("Open Camp File", "slds-button_neutral");
   const chosen = made("input");
   chosen.type = "file";
@@ -289,39 +293,52 @@ function fileCard(): HTMLElement {
     said.textContent = `Opened ${opened}.`;
     sessionStorage.removeItem(OPENED);
   }
-  // Asked when Settings is shown, until the camp answers, as the People card does. The server refuses
-  // anyone who may not, whoever signs in later in another tab.
-  let isAsking = false;
-  const shown = new IntersectionObserver((seen) => {
-    if (!isAsking && seen.some((one) => one.isIntersecting)) {
-      isAsking = true;
-      void mayOpen().then((may) => {
-        isAsking = false;
-        if (may !== null) {
-          openRow.hidden = !may;
-          shown.disconnect();
-        }
-      });
-    }
-  });
-  shown.observe(card);
   return card;
 }
 
-/** Puts the card below who is signed in, and below the People card for those who have it. */
+/**
+ * Puts the card below who is signed in, and below the People card, for an admin alone. Who is looking is
+ * asked each time Settings is shown, as someone else may have signed in since, in another tab. No answer
+ * changes nothing: a scheduler is shown no card meanwhile, and an admin who has it keeps it, or else
+ * gets it the next time Settings is shown.
+ */
 export function campFileInSettings(page: Document): void {
   const card = fileCard();
   let settings: HTMLElement | null = null;
-  // Looked for now and then: a MutationObserver is shown nothing inside a component here.
-  setInterval(() => {
+  let isAdmin = false;
+  let isAsking = false;
+  const place = (): void => {
     if (settings?.isConnected !== true) {
       settings = deepFind(page, SETTINGS);
+      if (settings !== null) {
+        shown.disconnect();
+        shown.observe(settings);
+      }
     }
     const above =
       settings?.querySelector(':scope > [data-id="people"]') ??
       settings?.querySelector(':scope > [data-id="signed-in"]');
-    if (above && above.nextElementSibling !== card) {
+    if (isAdmin && above && above.nextElementSibling !== card) {
       above.after(card);
     }
-  }, LOOK_MS);
+  };
+  const shown = new IntersectionObserver((seen) => {
+    if (!isAsking && seen.some((one) => one.isIntersecting)) {
+      isAsking = true;
+      void mayUse().then((may) => {
+        isAsking = false;
+        if (may === null) {
+          return;
+        }
+        isAdmin = may;
+        if (may) {
+          place();
+        } else {
+          card.remove();
+        }
+      });
+    }
+  });
+  // Looked for now and then: a MutationObserver is shown nothing inside a component here.
+  setInterval(place, LOOK_MS);
 }

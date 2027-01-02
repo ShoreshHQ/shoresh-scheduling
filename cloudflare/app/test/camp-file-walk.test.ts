@@ -1,7 +1,7 @@
 /**
  * Open Camp File on a camp's own site, walked in a real Chrome on the Worker on this computer: an admin
  * chooses a file saved before, is asked, saves the camp as it is now, and only then can replace it. A
- * scheduler has no such button. What the server refuses and what a file is checked for are
+ * scheduler has no camp file card at all. What the server refuses and what a file is checked for are
  * test/camp-file.test.ts's and test/who-may.test.ts's.
  */
 import assert from "node:assert/strict";
@@ -203,17 +203,23 @@ describe("opening a camp file, walked", () => {
       { at: "", start: signedInAs(OWNER) }
     ));
 
-  it("has no button for a scheduler, who still saves", () =>
+  const held = Promise.withResolvers<undefined>();
+  it("has no card for a scheduler, not even while it is asked who they are", () =>
     chrome.walked(
       DESK,
       async (page) => {
         await atSettings(page);
-        await pressed(page, "save-file").waitFor();
+        // Time for a card to be put in, which nothing announces.
+        await page.waitForTimeout(600);
+        assert.equal(await card(page).count(), 0);
+        held.resolve(undefined);
         await page
           .locator('[data-id="signed-in"]')
           .getByText(SCHEDULER)
           .waitFor();
-        assert.ok(!(await pressed(page, "open-file").isVisible()));
+        await page.waitForTimeout(600);
+        assert.equal(await card(page).count(), 0);
+        await picture(page, "camp-file-scheduler-1280");
       },
       {
         at: "",
@@ -222,7 +228,46 @@ describe("opening a camp file, walked", () => {
             query: `INSERT OR IGNORE INTO "person" ("email", "role") VALUES (?, ?)`,
             values: [SCHEDULER, "scheduler"]
           });
+          await page.route("**/me", async (route) => {
+            await held.promise;
+            await route.continue();
+          });
           await signedInAs(SCHEDULER)(page);
+        }
+      }
+    ));
+
+  it("comes to an admin at the next visit when the camp couldn't say who they are", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await atSettings(page);
+        await page.waitForTimeout(600);
+        assert.equal(await card(page).count(), 0);
+        await page.unroute("**/me");
+        await menuGo(page, "roots");
+        await menuGo(page, "learned");
+        await pressed(page, "save-file").waitFor();
+        await pressed(page, "open-file").waitFor();
+        assert.match(await card(page).innerText(), /campers' names/);
+        await picture(page, "camp-file-admin-1280");
+        // Asked again and not answered: an admin who has the card keeps it.
+        await page.route("**/me", (route) => route.fulfill({ status: 503 }));
+        const unanswered = page.waitForResponse("**/me");
+        await menuGo(page, "roots");
+        await menuGo(page, "learned");
+        await unanswered;
+        await page.waitForTimeout(600);
+        assert.equal(await card(page).count(), 1);
+      },
+      {
+        at: "",
+        // The browser's own lines: the three on Settings that ask who is signed in, and later the two that
+        // ask again at each showing.
+        allowed: [/503/, /503/, /503/, /503/, /503/],
+        start: async (page) => {
+          await page.route("**/me", (route) => route.fulfill({ status: 503 }));
+          await signedInAs(OWNER)(page);
         }
       }
     ));

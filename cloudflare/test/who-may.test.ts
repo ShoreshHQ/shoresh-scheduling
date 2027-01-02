@@ -171,6 +171,9 @@ describe("who may open and save the camp", () => {
   });
 
   it("a camp file is opened by an admin alone, since it replaces published weeks", async () => {
+    // One right covers the file both ways; the screen's card asks it (app/page/camp-file.ts).
+    assert.equal(rightsOf("admin").useCampFile, true);
+    assert.equal(rightsOf("scheduler").useCampFile, false);
     const local = await made();
     assert.equal(
       (await ask(local, "/camp/save", SAVE, as(SCHEDULER))).status,
@@ -530,7 +533,7 @@ describe("every address there is", () => {
       ["/", "GET", "seeCamp"],
       ["/camp/read", "POST", "seeCamp"],
       ["/camp/save", "POST", "changeCamp"],
-      ["/camp/open", "POST", "openCampFile"],
+      ["/camp/open", "POST", "useCampFile"],
       ["/camp/go-back", "POST", "choosePeople"],
       ["/me", "GET", "seeCamp"],
       ["/people", "GET", "choosePeople"],

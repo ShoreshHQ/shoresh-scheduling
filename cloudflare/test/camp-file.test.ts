@@ -609,6 +609,45 @@ describe("Open Camp File", () => {
     assert.deepEqual(await tables(local), now);
   });
 
+  it("fills a part up to 4 MiB and no further", async () => {
+    const camp = { ...NO_SEASONS, campWords: [], saves: [] };
+    const sent = (long: number): KeptRow =>
+      ({ kind: "campers", id: "c", row: { x: "a".repeat(long) } }) as never;
+    const size = (value: unknown): number =>
+      new TextEncoder().encode(JSON.stringify(value)).length;
+    const words = size({
+      format: KEPT_FORMAT,
+      campWords: [],
+      saves: [],
+      goneSeasons: [],
+      goneSchedules: []
+    });
+    // A row as it is sent, with nothing in it: `bundle` is its own, which a camper has none of.
+    const empty = size({
+      format: KEPT_FORMAT,
+      kind: "campers",
+      id: "c",
+      bundle: null,
+      row: { x: "" }
+    });
+    const parts = async (long: number): Promise<number> => {
+      let count = 0;
+      await openCampFile(
+        place.server().url,
+        { camp, rows: [sent(long)] },
+        0,
+        () => {
+          count += 1;
+          return Promise.resolve(new Response('{"answer":{}}'));
+        }
+      );
+      return count;
+    };
+    const most = 4 * 1024 * 1024 - words - empty;
+    assert.equal(await parts(most), 1);
+    assert.equal(await parts(most + 1), 2);
+  });
+
   it("round trips the 600-camper camp, two summers of it, in more than one part", async () => {
     const local = place.campNamed("big");
     let from = 0;

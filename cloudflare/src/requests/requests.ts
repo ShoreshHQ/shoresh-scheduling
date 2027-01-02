@@ -98,7 +98,7 @@ export const ROUTES: Routes = new Map<string, Route>([
     "/camp/open",
     {
       method: "POST",
-      needs: "openCampFile",
+      needs: "useCampFile",
       reply: (request, person, { camp }) =>
         answerRecords(
           request,

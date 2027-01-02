@@ -199,7 +199,7 @@ describe("signing out of a camp's own site, walked", () => {
       }
     ));
 
-  it("saves the whole camp to a file from Settings, for a scheduler as for an admin", () =>
+  it("saves the whole camp to a file from Settings, for an admin and not a scheduler", () =>
     chrome.walked(
       DESK,
       async (page) => {
@@ -223,14 +223,6 @@ describe("signing out of a camp's own site, walked", () => {
           await card.evaluate((one) => one.scrollWidth <= one.clientWidth)
         );
         await resize(page, DESK);
-        // Gone back to, as the scheduler: no People card, and the same button.
-        await signedInAs(SCHEDULER)(page);
-        await page.reload();
-        await menuGo(page, "learned");
-        await page
-          .locator('[data-id="signed-in"] + [data-id="camp-file"]')
-          .waitFor();
-        assert.equal((await savedFile(page)).held.camp.seasons.length, 1);
         // A download the browser refuses: the page is never told, so it claims nothing it can't know.
         await page.reload();
         await menuGo(page, "learned");
@@ -248,11 +240,18 @@ describe("signing out of a camp's own site, walked", () => {
         await page.locator('[data-id="save-file"]').click();
         await card.getByRole("alert").getByText(/./).waitFor();
         assert.equal(await card.getByRole("status").innerText(), "");
+        // A scheduler signs in, in another tab: the card goes when Settings is next shown.
+        await signedInAs(SCHEDULER)(page);
+        await menuGo(page, "programs");
+        await menuGo(page, "learned");
+        await card.waitFor({ state: "detached" });
+        await picture(page, "own-site-camp-file-scheduler-1280");
       },
       {
         at,
-        // The browser's own line for the request that was stopped.
-        allowed: [/ERR_FAILED/],
+        // The browser's own lines: the request that was stopped, and the People card the admin left
+        // behind, refused to the scheduler.
+        allowed: [/ERR_FAILED/, /403/],
         start: async (page) => {
           await localCamp(server, "camp").run({
             query: `INSERT OR IGNORE INTO "person" ("email", "role") VALUES (?, ?)`,
@@ -276,8 +275,8 @@ describe("signing out of a camp's own site, walked", () => {
         await who.waitFor({ state: "detached" });
         await signedIn(page).locator(signOut(page)).waitFor();
       },
-      // The browser's own line for the answer that didn't come.
-      { at, allowed: [/503/], start: signedInAs(OWNER) }
+      // The browser's own lines for the answers that didn't come: Sign Out's card and the camp file's.
+      { at, allowed: [/503/, /503/], start: signedInAs(OWNER) }
     ));
 
   it("offers Sign Out to someone signed in who isn't on the list", () =>

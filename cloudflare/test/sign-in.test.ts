@@ -456,7 +456,7 @@ describe("people and roles", () => {
         ...everything,
         acceptTerms: true,
         choosePeople: true,
-        openCampFile: true
+        useCampFile: true
       }
     ],
     [
@@ -466,7 +466,7 @@ describe("people and roles", () => {
         ...everything,
         acceptTerms: true,
         choosePeople: true,
-        openCampFile: true
+        useCampFile: true
       }
     ],
     [
@@ -476,7 +476,7 @@ describe("people and roles", () => {
         ...everything,
         acceptTerms: false,
         choosePeople: false,
-        openCampFile: false
+        useCampFile: false
       }
     ]
   ];

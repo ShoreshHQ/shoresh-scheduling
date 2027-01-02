@@ -137,11 +137,15 @@ Anything else is refused in one plain sentence. Why goes to the Worker's own log
 | Set up, build, change, publish (`changeCamp`)  | Yes   | Yes       |
 | Accept Shoresh's terms (`acceptTerms`)         | Yes   | No        |
 | See and change who may use it (`choosePeople`) | Yes   | No        |
-| Replace the camp with a file (`openCampFile`)  | Yes   | No        |
+| Save or open the camp file (`useCampFile`)     | Yes   | No        |
 
 These are today's roles for people on Salesforce: the admin, and the Shoresh Scheduler permission set
 (`docs/conversion/core.md`, section 5). `src/access/roles.ts` is the only table, and every address in
 `src/requests/requests.ts` must name what it needs. Nothing accepts terms yet.
+
+The camp file holds the whole camp, campers' names and all. Opening one is refused by the server to anyone
+but an admin. Saving one is held by the button alone: a scheduler's page already loads the whole camp to
+work with, so the server can't refuse that read without breaking scheduling.
 
 **The camp keeps its list of people with its records**, in the Durable Object (`person`,
 `src/storage/migrations.ts`). It is read afresh for every request and never held on to: someone taken off it

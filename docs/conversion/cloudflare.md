@@ -157,9 +157,12 @@ What Cloudflare gives (read 2026-12-24; none of it can be tried on this computer
   ([limits](https://developers.cloudflare.com/durable-objects/platform/limits/)). It needs someone
   signed in to the account with edit rights, so it is for a rescue, not for a camp director.
 
-Neither is a camp's own backup. **Save Camp File** (Settings) is: the whole camp in one `.camp` file
-with its form number, without the list of people (`cloudflare/app/door/camp-file.ts`). **Open Camp File**
-(the same card, admins alone) puts one in place of all the camp keeps, brought up if its form is older,
+Neither is a camp's own backup. **Save Camp File** (Settings, admins alone) is: the whole camp in one
+`.camp` file with its form number, campers' names and all, without the list of people
+(`cloudflare/app/door/camp-file.ts`). Only an admin has the button, and that is the whole rule for saving:
+a scheduler's page already loads the whole camp to work with, so the server can't refuse that read without
+breaking scheduling. **Open Camp File**
+(the same card, refused by the server to anyone but an admin) puts one in place of all the camp keeps, brought up if its form is older,
 refused if newer, cut off or changed; the camp is saved to a file first. Pages open on it ask to be
 reloaded, as after "Putting a camp back".
 
@@ -375,7 +378,7 @@ own object, one object for a camp.
   saves. Another revision than the camp's is refused (`campChangedSince`); the same id again is answered again
   and done once, for the last 50 saves, and after that refused as changed since. The sign-in says who saved.
   A seat or choice must name its own run as its bundle, and is deleted only from the bundle it is in.
-- `POST /camp/open` (`openCampFile`, admins) takes a camp file in parts, each shaped as a save and at
+- `POST /camp/open` (`useCampFile`, admins) takes a camp file in parts, each shaped as a save and at
   most `MOST_SAVE_BYTES`. Nothing changes until the last; then the camp is all of the file or, on any no,
   as it was. Refused if anyone saved since the revision it names.
 - The tables are `keptCamp`, `keptSeason`, `keptWeek` and `keptRow` (`src/storage/kept-camp.ts`). Seats and
@@ -453,7 +456,6 @@ Gates, not advice: until each is true, no real camp's data goes in.
   answers saved, and the camp then lasts only until the page is reloaded.
 - **The rest of the records:** setup's screens, versions, publishing, imports
   and special days, through the same doorway.
-- **Opening a camp file.**
 - **The connector** reaching it through the same seam (`at`) the families use today (S:96).
 - **Status on the menu:** Part, until the protocol says it is Full. A camp may pick it while it is
   Part, with what's missing listed (Greg, 2026-12-13).
