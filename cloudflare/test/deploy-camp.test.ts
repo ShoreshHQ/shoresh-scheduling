@@ -1361,7 +1361,7 @@ describe("a camp that won't open", () => {
       saved("Camp 2020-07-01.camp", whole.replace("Other", "Another"))
     );
     const { out } = run("deploy-camp.sh", "mend", saved("cut.camp", "{"));
-    assert.doesNotMatch(out, /opens Shoresh/);
+    assert.doesNotMatch(out, /Save Camp File/);
     const fits = /doesn't fit what is here now/;
     let code = codeIn(run("deploy-camp.sh", "update", copy).out);
     stopped(fits, "mend", copy, "go", code);
