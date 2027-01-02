@@ -157,10 +157,10 @@ What Cloudflare gives (read 2026-12-24; none of it can be tried on this computer
   ([limits](https://developers.cloudflare.com/durable-objects/platform/limits/)). It needs someone
   signed in to the account with edit rights, so it is for a rescue, not for a camp director.
 
-Neither is a camp's own backup. **"Save and open a camp file" still has to be built**, and needs:
-every table read into one file with its step number; opening one into an empty object, stepping it up
-if it is older and refusing it if it is newer; and a new revision, so no open screen
-saves over it.
+Neither is a camp's own backup. **Save Camp File** (Settings) is: the whole camp in one `.camp` file
+with its form number, without the list of people (`cloudflare/app/door/camp-file.ts`). **Opening one
+still has to be built**, and needs: writing it into an empty camp, stepping it up if its form is older
+and refusing it if it is newer; and a new revision, so no open screen saves over it.
 
 #### Putting a camp back
 
@@ -449,7 +449,7 @@ Gates, not advice: until each is true, no real camp's data goes in.
   answers saved, and the camp then lasts only until the page is reloaded.
 - **The rest of the records:** setup's screens, versions, publishing, imports
   and special days, through the same doorway.
-- **Saving and opening a camp file.**
+- **Opening a camp file.**
 - **The connector** reaching it through the same seam (`at`) the families use today (S:96).
 - **Status on the menu:** Part, until the protocol says it is Full. A camp may pick it while it is
   Part, with what's missing listed (Greg, 2026-12-13).

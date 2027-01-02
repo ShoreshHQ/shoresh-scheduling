@@ -13,7 +13,10 @@ const SETTINGS = 'div[data-screen="learned"]';
 const LOOK_MS = 250;
 
 /** Looks inside components (their shadow roots) for the first element that matches. */
-function deepFind(root: ParentNode, selector: string): HTMLElement | null {
+export function deepFind(
+  root: ParentNode,
+  selector: string
+): HTMLElement | null {
   const here = root.querySelector<HTMLElement>(selector);
   if (here !== null) {
     return here;

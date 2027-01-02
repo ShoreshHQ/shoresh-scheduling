@@ -5,7 +5,7 @@
  * stand-in answers it here and stops signing the page's requests.
  */
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -91,6 +91,20 @@ async function atSettings(page: Page): Promise<void> {
     await page.locator("c-roots").first().waitFor();
   }
   await menuGo(page, "learned");
+}
+
+/** Save Camp File pressed: the name the file came to this computer under, and what is in it. */
+async function savedFile(page: Page) {
+  const coming = page.waitForEvent("download");
+  await page.locator('[data-id="camp-file"] button').click();
+  const download = await coming;
+  return {
+    name: download.suggestedFilename(),
+    held: JSON.parse(readFileSync(await download.path(), "utf8")) as {
+      camp: { seasons: unknown[] };
+      rows: { kind: string; row: { name?: string } }[];
+    }
+  };
 }
 
 /** Every screen the menu has, each once. */
@@ -181,6 +195,58 @@ describe("signing out of a camp's own site, walked", () => {
             values: [SCHEDULER, "scheduler"]
           });
           await signedInAs(SCHEDULER)(page);
+        }
+      }
+    ));
+
+  it("saves the whole camp to a file from Settings, for a scheduler as for an admin", () =>
+    chrome.walked(
+      DESK,
+      async (page) => {
+        await atSettings(page);
+        const { name, held } = await savedFile(page);
+        assert.match(name, /^Maple Grove \d{4}-\d{2}-\d{2}\.camp$/);
+        assert.equal(held.camp.seasons.length, 1);
+        assert.equal(
+          held.rows.find(({ kind }) => kind === "campNamed")?.row.name,
+          "Maple Grove"
+        );
+        const card = page.locator('[data-id="camp-file"]');
+        await card.getByRole("status").getByText(name).waitFor();
+        await page
+          .locator('[data-id="people"] + [data-id="camp-file"]')
+          .waitFor();
+        await resize(page, NARROWEST);
+        await card.scrollIntoViewIfNeeded();
+        await picture(page, "own-site-camp-file-768");
+        assert.ok(
+          await card.evaluate((one) => one.scrollWidth <= one.clientWidth)
+        );
+        await resize(page, DESK);
+        // Gone back to, as the scheduler: no People card, and the same button.
+        await signedInAs(SCHEDULER)(page);
+        await page.reload();
+        await menuGo(page, "learned");
+        await page
+          .locator('[data-id="signed-in"] + [data-id="camp-file"]')
+          .waitFor();
+        assert.equal((await savedFile(page)).held.camp.seasons.length, 1);
+        // Nothing is saved, and it says so, when the camp can't be read.
+        await page.route("**/camp/read", (route) => route.abort());
+        await card.locator("button").click();
+        await card.getByRole("alert").getByText(/./).waitFor();
+        assert.equal(await card.getByRole("status").innerText(), "");
+      },
+      {
+        at,
+        // The browser's own line for the request that was stopped.
+        allowed: [/ERR_FAILED/],
+        start: async (page) => {
+          await localCamp(server, "camp").run({
+            query: `INSERT OR IGNORE INTO "person" ("email", "role") VALUES (?, ?)`,
+            values: [SCHEDULER, "scheduler"]
+          });
+          await signedInAs(OWNER)(page);
         }
       }
     ));
