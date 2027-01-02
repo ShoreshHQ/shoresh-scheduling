@@ -12,6 +12,7 @@ import {
   put,
   sh,
   run,
+  script,
   HOST,
   says,
   unsay,
@@ -255,6 +256,30 @@ describe("the version from before, put back on request", () => {
       unsay(how === "" ? "account-fails" : how);
       unsay("account-fails");
     }
+  });
+
+  it("refuses with no Shoresh there, or a version it can't read", () => {
+    refuses(/no Shoresh\./);
+    broke();
+    const file = path.join(dir, "worker.json");
+    put(file, readFileSync(file, "utf8").replace('"v1"', `"v1'x"`));
+    refuses(/couldn't be asked/);
+  });
+
+  it("never says done when it couldn't check afterwards", () => {
+    const none = { SCHEDULER_ADDRESS: "" };
+    broke("a.txt", none, none);
+    outside(SIGN_IN, SIGN_IN);
+    const unrecorded = asPrinted(look().out);
+    assert.equal(unrecorded.code, 2, unrecorded.out);
+    assert.match(unrecorded.out, /^NEEDS YOU: .*no address is recorded/m);
+
+    broke("b.txt");
+    const seen = look();
+    put(script("check-camp.sh"), "kill -9 $$\n");
+    const cut = asPrinted(seen.out);
+    assert.equal(cut.code, 1, cut.out);
+    assert.match(cut.out, /^STOPPED: .*didn't finish/m);
   });
 
   it("says so when the one it would put back is newer than what runs", () => {
