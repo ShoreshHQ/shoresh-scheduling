@@ -8,7 +8,7 @@ needs_you() { echo "NEEDS YOU: $1 Next: $2" >&2; exit 2; }
 # `wrangle` below would wipe it, and what the script starts would be handed its value.
 unset name mark here repo app wrangler go_file cf_token chosen account_id after one started_by \
   who asked signed accounts line account_name version id running recorded status live worker state \
-  code given kept agreed usage code_given update address commit named label taken kind reply built before \
+  code given kept agreed usage code_given update mend lock address commit named label taken kind reply built before \
   resolver unlooked file older was words first tied looked copy copy_print copy_day copy_holds
 
 name=camp-scheduling

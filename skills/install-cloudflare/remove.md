@@ -39,7 +39,8 @@ Delete only what was made for this address.
 4. The two rules for the address, if they were made ([account.md](account.md), "The secure address"):
    the domain, **Rules**, **Overview** [not seen]. Leave the whole domain's HTTPS switches as they are.
 5. In `cloudflare/`: `node node_modules/wrangler/bin/wrangler.js logout`. If an API token was used
-   instead, delete it in the dashboard.
+   instead, delete it in the dashboard
+   [not seen].
 
 ## If it says it won't touch something
 

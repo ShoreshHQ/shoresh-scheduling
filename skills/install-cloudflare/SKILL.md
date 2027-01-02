@@ -69,13 +69,14 @@ it: no real campers, families or staff.
 
 ## After it is installed
 
-| The camp asks to                        | Do                                        |
-| --------------------------------------- | ----------------------------------------- |
-| Change or refresh its copy              | [update.md](update.md)                    |
-| Take back what was done in the last day | [go-back.md](go-back.md)                  |
-| Add or remove staff                     | [sign-in.md](sign-in.md), "Who gets in"   |
-| Move to another address                 | [account.md](account.md), "A new address" |
-| Shut it, or delete it                   | [remove.md](remove.md)                    |
+| The camp asks to                        | Do                                               |
+| --------------------------------------- | ------------------------------------------------ |
+| Change or refresh its copy              | [update.md](update.md)                           |
+| Get a copy that won't open back         | [update.md](update.md), "A camp that won't open" |
+| Take back what was done in the last day | [go-back.md](go-back.md)                         |
+| Add or remove staff                     | [sign-in.md](sign-in.md), "Who gets in"          |
+| Move to another address                 | [account.md](account.md), "A new address"        |
+| Shut it, or delete it                   | [remove.md](remove.md)                           |
 
 ## What this can't tell
 

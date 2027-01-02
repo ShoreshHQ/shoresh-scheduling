@@ -101,7 +101,10 @@ const calls = (): string[] => {
 /** The only environment any script gets: no sign-in, no Cloudflare setting, stand-ins first. */
 const environment = (): Record<string, string> => ({
   PATH: `${path.join(dir, "bin")}:/usr/bin:/bin`,
-  HOME: path.join(dir, "home")
+  HOME: path.join(dir, "home"),
+  // The real turn-taking script, with a lock of the test's own: never this Mac's.
+  HEAVY_LOCK: path.join(dir, "heavy"),
+  HEAVY_POLL: "0.1"
 });
 const sh = (
   script: string,
@@ -172,6 +175,7 @@ if (args[0] === "deployments") {
 if (args[0] === "versions") {
   if (!worker) absent();
   const bindings = Object.entries(worker.vars).map(([name, text]) => ({ name, text, type: "plain_text" }));
+  for (const name of worker.secrets || []) bindings.push({ name, type: "secret_text" });
   console.log(JSON.stringify({ id: args[2], resources: { bindings } }, null, 2));
 }
 if (args[0] === "deploy") {
@@ -228,7 +232,19 @@ beforeEach(() => {
     path.join(repo, "cloudflare/node_modules/wrangler/bin/wrangler.js"),
     fakeWrangler()
   );
-  standIn(path.join(repo, "core/build-wasm.sh"), note("build-wasm"));
+  // The build and the turn it needs are the real scripts: only the compiler is a stand-in.
+  for (const file of [
+    "core/build-wasm.sh",
+    "skills/helper-brief/heavy-lock.sh"
+  ]) {
+    put(
+      path.join(repo, file),
+      readFileSync(path.join(REPO, file), "utf8"),
+      true
+    );
+  }
+  standIn(path.join(bin, "cargo"), note("cargo"));
+  standIn(path.join(bin, "rustc"), `echo "${dir}/sysroot"`);
   put(
     path.join(repo, "cloudflare/wrangler.jsonc"),
     readFileSync(path.join(REPO, "cloudflare/wrangler.jsonc"), "utf8")
@@ -267,7 +283,13 @@ afterEach(() => {
 describe("a test can't reach the real wrangler", () => {
   it("has no sign-in, no Cloudflare setting and no wrangler or npx but the stand-ins", () => {
     const env = environment();
-    assert.deepEqual(Object.keys(env), ["PATH", "HOME"]);
+    assert.deepEqual(Object.keys(env), [
+      "PATH",
+      "HOME",
+      "HEAVY_LOCK",
+      "HEAVY_POLL"
+    ]);
+    assert.ok(env["HEAVY_LOCK"]?.startsWith(dir));
     assert.deepEqual(readdirSync(env["HOME"] ?? ""), []);
     for (const folder of (env["PATH"] ?? "").split(":")) {
       for (const name of ["wrangler", "npx"]) {
@@ -330,7 +352,7 @@ const somebodys = (): void => {
 /** The calls that change something: the build and wrangler's upload or delete. */
 const changes = (): string[] =>
   calls().filter((call) =>
-    /^(build-wasm|npm|wrangler deploy|wrangler delete)( |$)/.test(call)
+    /^(cargo|npm|wrangler deploy|wrangler delete)( |$)/.test(call)
   );
 const uploads = (): string[] =>
   calls().filter((call) => call.startsWith("wrangler deploy "));
@@ -778,9 +800,11 @@ describe("the deploy script uploads", () => {
   it("a first install at the address, built first, saying it is online and who started it", () => {
     const done = go("deploy-camp.sh", HOST);
     assert.equal(done.code, 0, done.out);
+    const built =
+      "cargo build -j 2 --locked --release --lib -p engine --target wasm32-unknown-unknown";
     assert.deepEqual(changes().slice(0, 3), [
-      "build-wasm ",
-      "build-wasm --features live --target-dir target/live",
+      built,
+      `${built} --features live --target-dir target/live`,
       "npm run page"
     ]);
     assert.match(
@@ -1167,6 +1191,15 @@ const HEAD = (): string =>
     timeout: 30_000
   }).stdout.trim();
 
+const TABLES = "cloudflare/src/storage/migrations.ts";
+const checkout = (ref: string): void => {
+  const done = spawnSync("git", ["-C", repo, "checkout", "-q", ref], {
+    env: environment(),
+    timeout: 30_000
+  });
+  assert.equal(done.status, 0);
+};
+
 describe("an update", () => {
   it("stops until a camp file saved that day is named", () => {
     installed();
@@ -1215,6 +1248,16 @@ describe("an update", () => {
     const code = codeIn(run("deploy-camp.sh", "update", copy).out);
     saved(path.basename(copy), campFileText({ seasons: [], schedules: [] }));
     stopped(/doesn't fit/, "update", copy, "go", code);
+    for (const [change, why] of [
+      [`touch -t 202007010000 "${copy}"`, /wasn't saved today/],
+      [`cp "${saved("other.camp")}" "${copy}"`, /changed while it was building/]
+    ] as const) {
+      saved(path.basename(copy), campFileText({ seasons: [], schedules: [] }));
+      says("during-build", `${change}\n`);
+      const { code: ended, out } = go("deploy-camp.sh", "update");
+      assert.equal(ended, 1, out);
+      assert.match(out, why);
+    }
     says("during-build", `rm "${copy}"\n`);
     const done = go("deploy-camp.sh", "update");
     assert.equal(done.code, 1, done.out);
@@ -1254,7 +1297,9 @@ describe("an update", () => {
     assert.equal(done.code, 0, done.out);
     assert.match(done.out, new RegExp(`check out commit ${later}`));
 
-    commit("cloudflare/src/storage/migrations.ts", "a new step");
+    // The script names the file by path: moved, its stop would quietly pass everything.
+    assert.ok(existsSync(path.join(REPO, TABLES)), TABLES);
+    commit(TABLES, "a new step");
     installed({ SCHEDULER_COMMIT: HEAD() });
     spawnSync("git", ["-C", repo, "checkout", "-q", "HEAD~1"], {
       env: environment(),
@@ -1267,8 +1312,96 @@ describe("an update", () => {
   });
 
   it("is the only way over a camp that is set up: a first install is refused there", () => {
-    installed({ OWNER_EMAIL: "owner@example.org" });
-    stopped(/already set up/, HOST);
+    // A camp shut by taking out its owner still has the others, and its records.
+    for (const name of ["OWNER_EMAIL", "ACCESS_AUD", "ACCESS_TEAM_DOMAIN"]) {
+      installed({ [name]: "made-up" });
+      stopped(/already set up/, HOST);
+    }
+  });
+});
+
+// An update broke it: nothing can be saved from Shoresh, so no file of today can be had.
+describe("a camp that won't open", () => {
+  for (const [what, broke] of [
+    ["changed the camp's tables", TABLES],
+    ["left the tables alone", "note.txt"]
+  ] as const) {
+    it(`is mended with an older file, after an update that ${what}`, () => {
+      commit(broke, "the update that broke it");
+      installed({ SCHEDULER_COMMIT: HEAD() });
+      commit("fix.txt", "the fix");
+      const old = aged(saved("Camp 2020-07-01.camp"));
+      stopped(/wasn't saved today/, "update", old);
+      const look = run("deploy-camp.sh", "mend", old);
+      assert.equal(look.code, 2, look.out);
+      assert.match(
+        look.out,
+        /NOT saved today: use this only because Shoresh won't open/
+      );
+      assert.deepEqual(changes(), []);
+      const done = run("deploy-camp.sh", "mend", old, "go", codeIn(look.out));
+      assert.equal(done.code, 0, done.out);
+      assert.equal(uploads().length, 1);
+    });
+  }
+
+  it("takes only a sound file, and a go-ahead of its own", () => {
+    installed();
+    stopped(/camp file, and none is named/, "mend");
+    stopped(/no file there/, "mend", path.join(dir, "none.camp"));
+    const whole = campFileText();
+    stopped(
+      /has been changed/,
+      "mend",
+      saved("Camp 2020-07-01.camp", whole.replace("Other", "Another"))
+    );
+    const fits = /doesn't fit what is here now/;
+    let code = codeIn(run("deploy-camp.sh", "update", copy).out);
+    stopped(fits, "mend", copy, "go", code);
+    code = codeIn(run("deploy-camp.sh", "mend", copy).out);
+    stopped(fits, "update", copy, "go", code);
+  });
+
+  it("is still not taken back over a change of its tables", () => {
+    const first = HEAD();
+    commit(TABLES, "a new step");
+    installed({ SCHEDULER_COMMIT: HEAD() });
+    checkout(first);
+    stopped(/tables changed/, "mend", copy);
+  });
+});
+
+describe("the build takes its turn", () => {
+  it("also when the whole run is already inside one", () => {
+    installed();
+    const code = codeIn(run("deploy-camp.sh", "update", copy).out);
+    const typed = path.join(dir, "typed.sh");
+    put(
+      typed,
+      `bash skills/helper-brief/heavy-lock.sh run made-up "t" -- sh '${script("deploy-camp.sh")}' update '${copy}' go ${code}\n`
+    );
+    const done = sh(typed);
+    assert.equal(done.code, 0, done.out);
+    assert.equal(uploads().length, 1);
+  });
+
+  // update.md's own command, with a stand-in for npm that refuses outside a turn as the tests do.
+  it("and so do the checks before an update, as update.md writes them", () => {
+    const command =
+      /^ +(bash \.\.\/skills\/helper-brief\/heavy-lock\.sh run .+)$/m.exec(
+        readFileSync(path.join(SKILL, "update.md"), "utf8")
+      )?.[1];
+    assert.ok(command);
+    standIn(
+      path.join(dir, "bin/npm"),
+      `bash "${repo}/skills/helper-brief/heavy-lock.sh" mine || exit 1; ${note("npm")}`
+    );
+    const typed = path.join(dir, "typed.sh");
+    put(typed, `cd cloudflare && ${command}\n`);
+    const done = sh(typed);
+    assert.equal(done.code, 0, done.out);
+    assert.equal(calls().filter((call) => call.startsWith("cargo ")).length, 2);
+    assert.ok(calls().includes("npm test"), done.out);
   });
 });
 
@@ -1310,6 +1443,7 @@ describe("the settings that let anyone in", () => {
       { ACCESS_TEAM_DOMAIN: "https://made-up.cloudflareaccess.com/" },
       { ACCESS_TEAM_DOMAIN: "made-up.cloudflareaccess.com" },
       { ACCESS_AUD: "f".repeat(63) },
+      { ACCESS_AUD: "f".repeat(65) },
       { OWNER_EMAIL: "a@example.org,b@example.org" },
       { OWNER_EMAIL: "@example.org" }
     ];
@@ -1334,6 +1468,24 @@ describe("the settings that let anyone in", () => {
     assert.equal(await workerTakes(GOOD), true);
   });
 
+  it("need the person when one was added as a secret, whose value can't be read", () => {
+    for (const [secret, said] of [
+      ["OWNER_EMAIL", /^HIDDEN +OWNER_EMAIL/m],
+      ["GO_BACK", /^ON +GO_BACK/m]
+    ] as const) {
+      installed(GOOD);
+      const file = path.join(dir, "worker.json");
+      const worker = JSON.parse(readFileSync(file, "utf8")) as {
+        vars: Record<string, string>;
+      };
+      delete worker.vars[secret];
+      put(file, JSON.stringify({ ...worker, secrets: [secret] }));
+      const { code, out } = run("camp-settings.sh");
+      assert.equal(code, 2, out);
+      assert.match(out, said);
+    }
+  });
+
   it("need the person while going back is left on", () => {
     const { code, out } = asked({ ...GOOD, GO_BACK: "on" });
     assert.equal(code, 2, out);
@@ -1349,6 +1501,15 @@ describe("the secure address", () => {
     );
   };
 
+  it("is read from the app's own page, not another answer", () => {
+    standIn(
+      path.join(dir, "bin/curl"),
+      `case "$1" in --version) echo "curl 8.7.1" ;; *) for last; do :; done; case "$last" in http://*) printf '301|https://${HOST}/' ;; */me) printf '302|https://made-up.cloudflareaccess.com/x||max-age=600' ;; *) printf '302|https://made-up.cloudflareaccess.com/x||' ;; esac ;; esac`
+    );
+    const { out } = run("check-camp.sh", HOST);
+    assert.match(out, /^NOTE +secure address: browsers aren't told/m);
+  });
+
   it("is said to be seen only when both settings are", () => {
     answering(`301|https://${HOST}/`, "max-age=31536000");
     const { code, out } = run("check-camp.sh", HOST);
@@ -1360,6 +1521,7 @@ describe("the secure address", () => {
       ["302|https://made-up.cloudflareaccess.com/x", "max-age=600", 1],
       [`301|https://${HOST}/`, "", 1],
       [`301|https://${HOST}/`, "max-age=0", 1],
+      ["301|https://elsewhere.example.net/", "max-age=600", 1],
       ["000", "", 2]
     ] as const) {
       answering(plain, hsts);
@@ -1396,6 +1558,14 @@ describe("the skill's pages", () => {
   // A dashboard step no one has seen on screen says so, until a rehearsal has.
   it("mark every dashboard step seen on a date or not seen", () => {
     let steps = 0;
+    const marked = (step: string, page: string): void => {
+      steps += 1;
+      assert.match(
+        step,
+        /\[(not seen|seen \d{4}-\d\d-\d\d)\]/,
+        `${page}: ${step}`
+      );
+    };
     // The pages a person clicks through.
     for (const page of [
       "account.md",
@@ -1407,12 +1577,16 @@ describe("the skill's pages", () => {
       for (const [step] of text(page).matchAll(
         /^(?:\d+\. .*(?:\n {2,}.*)*|\|.*\|)$/gm
       )) {
-        // A screen's name is in bold.
-        if (step.includes("**")) {
-          steps += 1;
-          assert.match(step, /\[(not seen|seen \d{4}-\d\d-\d\d)\]/, page);
+        // A screen's name is in bold; a step may name only the dashboard.
+        if (step.includes("**") || /dashboard/i.test(step)) {
+          marked(step, page);
         }
       }
+    }
+    // The account's table is all the person's own clicks, whether or not a screen is named.
+    const [table] = /(?:^\|.*\|\n)+/m.exec(text("account.md")) ?? [""];
+    for (const row of table.trim().split("\n").slice(2)) {
+      marked(row, "account.md");
     }
     assert.ok(steps >= 15, String(steps));
   });
