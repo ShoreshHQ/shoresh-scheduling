@@ -167,6 +167,29 @@ export async function outlineIsThePage(
     };
   });
   assert.deepEqual([drawn.front.length, drawn.behind.length], [3, 6]);
+  // In the app's own font from its first frame: a computer's stand-in can be wider, as GitHub's is, and
+  // then a button, and all above it, is elsewhere until the font comes.
+  const faces = await page.evaluate(async () => {
+    // The app asks for its list of fonts itself, once it runs: here, just before.
+    const app = document.querySelector<HTMLLinkElement>(
+      'link[href$="/app.css"]'
+    );
+    const list = document.createElement("link");
+    list.rel = "stylesheet";
+    list.href = new URL("fonts/fonts.css", app?.href).href;
+    await new Promise((resolve, reject) => {
+      list.addEventListener("load", resolve);
+      list.addEventListener("error", reject);
+      document.head.append(list);
+    });
+    const loaded = await Promise.all(
+      ["400", "500", "600"].map((weight) =>
+        document.fonts.load(`${weight} 13px Inter`)
+      )
+    );
+    return loaded.map(({ length }) => length > 0);
+  });
+  assert.deepEqual(faces, [true, true, true], "the app's font is there");
   release();
   const real = (await (
     await page.waitForFunction(() => (window as { first?: unknown }).first)

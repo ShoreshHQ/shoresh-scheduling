@@ -175,7 +175,8 @@ describe("a save on a camp's own site, walked", () => {
     });
   }
 
-  // Last: its 900 programs stay in the camp, which is then slow to open.
+  // Ends with the save still on its way: that the button lets go once answered is walked above, and
+  // drawing this many programs, which no camp has, takes a slow computer minutes.
   it("on a slowed line, fills the Import button only as far as has really been sent", () =>
     chrome.walked(
       DESK,
@@ -189,13 +190,14 @@ describe("a save on a camp's own site, walked", () => {
         await panel.locator('[data-id="file"]').setInputFiles({
           name: "list.csv",
           mimeType: "text/csv",
-          // Names that hardly pack, so that sending them takes a while.
+          // Names that hardly pack, so that sending them takes a while: longer ones, not more of them,
+          // since GitHub's computers take minutes to draw 900 programs.
           buffer: Buffer.from(
             [
               "Program,Days",
               ...Array.from(
-                { length: 900 },
-                () => `Program ${randomUUID()},Monday`
+                { length: 650 },
+                () => `${randomUUID()}${randomUUID()},Monday`
               )
             ].join("\r\n")
           )
@@ -217,6 +219,11 @@ describe("a save on a camp's own site, walked", () => {
           await page.waitForTimeout(200);
           last = await sent();
           const [how, share] = last.split(" ");
+          // Until the browser says how much has gone, no amount is claimed.
+          if (how === "some" && shares.length === 0) {
+            assert.equal(share, "0", last);
+            continue;
+          }
           assert.equal(how, "part", last);
           shares.push(Number(share));
         }
@@ -226,9 +233,6 @@ describe("a save on a camp's own site, walked", () => {
           [...shares].sort((a, b) => a - b)
         );
         await picture(page, "loading-import-sending-1440");
-        await slowedTo(page, { down: -1, up: -1 });
-        await panel.locator('[data-id="saved"]').waitFor({ timeout: 90_000 });
-        assert.equal(await page.locator("[data-saying]").count(), 0);
       },
       { at: "", start: signedIn }
     ));
