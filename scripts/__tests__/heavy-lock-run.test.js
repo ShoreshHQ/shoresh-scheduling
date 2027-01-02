@@ -180,6 +180,26 @@ describe("heavy-lock.sh run", () => {
     expect(held()).toBe(false);
   }, 20000);
 
+  // 2027-01-02: a helper's output was closed, and the lock stayed held by nobody for 7 minutes.
+  it.each([false, true])(
+    "lets go though nobody reads what it says any more (stopped: %s)",
+    async (stopped) => {
+      const w = run("mine", `echo $$ >"${at}/pid-job"; sleep 3`, {
+        minutes: 1,
+        extra: { HEAVY_MINUTE_SECS: "1" }
+      });
+      await until("the job runs", () => jobPids().length === 1);
+      w.child.stdout.destroy();
+      w.child.stderr.destroy();
+      // Past its minutes, so it has tried to say so.
+      await sleep(2300);
+      if (stopped) w.child.kill("SIGTERM");
+      expect(await w.done).toBe(stopped ? 143 : 0);
+      expect(held()).toBe(false);
+    },
+    20000
+  );
+
   it("lets go when the job ends though the shell that started it has gone", async () => {
     const shell = track(
       spawn(

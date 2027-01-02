@@ -31,7 +31,9 @@ MINUTE="${HEAVY_MINUTE_SECS:-60}"
 PASSED="${HEAVY_PASSED_SECS:-1200}" # in line 20 minutes: no later job goes first
 KILLWAIT="${HEAVY_KILL_SECS:-10}"   # a stopped job that hasn't ended by then is killed
 usage() { sed -n '2,/^set /s/^# \{0,1\}//p' "$0" >&2; exit 2; }
-say() { echo "$@" >&2 || true; }    # a closed terminal must not end the script before its job
+# A closed terminal must not end the script before its job. Said in a subshell: bash 3.2 keeps what it
+# couldn't print and puts it in the next `$(...)`, so the holder's name no longer matched and the lock stayed.
+say() { (echo "$@" >&2) || true; }
 holder() { cat "$LOCK.owner" 2>/dev/null || echo "someone who left no name"; }
 # Start times are compared between sessions as text, so every one is written in the Mac's own zone:
 # `ready` runs its tests with TZ=UTC (2026-12-31: they were refused inside their own turn).
