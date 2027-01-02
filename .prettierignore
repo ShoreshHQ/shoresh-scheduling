@@ -10,7 +10,7 @@
 
 coverage/
 # Vendored Salesforce skills (kept as their source has them)
-.claude/skills/
+.claude/salesforce/
 # The design spec, kept exactly as Greg approved it (docs/design/README.md)
 docs/design/manual-build.html
 docs/design/spacing-spec.md

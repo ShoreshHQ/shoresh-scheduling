@@ -66,6 +66,6 @@ Done when a stranger could start from the brief alone, and every line in it is a
 | Sign-in, permissions, anything online | `security-review`, `release-it`                                                                       |
 | A bug, or something slow              | `diagnosing-bugs`                                                                                     |
 | Reviewing the core                    | the three `.claude/agents/core-reviewer.md` lists                                                     |
-| Salesforce                            | the matching skill in `.claude/skills/`                                                               |
+| Salesforce                            | the matching skill in `.claude/salesforce/`                                                           |
 
 When two disagree, the simpler result wins; none of them widens a change beyond its task.

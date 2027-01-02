@@ -216,7 +216,7 @@ kept, but would be the Worker's only outside code, for the part that matters mos
 Putting it online is the decision of whoever's account it is: Greg's for this project, the camp's for
 its own copy. There is one way up,
 `../skills/install-cloudflare/deploy-camp.sh`, which uploads only when told `go` with the code its
-look printed. Three things stop
+look printed. People start it as `./shoresh install` or `update`. Three things stop
 every other way, and `not-online.test.ts` holds each:
 
 1. **Wrangler's build stops**, and with it the upload, unless `local/server.ts` started a `dev` or the

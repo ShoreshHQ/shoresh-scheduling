@@ -31,7 +31,7 @@ may sign in; records are kept in a Durable Object; a camp file can be saved and 
 **Where it stands:** the app, behind sign-in with the camp's records kept in its Durable Object, is
 built and tested on a developer's computer only (`cloudflare/README.md`). The install skill
 (`skills/install-cloudflare`) lets a camp's own AI install, check, update, take back and delete the
-camp's own copy, with the person saying yes. Its scripts are tested against stand-ins; **it has never
+camp's own copy, with the person saying yes (`./shoresh`). Its scripts are tested against stand-ins; **it has never
 been run on a real account**, so until a rehearsal has, it is for made-up camps only. The copy is the
 camp's own: Shoresh pushes no updates and sends no notices. It stays **Part** until the protocol says
 it is Full.

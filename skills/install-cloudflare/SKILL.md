@@ -8,6 +8,9 @@ description: Install a camp's own Shoresh in the camp's own free Cloudflare acco
 The copy is the camp's own. Shoresh pushes no updates and sends no notices: it changes only when the
 camp asks. The Worker is `camp-scheduling`; that name is lasting, because the records belong to it.
 
+From the top folder, `./shoresh install`, `health`, `update`, `mend`, `undo-update` and `remove` run
+the scripts below; either way works.
+
 **Tell the person this first:** these steps have never been run on a real Cloudflare account. Every
 dashboard step is marked [not seen]. Shoresh has still to rehearse them, before the first real camp.
 Until then put **made-up camps only** in it: no real campers, families or staff, even if the install

@@ -12,211 +12,211 @@
     "reason": "the test org alias"
   },
   {
-    "path": ".claude/skills/design-systems-slds-apply/SKILL.md",
+    "path": ".claude/salesforce/design-systems-slds-apply/SKILL.md",
     "text": "shoresh-test",
     "bucket": "D",
     "reason": "the test org alias"
   },
   {
-    "path": ".claude/skills/design-systems-slds-apply/SKILL.md",
+    "path": ".claude/salesforce/design-systems-slds-apply/SKILL.md",
     "text": "ShoreshHQ/shoresh-scheduling",
     "bucket": "D",
     "reason": "GitHub organisation and repository"
   },
   {
-    "path": ".claude/skills/dx-code-analyzer-run/SKILL.md",
+    "path": ".claude/salesforce/dx-code-analyzer-run/SKILL.md",
     "text": "shoresh-test",
     "bucket": "D",
     "reason": "the test org alias"
   },
   {
-    "path": ".claude/skills/dx-code-analyzer-run/SKILL.md",
+    "path": ".claude/salesforce/dx-code-analyzer-run/SKILL.md",
     "text": "ShoreshHQ/shoresh-scheduling",
     "bucket": "D",
     "reason": "GitHub organisation and repository"
   },
   {
-    "path": ".claude/skills/experience-accessibility-validate/SKILL.md",
+    "path": ".claude/salesforce/experience-accessibility-validate/SKILL.md",
     "text": "shoresh-test",
     "bucket": "D",
     "reason": "the test org alias"
   },
   {
-    "path": ".claude/skills/experience-accessibility-validate/SKILL.md",
+    "path": ".claude/salesforce/experience-accessibility-validate/SKILL.md",
     "text": "ShoreshHQ/shoresh-scheduling",
     "bucket": "D",
     "reason": "GitHub organisation and repository"
   },
   {
-    "path": ".claude/skills/experience-lds-best-practices-apply/SKILL.md",
+    "path": ".claude/salesforce/experience-lds-best-practices-apply/SKILL.md",
     "text": "shoresh-test",
     "bucket": "D",
     "reason": "the test org alias"
   },
   {
-    "path": ".claude/skills/experience-lds-best-practices-apply/SKILL.md",
+    "path": ".claude/salesforce/experience-lds-best-practices-apply/SKILL.md",
     "text": "ShoreshHQ/shoresh-scheduling",
     "bucket": "D",
     "reason": "GitHub organisation and repository"
   },
   {
-    "path": ".claude/skills/experience-lwc-base-components-integrate/SKILL.md",
+    "path": ".claude/salesforce/experience-lwc-base-components-integrate/SKILL.md",
     "text": "shoresh-test",
     "bucket": "D",
     "reason": "the test org alias"
   },
   {
-    "path": ".claude/skills/experience-lwc-base-components-integrate/SKILL.md",
+    "path": ".claude/salesforce/experience-lwc-base-components-integrate/SKILL.md",
     "text": "ShoreshHQ/shoresh-scheduling",
     "bucket": "D",
     "reason": "GitHub organisation and repository"
   },
   {
-    "path": ".claude/skills/experience-lwc-generate/SKILL.md",
+    "path": ".claude/salesforce/experience-lwc-generate/SKILL.md",
     "text": "projects/shoresh-design-guide.md",
     "bucket": "D",
     "reason": "a wiki page name (the venture's wiki, outside the product)"
   },
   {
-    "path": ".claude/skills/experience-lwc-generate/SKILL.md",
+    "path": ".claude/salesforce/experience-lwc-generate/SKILL.md",
     "text": "shoresh-test",
     "bucket": "D",
     "reason": "the test org alias"
   },
   {
-    "path": ".claude/skills/experience-lwc-generate/SKILL.md",
+    "path": ".claude/salesforce/experience-lwc-generate/SKILL.md",
     "text": "ShoreshHQ/shoresh-scheduling",
     "bucket": "D",
     "reason": "GitHub organisation and repository"
   },
   {
-    "path": ".claude/skills/experience-lwc-security-validate/SKILL.md",
+    "path": ".claude/salesforce/experience-lwc-security-validate/SKILL.md",
     "text": "shoresh-test",
     "bucket": "D",
     "reason": "the test org alias"
   },
   {
-    "path": ".claude/skills/experience-lwc-security-validate/SKILL.md",
+    "path": ".claude/salesforce/experience-lwc-security-validate/SKILL.md",
     "text": "ShoreshHQ/shoresh-scheduling",
     "bucket": "D",
     "reason": "GitHub organisation and repository"
   },
   {
-    "path": ".claude/skills/platform-apex-generate/SKILL.md",
+    "path": ".claude/salesforce/platform-apex-generate/SKILL.md",
     "text": "shoresh-test",
     "bucket": "D",
     "reason": "the test org alias"
   },
   {
-    "path": ".claude/skills/platform-apex-generate/SKILL.md",
+    "path": ".claude/salesforce/platform-apex-generate/SKILL.md",
     "text": "ShoreshHQ/shoresh-scheduling",
     "bucket": "D",
     "reason": "GitHub organisation and repository"
   },
   {
-    "path": ".claude/skills/platform-apex-logs-debug/SKILL.md",
+    "path": ".claude/salesforce/platform-apex-logs-debug/SKILL.md",
     "text": "shoresh-test",
     "bucket": "D",
     "reason": "the test org alias"
   },
   {
-    "path": ".claude/skills/platform-apex-logs-debug/SKILL.md",
+    "path": ".claude/salesforce/platform-apex-logs-debug/SKILL.md",
     "text": "ShoreshHQ/shoresh-scheduling",
     "bucket": "D",
     "reason": "GitHub organisation and repository"
   },
   {
-    "path": ".claude/skills/platform-apex-test-generate/SKILL.md",
+    "path": ".claude/salesforce/platform-apex-test-generate/SKILL.md",
     "text": "shoresh-test",
     "bucket": "D",
     "reason": "the test org alias"
   },
   {
-    "path": ".claude/skills/platform-apex-test-generate/SKILL.md",
+    "path": ".claude/salesforce/platform-apex-test-generate/SKILL.md",
     "text": "ShoreshHQ/shoresh-scheduling",
     "bucket": "D",
     "reason": "GitHub organisation and repository"
   },
   {
-    "path": ".claude/skills/platform-custom-field-generate/SKILL.md",
+    "path": ".claude/salesforce/platform-custom-field-generate/SKILL.md",
     "text": "shoresh-test",
     "bucket": "D",
     "reason": "the test org alias"
   },
   {
-    "path": ".claude/skills/platform-custom-field-generate/SKILL.md",
+    "path": ".claude/salesforce/platform-custom-field-generate/SKILL.md",
     "text": "ShoreshHQ/shoresh-scheduling",
     "bucket": "D",
     "reason": "GitHub organisation and repository"
   },
   {
-    "path": ".claude/skills/platform-custom-object-generate/SKILL.md",
+    "path": ".claude/salesforce/platform-custom-object-generate/SKILL.md",
     "text": "shoresh-test",
     "bucket": "D",
     "reason": "the test org alias"
   },
   {
-    "path": ".claude/skills/platform-custom-object-generate/SKILL.md",
+    "path": ".claude/salesforce/platform-custom-object-generate/SKILL.md",
     "text": "ShoreshHQ/shoresh-scheduling",
     "bucket": "D",
     "reason": "GitHub organisation and repository"
   },
   {
-    "path": ".claude/skills/platform-custom-tab-generate/SKILL.md",
+    "path": ".claude/salesforce/platform-custom-tab-generate/SKILL.md",
     "text": "shoresh-test",
     "bucket": "D",
     "reason": "the test org alias"
   },
   {
-    "path": ".claude/skills/platform-custom-tab-generate/SKILL.md",
+    "path": ".claude/salesforce/platform-custom-tab-generate/SKILL.md",
     "text": "ShoreshHQ/shoresh-scheduling",
     "bucket": "D",
     "reason": "GitHub organisation and repository"
   },
   {
-    "path": ".claude/skills/platform-docs-get/SKILL.md",
+    "path": ".claude/salesforce/platform-docs-get/SKILL.md",
     "text": "shoresh-test",
     "bucket": "D",
     "reason": "the test org alias"
   },
   {
-    "path": ".claude/skills/platform-docs-get/SKILL.md",
+    "path": ".claude/salesforce/platform-docs-get/SKILL.md",
     "text": "ShoreshHQ/shoresh-scheduling",
     "bucket": "D",
     "reason": "GitHub organisation and repository"
   },
   {
-    "path": ".claude/skills/platform-permission-set-generate/SKILL.md",
+    "path": ".claude/salesforce/platform-permission-set-generate/SKILL.md",
     "text": "shoresh-test",
     "bucket": "D",
     "reason": "the test org alias"
   },
   {
-    "path": ".claude/skills/platform-permission-set-generate/SKILL.md",
+    "path": ".claude/salesforce/platform-permission-set-generate/SKILL.md",
     "text": "ShoreshHQ/shoresh-scheduling",
     "bucket": "D",
     "reason": "GitHub organisation and repository"
   },
   {
-    "path": ".claude/skills/platform-soql-query/SKILL.md",
+    "path": ".claude/salesforce/platform-soql-query/SKILL.md",
     "text": "shoresh-test",
     "bucket": "D",
     "reason": "the test org alias"
   },
   {
-    "path": ".claude/skills/platform-soql-query/SKILL.md",
+    "path": ".claude/salesforce/platform-soql-query/SKILL.md",
     "text": "ShoreshHQ/shoresh-scheduling",
     "bucket": "D",
     "reason": "GitHub organisation and repository"
   },
   {
-    "path": ".claude/skills/platform-validation-rule-generate/SKILL.md",
+    "path": ".claude/salesforce/platform-validation-rule-generate/SKILL.md",
     "text": "shoresh-test",
     "bucket": "D",
     "reason": "the test org alias"
   },
   {
-    "path": ".claude/skills/platform-validation-rule-generate/SKILL.md",
+    "path": ".claude/salesforce/platform-validation-rule-generate/SKILL.md",
     "text": "ShoreshHQ/shoresh-scheduling",
     "bucket": "D",
     "reason": "GitHub organisation and repository"
@@ -1012,5 +1012,83 @@
     "text": "cd shoresh-scheduling",
     "bucket": "D",
     "reason": "the folder a clone makes"
+  },
+  {
+    "path": "shoresh",
+    "text": "shoresh",
+    "bucket": "D",
+    "reason": "the command and its skill, which Greg named (docs/adr/0037)"
+  },
+  {
+    "path": ".claude/skills/shoresh",
+    "text": "shoresh",
+    "bucket": "D",
+    "reason": "the command and its skill, which Greg named (docs/adr/0037)"
+  },
+  {
+    "path": "skills/shoresh/*",
+    "text": "shoresh",
+    "bucket": "D",
+    "reason": "the command and its skill, which Greg named (docs/adr/0037)"
+  },
+  {
+    "path": "scripts/__tests__/one-command.test.js",
+    "text": "shoresh",
+    "bucket": "D",
+    "reason": "the command and its skill, which Greg named (docs/adr/0037)"
+  },
+  {
+    "path": "CLAUDE.md",
+    "text": "./shoresh",
+    "bucket": "D",
+    "reason": "the command and its skill, which Greg named (docs/adr/0037)"
+  },
+  {
+    "path": "MENU.md",
+    "text": "./shoresh",
+    "bucket": "D",
+    "reason": "the command and its skill, which Greg named (docs/adr/0037)"
+  },
+  {
+    "path": "cloudflare/README.md",
+    "text": "./shoresh",
+    "bucket": "D",
+    "reason": "the command and its skill, which Greg named (docs/adr/0037)"
+  },
+  {
+    "path": "skills/install-cloudflare/SKILL.md",
+    "text": "./shoresh",
+    "bucket": "D",
+    "reason": "the command and its skill, which Greg named (docs/adr/0037)"
+  },
+  {
+    "path": "skills/put-trial-online/SKILL.md",
+    "text": "./shoresh",
+    "bucket": "D",
+    "reason": "the command and its skill, which Greg named (docs/adr/0037)"
+  },
+  {
+    "path": "package.json",
+    "text": "\"shoresh\": \"skills/shoresh/cli.js\"",
+    "bucket": "D",
+    "reason": "the command and its skill, which Greg named (docs/adr/0037)"
+  },
+  {
+    "path": "package-lock.json",
+    "text": "\"shoresh\": \"skills/shoresh/cli.js\"",
+    "bucket": "D",
+    "reason": "the command and its skill, which Greg named (docs/adr/0037)"
+  },
+  {
+    "path": "scripts/ci-pr-category.js",
+    "text": "skills/shoresh",
+    "bucket": "D",
+    "reason": "the command and its skill, which Greg named (docs/adr/0037)"
+  },
+  {
+    "path": "scripts/ci-pr-category.js",
+    "text": "/^shoresh$/",
+    "bucket": "D",
+    "reason": "the command and its skill, which Greg named (docs/adr/0037)"
   }
 ]

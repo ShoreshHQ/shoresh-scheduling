@@ -3,6 +3,9 @@
   "private": true,
   "version": "1.0.0",
   "description": "Shoresh Scheduling: day-camp scheduling for Salesforce",
+  "bin": {
+    "shoresh": "skills/shoresh/cli.js"
+  },
   "scripts": {
     "ready": "node scripts/ready.js",
     "lint": "eslint --max-warnings 0 . && node scripts/template-classes.js && node scripts/style-drift.js && node scripts/wording.js && node scripts/held-words.js && node scripts/protocol-index.js --missing && node scripts/old-name.js && node scripts/ci-pr-category.js --unplaced && node scripts/ci-split.js homeless && node scripts/apex-aura-inputs.js && node scripts/refusal-advice.js",
