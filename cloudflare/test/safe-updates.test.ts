@@ -450,6 +450,15 @@ describe("records from a newer Shoresh are refused untouched", () => {
       const local = place.campNamed(`newer-${what.replaceAll(" ", "-")}`);
       await lay(local, sample);
       const was = await tables(local);
+      // The object's own no, whatever a page would make of what it was sent.
+      const reply = await local.send(`${place.server().url}/camp/read`, {
+        method: "POST",
+        body: JSON.stringify({ what: "camp" })
+      });
+      const { failure } = (await reply.json()) as {
+        failure?: { problem: { says: string } };
+      };
+      assert.equal(failure?.problem.says, "savedByNewerVersion", what);
       await assert.rejects(opened(local), NewerCamp, what);
       assert.deepEqual(await tables(local), was, what);
     }
