@@ -30,6 +30,26 @@ export function deepFind(
   return null;
 }
 
+const ASK_AGAIN_MS = 5000;
+const waiting = new WeakMap<IntersectionObserver, number>();
+
+/**
+ * For a card whose question of who is signed in got no answer: has `shown` told anew about `at` in a
+ * while, so it asks again if that is still on the screen.
+ */
+export function lookAgain(shown: IntersectionObserver, at: Element): void {
+  clearTimeout(waiting.get(shown));
+  waiting.set(
+    shown,
+    window.setTimeout(() => {
+      if (at.isConnected) {
+        shown.unobserve(at);
+        shown.observe(at);
+      }
+    }, ASK_AGAIN_MS)
+  );
+}
+
 /** The email signed in with, or null when it can't be told now. */
 async function emailNow(): Promise<string | null> {
   try {

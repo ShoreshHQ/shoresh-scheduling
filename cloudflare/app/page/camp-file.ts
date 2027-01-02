@@ -2,8 +2,9 @@
  * The camp file's card on a camp's own site, on the Settings screen, for an admin alone
  * (src/access/roles.ts, `useCampFile`; Greg, 2027-01-02: "only admins can save it, names included").
  *
- * For saving, the card is the whole rule: a scheduler's page already loads the whole camp to work with,
- * so the server can't refuse that read without breaking scheduling.
+ * For saving, the card is the whole rule, which asks again who is signed in before it hands over a file:
+ * a scheduler's page already loads the whole camp to work with, so the server can't refuse that read
+ * without breaking scheduling.
  *
  * Save Camp File: the whole camp as one file, to this computer (door/camp-file.ts). Its sentence is the
  * desktop app's (ADR 2026-10-13, whole-camp file), with the campers' names said too.
@@ -16,6 +17,7 @@
 import { reasonOf } from "c/errors";
 import { WAIT_MS } from "../../../screens/records/web.ts";
 import {
+  adminsAlone,
   campFile,
   holds,
   openCampFile,
@@ -23,7 +25,7 @@ import {
   type ToOpen
 } from "../door/camp-file.ts";
 import { askToSignIn } from "./sign-in-again.ts";
-import { deepFind } from "./signed-in.ts";
+import { deepFind, lookAgain } from "./signed-in.ts";
 
 /** The screen itself: the menu's Settings entry carries the same mark. */
 const SETTINGS = 'div[data-screen="learned"]';
@@ -184,9 +186,14 @@ function fileCard(): HTMLElement {
         isBusy = false;
       });
   };
-  /** The camp as it is now, to this computer: what was read, and the name it went under. */
+  /**
+   * The camp as it is now, to this computer, if an admin is still who is signed in: what was read, and
+   * the name it went under.
+   */
   const copied = async () => {
     const now = await campFile(".", undefined, askToSignIn);
+    // Asked after the read, which may have had someone sign in.
+    adminsAlone(await mayUse());
     const name = fileName(now.campName);
     toThisComputer(now.text, name);
     return { now, name };
@@ -299,8 +306,8 @@ function fileCard(): HTMLElement {
 /**
  * Puts the card below who is signed in, and below the People card, for an admin alone. Who is looking is
  * asked each time Settings is shown, as someone else may have signed in since, in another tab. No answer
- * changes nothing: a scheduler is shown no card meanwhile, and an admin who has it keeps it, or else
- * gets it the next time Settings is shown.
+ * changes nothing, and it is asked again in a few seconds: a scheduler is shown no card meanwhile, and an
+ * admin who has it keeps it.
  */
 export function campFileInSettings(page: Document): void {
   const card = fileCard();
@@ -328,6 +335,9 @@ export function campFileInSettings(page: Document): void {
       void mayUse().then((may) => {
         isAsking = false;
         if (may === null) {
+          if (settings !== null) {
+            lookAgain(shown, settings);
+          }
           return;
         }
         isAdmin = may;

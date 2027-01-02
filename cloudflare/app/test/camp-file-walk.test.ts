@@ -197,6 +197,24 @@ describe("opening a camp file, walked", () => {
         await pressed(page, "open-copy").waitFor();
         assert.match(await card(page).innerText(), /Summer 2026/);
         await pressed(page, "open-cancel").click();
+        // A scheduler signs in, in another tab, with the question still to come: no copy for them.
+        await choose(page, before.text);
+        await pressed(page, "open-copy").waitFor();
+        let files = 0;
+        page.on("download", () => (files += 1));
+        await tables().run({
+          query: `INSERT OR IGNORE INTO "person" ("email", "role") VALUES (?, ?)`,
+          values: [SCHEDULER, "scheduler"]
+        });
+        await signedInAs(SCHEDULER)(page);
+        await pressed(page, "open-copy").click();
+        await card(page)
+          .getByRole("alert")
+          .getByText(/Only an admin/)
+          .waitFor();
+        assert.equal(files, 0);
+        assert.ok(!(await pressed(page, "open-replace").isVisible()));
+        await signedInAs(OWNER)(page);
         await menuGo(page, "roots");
         await page.getByText("Summer 2026").first().waitFor();
       },
@@ -237,7 +255,7 @@ describe("opening a camp file, walked", () => {
       }
     ));
 
-  it("comes to an admin at the next visit when the camp couldn't say who they are", () =>
+  it("comes to an admin, as People does, a few seconds after the camp couldn't say who they are", () =>
     chrome.walked(
       DESK,
       async (page) => {
@@ -245,8 +263,7 @@ describe("opening a camp file, walked", () => {
         await page.waitForTimeout(600);
         assert.equal(await card(page).count(), 0);
         await page.unroute("**/me");
-        await menuGo(page, "roots");
-        await menuGo(page, "learned");
+        // Settings stays shown: the camp is asked again by itself.
         await pressed(page, "save-file").waitFor();
         await pressed(page, "open-file").waitFor();
         assert.match(await card(page).innerText(), /campers' names/);

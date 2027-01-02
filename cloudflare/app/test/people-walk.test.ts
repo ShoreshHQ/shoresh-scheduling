@@ -341,8 +341,9 @@ describe("the People card in Settings, walked", () => {
         await comeBack(page);
         await rows(page).first().waitFor();
       },
-      // Settings asks twice who is looking: for this card, and for the email beside Sign Out.
-      { at, allowed: [/ERR_FAILED/, /ERR_FAILED/] }
+      // Settings asks three times who is looking: for this card, for the camp file's, and for the email
+      // beside Sign Out.
+      { at, allowed: [/ERR_FAILED/, /ERR_FAILED/, /ERR_FAILED/] }
     ));
 
   it("has no controls on an admin's own row", () =>

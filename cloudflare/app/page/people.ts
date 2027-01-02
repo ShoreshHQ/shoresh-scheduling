@@ -13,6 +13,7 @@ import { WAIT_MS } from "../../../screens/records/web.ts";
 import { ABOUT_THE_PERSON } from "../../../screens/week/failures.ts";
 import type { Role } from "../../src/access/roles.ts";
 import { askToSignIn } from "./sign-in-again.ts";
+import { lookAgain } from "./signed-in.ts";
 
 interface Listed {
   readonly email: string;
@@ -330,7 +331,8 @@ function deepFind(root: ParentNode, selector: string): HTMLElement | null {
 
 /**
  * Puts the card first on Settings whenever the app draws that screen, for an admin alone. Who is
- * looking is asked when Settings is shown, and again the next time if no answer came.
+ * looking is asked when Settings is shown, and again in a few seconds, or the next time, if no answer
+ * came.
  */
 export function peopleInSettings(page: Document): void {
   let people: ReturnType<typeof peopleCard> | null = null;
@@ -365,6 +367,9 @@ export function peopleInSettings(page: Document): void {
     const got = await once("me");
     isAsking = false;
     if ("words" in got) {
+      if (settings !== null) {
+        lookAgain(shown, settings);
+      }
       return;
     }
     const { email, may } = got.answer as {
