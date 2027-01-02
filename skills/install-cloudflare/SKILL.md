@@ -11,7 +11,7 @@ camp asks. The Worker is `camp-scheduling`; that name is lasting, because the re
 **Tell the person this first:** these steps have never been run on a real Cloudflare account. Every
 dashboard step is marked [not seen]. Shoresh has still to rehearse them, before the first real camp.
 Until then put **made-up camps only** in it: no real campers, families or staff, even if the install
-ends well. This warning leaves the skill once the rehearsal is done.
+or an update ends well. This warning leaves the skill once the rehearsal is done.
 
 ## Rules for the agent
 

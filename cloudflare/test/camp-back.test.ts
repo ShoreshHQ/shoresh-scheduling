@@ -12,6 +12,7 @@ import {
   put,
   sh,
   run,
+  go,
   script,
   HOST,
   says,
@@ -84,6 +85,15 @@ describe("the version from before, put back on request", () => {
     assert.match(out, why);
     assert.doesNotMatch(out, / go [0-9a-f]{8}/);
     assert.deepEqual(changes(), [], out);
+  };
+
+  /** As `refuses`, once other changes have been made. */
+  const refuses2 = (why: RegExp): void => {
+    const before = changes();
+    const { code, out } = look();
+    assert.equal(code, 1, out);
+    assert.match(out, why);
+    assert.deepEqual(changes(), before, out);
   };
 
   it("looks, then on the person's yes goes back and checks from outside", () => {
@@ -282,14 +292,110 @@ describe("the version from before, put back on request", () => {
     assert.match(cut.out, /^STOPPED: .*didn't finish/m);
   });
 
-  it("says so when the one it would put back is newer than what runs", () => {
-    const old = HEAD();
-    commit("note.txt", "x");
-    const newer = HEAD();
+  it("never offers the update that was taken back", () => {
+    ran({ ...SETTINGS, SCHEDULER_COMMIT: HEAD() });
+    commit("note.txt", "an update that opens the site");
+    outside(SIGN_IN, "200||");
+    const update = go("deploy-camp.sh", "update");
+    assert.match(update.out, /^WENT BACK/m);
+    refuses2(/isn't in the history/);
+  });
+
+  it("never offers what was mended from the version before it", () => {
+    const first = HEAD();
+    commit("note.txt", "the broken one");
+    const broken = HEAD();
+    checkout(first);
+    commit("fix.txt", "the older code, mended");
     ran(
-      { ...SETTINGS, SCHEDULER_COMMIT: newer },
-      { ...SETTINGS, SCHEDULER_COMMIT: old }
+      { ...SETTINGS, SCHEDULER_COMMIT: first },
+      { ...SETTINGS, SCHEDULER_COMMIT: broken },
+      { ...SETTINGS, SCHEDULER_COMMIT: HEAD() }
     );
-    assert.match(look().out, /^Note: .*NEWER/m);
+    refuses(/taken back or mended/);
+  });
+
+  it("says what has to be true of the version before", () => {
+    broke();
+    assert.match(
+      look().out,
+      /^Only if: .*opened.*never open to strangers.*mend/m
+    );
+  });
+
+  /** Four versions of four commits, each made from the one before. */
+  const four = (): string[] =>
+    ["a", "b", "c", "d"].map((name) => {
+      commit(`${name}.txt`, name);
+      return HEAD();
+    });
+
+  it("puts back the latest of the earlier versions", () => {
+    const commits = four();
+    ran(...commits.map((one) => ({ ...SETTINGS, SCHEDULER_COMMIT: one })));
+    const seen = look();
+    assert.match(
+      seen.out,
+      new RegExp(`^Back to: .*${commits[2] ?? ""}`, "m"),
+      seen.out
+    );
+    outside(SIGN_IN, SIGN_IN);
+    asPrinted(seen.out);
+    assert.match(rollbacks()[0] ?? "", /^wrangler rollback v2 /);
+  });
+
+  it("passes over an earlier one that hadn't all the traffic", () => {
+    const commits = four();
+    ran(...commits.map((one) => ({ ...SETTINGS, SCHEDULER_COMMIT: one })));
+    says("history.json", JSON.stringify(["v0", "v1", ["v2", "v0"], "v3"]));
+    assert.match(
+      look().out,
+      new RegExp(`^Back to: .*${commits[1] ?? ""}`, "m")
+    );
+  });
+
+  it("refuses when a sign-in setting is hidden, so can't be compared", () => {
+    for (const name of ["OWNER_EMAIL", "ACCESS_AUD", "ACCESS_TEAM_DOMAIN"]) {
+      const was = HEAD();
+      commit(`${name}.txt`, "x");
+      const hidden = (one: string): Vars => ({
+        ...without(name),
+        SCHEDULER_COMMIT: one
+      });
+      ran(hidden(was), hidden(HEAD()));
+      for (const file of ["kept.json", "worker.json"]) {
+        const at = path.join(dir, file);
+        put(
+          at,
+          readFileSync(at, "utf8").replaceAll(
+            '"vars":',
+            `"secrets":["${name}"],"vars":`
+          )
+        );
+      }
+      refuses(/hidden/);
+    }
+  });
+
+  it("looks again right before it goes back", () => {
+    broke();
+    outside(SIGN_IN, SIGN_IN);
+    const seen = look();
+    says("shut-now");
+    const done = asPrinted(seen.out);
+    assert.equal(done.code, 1, done.out);
+    assert.match(done.out, /^STOPPED: .*changed in Cloudflare/m);
+    assert.deepEqual(rollbacks(), []);
+  });
+
+  it("says a stranger was being answered, though going back shut them out", () => {
+    broke();
+    outside(SIGN_IN, "200||");
+    // The version that runs is open; the one before is not.
+    const done = asPrinted(look().out);
+    assert.equal(done.code, 2, done.out);
+    assert.match(done.out, /^WARNING: .*stranger/m);
+    assert.match(done.out.trim().split("\n").at(-1) ?? "", /stranger/);
+    assert.doesNotMatch(done.out, /^DONE/m);
   });
 });

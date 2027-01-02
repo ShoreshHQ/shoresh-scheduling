@@ -221,8 +221,14 @@ const record = (before, next) => {
 const absent = () => fail("A request to the Cloudflare API failed.\\n\\n  This Worker does not exist on your account. [code: 10007]");
 if (args[0] === "deployments") {
   if (!worker) absent();
-  const live = (id) => [{ version_id: id, percentage: 100 }];
+  // An entry that is a list had its traffic split.
+  const live = (id) => Array.isArray(id) ? id.map((each) => ({ version_id: each, percentage: 50 })) : [{ version_id: id, percentage: 100 }];
   if (args[1] === "list") {
+    // The person shuts the site while the history is being read.
+    if (there("shut-now")) {
+      const { OWNER_EMAIL: _, ...vars } = worker.vars;
+      writeFileSync(dir + "/worker.json", JSON.stringify({ version: "shut", vars }));
+    }
     // Oldest first, as wrangler prints them.
     const past = ran();
     if (past.at(-1) !== worker.version) past.push(worker.version);

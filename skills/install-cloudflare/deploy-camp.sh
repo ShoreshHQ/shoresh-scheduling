@@ -148,6 +148,19 @@ theirs() {
   printf '%s' "$live" | from_json "JSON.stringify(json.resources.bindings.filter((one) => ['ACCESS_TEAM_DOMAIN', 'ACCESS_AUD', 'OWNER_EMAIL', 'GO_BACK', 'SCHEDULER_ADDRESS'].includes(one.name)).map((one) => [one.name, one.type, one.text]).sort())"
 }
 
+# check-camp.sh's closing lines advise what to do, which a run that goes on would overtake: so what it
+# saw is printed here, and its advice (`advice`) only where the run ends on it.
+saw() { printf '%s\n' "$seen" | grep -Ev '^  check: (STOPPED|NEEDS YOU|DONE|Not seen)'; }
+advice() { printf '%s\n' "$seen" | grep -E '^  check: (STOPPED|NEEDS YOU)'; return 0; }
+warn_if_open() {
+  stranger_in || return 0
+  say
+  say "WARNING: a stranger was already answered at https://$recorded, before this changes anything. Tell the person now:"
+  saw
+}
+# An update that stays, with its check failing.
+stays() { advice; stop "$@"; }
+
 # From outside, as a stranger: sets `outside` to check-camp.sh's end and `seen` to what it said. A
 # failure is asked about again, as a new version can be slow to answer.
 ask_outside() {
@@ -188,7 +201,7 @@ put_back() {
   ask_outside
   unasked=""
   say "Checked again:"
-  printf '%s\n' "$seen"
+  saw
 }
 
 # After an update or a mend: what a stranger gets now. An update that made that fail is taken back to
@@ -199,24 +212,24 @@ check_after() {
   unasked=""
   say
   say "Checked from outside after the upload, as a stranger, at the address recorded (https://$recorded):"
-  printf '%s\n' "$seen"
+  saw
   [ "$outside" -ne 2 ] || needs_you "uploaded, but Cloudflare's sign-in isn't in front of it (SHUT above), so nobody gets in." "the person sets it up (sign-in.md), then run 'sh $here/camp-health.sh'."
   [ "$outside" -ne 0 ] || return 0
   kept_up="The new version (commit $commit) is still what runs."
   # Anything but a fail is the check itself not finishing: no reason to go back, and no pass.
   [ "$outside" -eq 1 ] || stop "uploaded, but the check from outside didn't finish, so it is NOT checked. $kept_up" "run 'sh $here/check-camp.sh $recorded' and read what it says."
-  ways="fix it and upload again (update.md, 'A camp that won't open'), or shut the site (remove.md)."
+  ways="fix it and upload again (update.md, 'A camp that won't open')."
   ! stranger_in || ways="shut the site first (remove.md), as a stranger is being answered; then fix it and upload again (update.md, 'A camp that won't open')."
   # Only a check that ran to its end and didn't fail can show that the update broke it.
   case "$outside_before" in
     0 | 2) ;;
-    1) stop "uploaded, and the check fails (FAIL above). It failed before this update too, perhaps differently, so it isn't taken back. $kept_up" "$ways" ;;
-    *) stop "uploaded, and the check fails (FAIL above). The check before this update didn't finish, so it can't be told that the update caused it, and it isn't taken back. $kept_up" "$ways" ;;
+    1) stays "uploaded, and the check fails (FAIL above). It failed before this update too, perhaps differently, so it isn't taken back. $kept_up" "$ways" ;;
+    *) stays "uploaded, and the check fails (FAIL above). The check before this update didn't finish, so it can't be told that the update caused it, and it isn't taken back. $kept_up" "$ways" ;;
   esac
-  [ "$mend" -eq 0 ] || stop "uploaded, and the check fails (FAIL above). What ran before was the broken one, so it isn't put back. $kept_up" "$ways"
+  [ "$mend" -eq 0 ] || stays "uploaded, and the check fails (FAIL above). What ran before was the broken one, so it isn't put back. $kept_up" "$ways"
   case "$tables" in
-    changed) stop "uploaded, and the check fails (FAIL above), but the camp's tables changed with this update, so it is not taken back: the version before would refuse them. $kept_up" "$ways" ;;
-    unknown) stop "uploaded, and the check fails (FAIL above), but this copy of the code can't compare the camp's tables with the version before, so it is not taken back. $kept_up" "$ways" ;;
+    changed) stays "uploaded, and the check fails (FAIL above), but the camp's tables changed with this update, so it is not taken back: the version before would refuse them. $kept_up" "$ways" ;;
+    unknown) stays "uploaded, and the check fails (FAIL above), but this copy of the code can't compare the camp's tables with the version before, so it is not taken back. $kept_up" "$ways" ;;
   esac
   say
   say "The check failed, so the version from before is being put back."
@@ -224,9 +237,13 @@ check_after() {
   # The checks take a while, and a setting changed in the dashboard makes a version of its own.
   uploaded="$version"
   look_again
-  [ "$worker" = ours ] && [ "$version" = "$uploaded" ] || stop "uploaded, and the check failed (FAIL above), but the camp's Shoresh was changed in Cloudflare since, so it is not taken back over that change." "run 'sh $here/camp-health.sh': it says what runs now. Then $ways"
+  [ "$worker" = ours ] && [ "$version" = "$uploaded" ] || stays "uploaded, and the check failed (FAIL above), but the camp's Shoresh was changed in Cloudflare since, so it is not taken back over that change." "run 'sh $here/camp-health.sh': it says what runs now. Then $ways"
   # One changed while it uploaded is in the version before too, as it was: a shut site would open.
-  [ "$(theirs)" = "$kept_settings" ] || stop "uploaded, and the check failed (FAIL above), but a setting the person makes isn't what it was before the upload, so it is not taken back over that change." "run 'sh $here/camp-health.sh': it says what is there. Then $ways"
+  [ "$(theirs)" = "$kept_settings" ] || stays "uploaded, and the check failed (FAIL above), but a setting the person makes isn't what it was before the upload, so it is not taken back over that change." "run 'sh $here/camp-health.sh': it says what is there. Then $ways"
+  # A hidden one has no value to compare.
+  case "$kept_settings" in
+    *secret_text*) stays "uploaded, and the check failed (FAIL above), but a setting the person makes is hidden, so it can't be told that it is what it was: it is not taken back." "run 'sh $here/camp-health.sh': it says what is there. Then $ways" ;;
+  esac
   put_back
   say "WENT BACK: Cloudflare runs the version from before again, commit $was. The update is not online; the camp file and the camp's records were not touched.${newer:+ $newer}"
   stop "the update failed its check and was taken back." "tell the person it was tried, failed and was taken back, and have them sign in to see their camp. Fix the code before trying again.$([ "$outside" -ne 1 ] || say " The check still FAILS after going back, so the update may not be the cause. If a stranger is answered, shut the site first (remove.md).")"
@@ -284,7 +301,12 @@ go_back_one() {
   esac
   [ "$signed" = true ] || stop "the version before lacks the sign-in settings, so nobody could get in." "$mend_it"
   [ "$earlier_settings" = "$kept_settings" ] || stop "a setting the person makes (the sign-in, who the owner is, GO_BACK or the address) was changed since the version before, and going back would undo that, which could open a site that was shut." "$mend_it"
+  case "$kept_settings" in
+    *secret_text*) stop "a setting the person makes is hidden (added as a secret), so it can't be told that the version before has the same." "$mend_it" ;;
+  esac
   [ "$was" != "$running" ] || stop "the version before runs the same code (commit $was), so going back would not mend anything." "$mend_it"
+  # Only to code this one was made from: else it may be the update that was taken back, or mended.
+  git -C "$repo" merge-base --is-ancestor "$was" "$running" || stop "the version before isn't in the history of the one running (as far as this copy of the code tells), so it may be one that was taken back or mended, and it isn't put back." "$mend_it"
 
   say
   say "Account: $account_name (the person checks this is the camp's)"
@@ -293,7 +315,7 @@ go_back_one() {
   say "Back to: commit $was, the version that ran just before"
   say "Will:    put that version back at once, with the same sign-in settings, and check from outside."
   say "Not:     the camp's records are not touched or copied: they stay as they are now, with whatever the newer version did to them. No camp file is needed, as a broken Shoresh can't save one, so the last one the person saved may be older than the records."
-  ! git -C "$repo" merge-base --is-ancestor "$running" "$was" || say "Note:    that is a NEWER version than the one running: it may be the one that was taken back."
+  say "Only if: that version opened, and was never open to strangers. Never after a mend or a WENT BACK: mend again (update.md)."
   [ -z "$newer" ] || say "Note:    $newer"
 
   if [ -z "$code_given" ]; then
@@ -305,6 +327,14 @@ go_back_one() {
   before="$earlier"
   failed="going back didn't happen or can't be told. The version that doesn't work may still be what runs."
   ways="$mend_it If a stranger is answered, shut the site first (remove.md)."
+  uploaded="$version"
+  if [ -n "$recorded" ]; then
+    ask_outside
+    warn_if_open
+  fi
+  # Asking takes a while, and the site may have been shut meanwhile.
+  look_again
+  [ "$worker" = ours ] && [ "$version" = "$uploaded" ] || stop "the camp's Shoresh was changed in Cloudflare since the look, so nothing was put back over that change." "run this again without 'go'."
   put_back
   [ -n "$recorded" ] || needs_you "the version from before is back, but no address is recorded, so it was NOT checked from outside." "the person sets SCHEDULER_ADDRESS (account.md, 'A new address'), then run 'sh $here/check-camp.sh <address>'."
   case "$outside" in
@@ -313,6 +343,7 @@ go_back_one() {
     1) stop "the version from before is back, and the check fails (FAIL above)." "$ways" ;;
     *) stop "the version from before is back, but the check from outside didn't finish, so it is NOT checked." "run 'sh $here/check-camp.sh $recorded' and read what it says." ;;
   esac
+  [ -z "${warned-}" ] || needs_you "the version from before is back, and this is no plain success: the camp's records may have been seen." "tell the person, then have them sign in and see their camp (update.md, step 5)."
   say "DONE: Cloudflare runs commit $was again. Next: the person signs in, reloads and sees their camp (update.md, step 5). Fix the code before updating again."
   exit 0
 }
@@ -387,11 +418,7 @@ outside_before=1
 if [ "$update" -eq 1 ] && [ -n "$recorded" ]; then
   ask_outside
   outside_before="$outside"
-  if stranger_in; then
-    say
-    say "WARNING: before this update a stranger was already answered at https://$recorded. Tell the person now:"
-    printf '%s\n' "$seen"
-  fi
+  warn_if_open
 fi
 
 # The build takes minutes: everything is looked at again, right before the upload.

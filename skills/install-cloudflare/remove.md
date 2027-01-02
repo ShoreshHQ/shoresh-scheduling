@@ -1,8 +1,15 @@
 # Shut it, or delete it
 
+## When to shut
+
+Shut first when **Shoresh answers a stranger** (`check-camp.sh` says `a stranger was answered`), and
+mend after. A blank page or an error (500) lets no stranger in: Shoresh is broken, so put the
+version before back or mend it ([update.md](update.md), "A camp that won't open"). After shutting,
+`back` refuses, since a setting changed: mend.
+
 ## Shut the door and keep the records
 
-First choice if something is wrong. The person, in the dashboard:
+The first choice when it must be shut. The person, in the dashboard:
 
 1. **Workers & Pages**, `camp-scheduling`, **Settings**, **Variables and Secrets**, delete `OWNER_EMAIL`,
    **Deploy** [not seen]. Nobody gets in. Adding it again opens it.
