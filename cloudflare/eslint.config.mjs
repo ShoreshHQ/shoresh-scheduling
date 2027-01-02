@@ -21,6 +21,8 @@ const STARTERS = {
   // Runs the preview's live check against this computer's own server only (localhost), to see it wait and give up.
   "test/app-check-live.test.ts": ["node:child_process"],
   "test/deploy-camp.test.ts": ["node:child_process"],
+  // What that file and camp-care.test.ts share: the install skill's scripts, run with stand-ins.
+  "test/install-camp.ts": ["node:child_process"],
   // Runs test files that never end, and a program that ends slowly.
   "test/time-limit.test.ts": ["node:child_process", "startProgram"],
   // The Worker as uploaded, which wrangler is stopped from building.

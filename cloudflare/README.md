@@ -161,8 +161,8 @@ else is then refused, as if something broke. The sign-in tests use a made-up lis
 ### What the camp's owner sets
 
 Three settings, made in the Cloudflare dashboard. The clicks, and the Access application they come
-from, are in `../skills/install-cloudflare/sign-in.md`, which puts a made-up camp online for a
-rehearsal:
+from, are in `../skills/install-cloudflare/sign-in.md`, part of the skill that installs a camp's own
+copy (`SKILL.md` there). It has never been run on a real account.
 
 | Setting              | What it is                                                              |
 | -------------------- | ----------------------------------------------------------------------- |
@@ -213,7 +213,8 @@ kept, but would be the Worker's only outside code, for the part that matters mos
 
 ## It can't go online by accident
 
-Putting it online is Greg's decision. There is one way up,
+Putting it online is the decision of whoever's account it is: Greg's for this project, the camp's for
+its own copy. There is one way up,
 `../skills/install-cloudflare/deploy-camp.sh`, which uploads only when told `go` with the code its
 look printed. Three things stop
 every other way, and `not-online.test.ts` holds each:

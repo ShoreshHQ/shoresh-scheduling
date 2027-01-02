@@ -6,7 +6,9 @@
  */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import {
   KEPT_FORMAT,
@@ -161,6 +163,45 @@ describe("Save Camp File", () => {
       [...new Set(file.rows.map(({ kind }) => kind))].toSorted(),
       Object.keys(KINDS).toSorted()
     );
+  });
+
+  // An update stops until this reader takes the file (skills/install-cloudflare/deploy-camp.sh).
+  it("is a file the install skill takes, and counts as Shoresh does", async () => {
+    const { local } = await campHolding("for the skill");
+    const { text, camp, rows } = await save(local.send);
+    const folder = mkdtempSync(path.join(tmpdir(), "camp-file-"));
+    try {
+      const now = new Date();
+      const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+        .map((part) => String(part).padStart(2, "0"))
+        .join("-");
+      const file = path.join(folder, `Camp ${day}.camp`);
+      writeFileSync(file, text);
+      // Not a literal, so the script stays out of the types of Node's tests.
+      const script = new URL(
+        "../../skills/install-cloudflare/camp-file.mjs",
+        import.meta.url
+      ).href;
+      const { lookAt } = (await import(script)) as {
+        lookAt: (file: string) => {
+          print: string;
+          when: string;
+          holds: string;
+        };
+      };
+      const read = lookAt(file);
+      assert.equal(read.print, (JSON.parse(text) as { print: string }).print);
+      assert.equal(read.when, "today");
+      const its = holds(camp, rows);
+      assert.deepEqual(read.holds.match(/\d+/g)?.map(Number), [
+        its.seasons.length,
+        its.weeks,
+        its.campers
+      ]);
+      assert.ok(its.campers > 0 && its.weeks > 0);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   it("is named by the camp's name", async () => {

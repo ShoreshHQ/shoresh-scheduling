@@ -3,7 +3,7 @@
 Citations: see `README.md`. **Built** (`cloudflare/`): a Worker that puts sign-in with roles in front of one
 camp, keeps that camp's records and gives out the whole app; and, apart from it, the preview's choice of
 made-up camps, static files for anyone with no sign-in. The Worker runs on a developer's own computer
-only. No camp can use it yet. The rest of this page under "Planned" is the plan (P, "The shape" and
+only. No camp uses it yet: the install steps are written, and never run on a real account. The rest of this page under "Planned" is the plan (P, "The shape" and
 step 6), not drawn from built code.
 
 ## Built: the Worker's answers
@@ -181,19 +181,9 @@ owner named in the settings**, not other admins. Everything done since the chose
 
 1. Turn `GO_BACK` on in the Worker's settings. The owner opens Shoresh, signed in, and agrees on the
    time (say "yesterday at 2 in the afternoon"). Turn it off again afterwards.
-2. In the browser's console on that page, with the time written with its zone (`Z`, or such as `-04:00`):
-
-   ```js
-   await (
-     await fetch(new URL("/camp/go-back", location.origin), {
-       method: "POST",
-       headers: { "content-type": "application/json" },
-       body: JSON.stringify({ to: "2026-07-06T14:00:00-04:00" })
-     })
-   ).json();
-   ```
-
-   A Shoresh that lives under a base path has it before `/camp/go-back`.
+2. In the browser's console on that page, paste the lines in the install skill's
+   [go-back.md](../../skills/install-cloudflare/go-back.md), with the time written with its zone (`Z`,
+   or such as `-04:00`). A Shoresh that lives under a base path has it before `/camp/go-back`.
 
 3. The answer, `{"answer":{"reverse":{"undo":"…"},"words":"…"}}`, says in `words` what was undone and
    holds how to take it back: sending `{"undo":"…"}` to the same address puts back what was just taken
