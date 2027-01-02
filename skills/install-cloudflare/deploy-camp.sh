@@ -145,6 +145,14 @@ ask_outside() {
   done
 }
 
+# The end when going back didn't happen or can't be told: `failed` and `ways` are check_after's.
+not_back() { stop "$failed" "run 'sh $here/camp-health.sh': it says what runs now. Then $ways"; }
+# A look that can't be made would end the run without saying what failed, so it is tried on its own first.
+look_again() {
+  (look_at_account) >/dev/null 2>&1 || not_back
+  look_at_account
+}
+
 # After an update or a mend: what a stranger gets now. An update that made that fail is taken back to
 # the version that was there, unless the camp's tables may have changed, which the old code refuses.
 check_after() {
@@ -173,12 +181,12 @@ check_after() {
   failed="uploaded, the check failed, and going back didn't happen or can't be told. The new version (commit $commit) may still be what runs."
   # The checks take a while, and a setting changed in the dashboard makes a version of its own.
   uploaded="$version"
-  look_at_account
+  look_again
   [ "$worker" = ours ] && [ "$version" = "$uploaded" ] || stop "uploaded, and the check failed (FAIL above), but the camp's Shoresh was changed in Cloudflare since, so it is not taken back over that change." "run 'sh $here/camp-health.sh': it says what runs now. Then $ways"
-  change looking rollback "$before" --name "$name" --message "Shoresh: back to $was" --durable-objects-code-update-mode immediate --yes || stop "$failed" "run 'sh $here/camp-health.sh': it says what runs now. Then $ways"
+  change looking rollback "$before" --name "$name" --message "Shoresh: back to $was" --durable-objects-code-update-mode immediate --yes || not_back
   after="the going back"
-  look_at_account
-  [ "$worker" = ours ] && [ "$version" = "$before" ] || { tell_heard; stop "$failed" "run 'sh $here/camp-health.sh': it says what runs now. Then $ways"; }
+  look_again
+  [ "$worker" = ours ] && [ "$version" = "$before" ] || { tell_heard; not_back; }
   ask_outside
   say "Checked again:"
   printf '%s\n' "$seen"

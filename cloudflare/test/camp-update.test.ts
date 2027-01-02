@@ -141,6 +141,35 @@ describe("an update checks itself", () => {
     assert.doesNotMatch(out, /as it did before/);
   });
 
+  it("still says what failed, and to shut the site, when Cloudflare can't be asked again", () => {
+    // Between the check and the going back, or just after it.
+    for (const how of [
+      "signed-out",
+      "account-fails",
+      "rolled-then-account-fails"
+    ]) {
+      changed(`${how}.txt`);
+      if (how.startsWith("rolled")) {
+        says(how);
+        outside(SIGN_IN, "200||");
+      } else {
+        outside(SIGN_IN, `200||'; : > "${dir}/${how}"; printf '`);
+      }
+      const { code, out } = go("deploy-camp.sh", "update");
+      assert.equal(code, 1, out);
+      const last = out.trim().split("\n").at(-1) ?? "";
+      assert.match(last, new RegExp(`^STOPPED: .*${HEAD()}`), out);
+      assert.match(
+        last,
+        /remove\.md.*camp-health|camp-health.*remove\.md/,
+        out
+      );
+      assert.doesNotMatch(out, /WENT BACK/);
+      unsay(how);
+      unsay("account-fails");
+    }
+  });
+
   it("warns, before and after going back, when the two save in different forms", () => {
     const format = "screens/records/kept-camp.ts";
     commit(format, "export const KEPT_FORMAT = 1 as number;\n");

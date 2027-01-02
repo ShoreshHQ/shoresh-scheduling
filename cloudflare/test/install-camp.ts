@@ -235,6 +235,7 @@ if (args[0] === "rollback") {
   if (!there("rollback-declined") && there("worker.before.json") && read("worker.before.json").version === args[1]) {
     writeFileSync(dir + "/worker.json", JSON.stringify(read("worker.before.json")));
   }
+  if (there("rolled-then-account-fails")) writeFileSync(dir + "/account-fails", "");
 }
 // What can happen between an upload or a delete and the look after it.
 if (args[0] === "deploy" || args[0] === "delete") {
