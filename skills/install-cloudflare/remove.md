@@ -6,6 +6,11 @@ First choice if something is wrong. The person, in the dashboard:
 
 1. **Workers & Pages**, `camp-scheduling`, **Settings**, **Variables and Secrets**, delete `OWNER_EMAIL`,
    **Deploy** [not seen]. Nobody gets in. Adding it again opens it.
+2. That relies on Shoresh's own code, so the agent runs
+   `sh skills/install-cloudflare/check-camp.sh <address>`. If a stranger is still answered, the
+   person goes to **Settings**, **Domains & Routes** and removes the address [not seen]; then check
+   again, until no line says a stranger was answered ("no answer" is expected). The records should
+   stay (our reading). Once it is fixed, add the address again.
 
 ## Delete everything
 

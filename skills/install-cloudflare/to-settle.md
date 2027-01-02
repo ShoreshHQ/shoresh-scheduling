@@ -14,8 +14,13 @@ Nothing on a computer can answer these. Try each on the real account and write d
 rollback`, here a stand-in), with its settings and the camp's records as they were? The sign-in
    hides a broken Shoresh, so to cause it, on a made-up camp only: the person adds an Access policy,
    **Bypass** for **Everyone**, on the camp's application [not seen]; upload a commit that answers
-   every request 500; delete that policy right after.
-8. Is every step marked [not seen] as written? Mark each one seen, with the date, only once it was.
+   every request 500; delete that policy right after. This step ends only when `check-camp.sh` ends 0.
+8. The same for `deploy-camp.sh back` on that made-up camp: does `wrangler deployments list` give the
+   past versions as the script reads them, and does the version before come back with its settings
+   and records?
+9. Shut it both ways ([remove.md](remove.md)): delete `OWNER_EMAIL`, then remove the address under
+   **Domains & Routes** and add it again. Are the camp's records all still there each time?
+10. Is every step marked [not seen] as written? Mark each one seen, with the date, only once it was.
 
 ## Signing in
 

@@ -18,4 +18,6 @@ said, run the check above, then look where the detail is:
    [not seen]. It says what was being done and what kind of failure, never who. `Refused:` lines say
    why someone wasn't let in.
 
-Then change the code ([update.md](update.md)), or shut the door ([remove.md](remove.md)).
+If an update broke it, `deploy-camp.sh back` ([update.md](update.md), "A camp that won't open") puts
+the version before back. Otherwise change the code (update.md), or shut the door
+([remove.md](remove.md)).
