@@ -16,7 +16,8 @@ import "./app-doors.ts";
 import { startPlace, type Place } from "./place.ts";
 
 const { campFile } = await import("../app/door/camp-file.ts");
-const { openWebShelf, UNREACHED } = await import("../app/door/web-shelf.ts");
+const { NEWER, openWebShelf, UNREACHED } =
+  await import("../app/door/web-shelf.ts");
 const { KeptInTab, UNREAD } = await import("../app/door/shared/kept.ts");
 const { KINDS } = await import("../app/door/shared/kept-kinds.ts");
 
@@ -124,6 +125,12 @@ describe("Save Camp File", () => {
     assert.equal(file.form, KEPT_FORMAT);
     assert.deepEqual(file.camp, CAMP);
     assert.deepEqual(inOrder(file.rows), inOrder([...ROWS] as Saved["rows"]));
+    // Each kind in the order it was first kept, which the screens show.
+    for (const kind of Object.keys(KINDS)) {
+      const ids = (rows: readonly { kind: string; id: string }[]): string[] =>
+        rows.filter((one) => one.kind === kind).map(({ id }) => id);
+      assert.deepEqual(ids(file.rows), ids(ROWS), kind);
+    }
     assert.deepEqual(
       [...new Set(file.rows.map(({ kind }) => kind))].toSorted(),
       Object.keys(KINDS).toSorted()
@@ -196,6 +203,16 @@ describe("Save Camp File", () => {
       values: []
     });
     await assert.rejects(save(local.send), says(UNREAD));
+  });
+
+  it("is refused when a newer Shoresh saved the camp", async () => {
+    const { local } = await campHolding("newer");
+    await local.run({
+      query: `UPDATE "keptRow" SET "entries" = replace("entries", '"format":${String(KEPT_FORMAT)}', '"format":99')
+              WHERE "kind" = 'campers'`,
+      values: []
+    });
+    await assert.rejects(save(local.send), says(NEWER));
   });
 
   it("says the camp can't be reached when nothing comes back", async () => {

@@ -66,7 +66,7 @@ function saveCard(): HTMLElement {
       const { campName, text } = await campFile(".", undefined, askToSignIn);
       const name = fileName(campName);
       toThisComputer(text, name);
-      said.textContent = `Saved ${name}`;
+      said.textContent = `Look for ${name} in your downloads.`;
     } catch (error) {
       said.textContent = "";
       refused.textContent = reasonOf(error);

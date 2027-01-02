@@ -231,7 +231,19 @@ describe("signing out of a camp's own site, walked", () => {
           .locator('[data-id="signed-in"] + [data-id="camp-file"]')
           .waitFor();
         assert.equal((await savedFile(page)).held.camp.seasons.length, 1);
-        // Nothing is saved, and it says so, when the camp can't be read.
+        // A download the browser refuses: the page is never told, so it claims nothing it can't know.
+        await page.reload();
+        await menuGo(page, "learned");
+        const browser = page.context().browser();
+        assert.ok(browser);
+        const chromeItself = await browser.newBrowserCDPSession();
+        await chromeItself.send("Browser.setDownloadBehavior", {
+          behavior: "deny"
+        });
+        await card.locator("button").click();
+        const status = card.getByRole("status");
+        await status.getByText(/\.camp/).waitFor();
+        assert.doesNotMatch(await status.innerText(), /\bsaved\b/i);
         await page.route("**/camp/read", (route) => route.abort());
         await card.locator("button").click();
         await card.getByRole("alert").getByText(/./).waitFor();
