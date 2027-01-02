@@ -15,7 +15,9 @@ ones): 242 with eleven worktrees.
 ## Choices
 
 1. **`./shoresh`** (`skills/shoresh/cli.js`) is the front door: `install`, `health`, `update`, `mend`,
-   `undo-update`, `remove`, `schedule`, `preview`, `dev`, and `help <command>`. `schedule` runs the connector's built copy, so it does all the connector does but `run_script`. It only dispatches.
+   `undo-update`, `remove`, `schedule`, `preview`, `dev`, and `help <command>`. `schedule` runs the connector's built copy, so it does what the connector does, but for `run_script`, and but for both Undos
+   (`undo_last_change`, `undo_learned_answer`): each command is its own run, and its help says so.
+   Where the copy can't be built, or its version is behind, nothing runs. It only dispatches.
    The scripts keep their own guards and words, and run as before. To run it from any folder,
    link the file: `ln -s <the code>/shoresh /usr/local/bin/shoresh`. `package.json` has no `bin`: the
    connector must not be installable from GitHub or a registry (API-1.15, `connect.test.js`).
@@ -24,7 +26,8 @@ ones): 242 with eleven worktrees.
    loads with files under `force-app/` and by the `salesforce-reviewer` agent. Not under
    `force-app/.claude/skills`: every edit to a page would count as a Salesforce change, and they
    would still be listed once per worktree.
-4. **The connector camps use is unchanged**, its skill `camp-scheduling` too.
+4. **The connector camps use keeps its code and its skill `camp-scheduling`.** Its NOTICE names the
+   pages' new place, so its version went from 1.0.432 to 1.0.433.
 
 ## What remains
 

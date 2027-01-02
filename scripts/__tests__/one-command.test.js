@@ -8,7 +8,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { run, PAGES, SCRIPTS } = require("../../skills/shoresh/cli");
-const { parse } = require("../../connect/cli");
+const { parse, NO_UNDO_HERE } = require("../../connect/cli");
 const mcp = require("../../connect/mcp");
 const { goldenRules } = require("../../connect/skills");
 const { CAPABILITIES } = require("../../connect/capabilities");
@@ -109,22 +109,108 @@ function started(words, { built = 0 } = {}) {
   return { ran, status };
 }
 
-it.each([
-  [
-    "the built copy",
-    0,
-    "force-app/main/default/staticresources/Connector/cli.js"
-  ],
-  ["connect/'s own, where it can't be built", 1, "connect/cli.js"]
-])("schedule hands an action to %s and ends as it does", (_, built, cli) => {
+it("schedule builds the connector's copy, then runs that and ends as it does", () => {
   const words = ["read_group_schedule", "--week", "Week 2", "--csv"];
-  const { ran, status } = started(words, { built });
-  expect(ran[0].args.at(-1)).toBe(path.join(made, "scripts/build-connect.js"));
+  const { ran, status } = started(words);
+  expect(ran[0].args).toEqual([path.join(made, "scripts/build-connect.js")]);
   // The build prints nothing over the action's answer.
   expect(ran[0].how.stdio[1]).toBe("ignore");
-  expect(ran[1].args).toEqual([path.join(made, cli), ...words]);
+  expect(ran[1].args).toEqual([
+    path.join(made, "force-app/main/default/staticresources/Connector/cli.js"),
+    ...words
+  ]);
   expect(ran[1].how.stdio).toBe("inherit");
   expect(status).toBe(3);
+});
+
+it.each(["read_group_schedule", "publish_week"])(
+  "%s runs nothing where the build fails",
+  (action) => {
+    const { ran, status } = started([action], { built: 1 });
+    expect(ran).toHaveLength(1);
+    expect(status).toBe(1);
+  }
+);
+
+/** The real command and the real build, in a copy of the code of their own. */
+describe("schedule, really built", () => {
+  const BUILT = "force-app/main/default/staticresources/Connector/cli.js";
+  let code;
+  beforeAll(() => {
+    code = fs.mkdtempSync(path.join(os.tmpdir(), "shoresh-built-"));
+    for (const part of [
+      "connect",
+      "scripts",
+      "force-app",
+      "skills",
+      "shoresh",
+      "package.json",
+      "docs/licenses",
+      "LICENSE",
+      "NOTICE"
+    ])
+      fs.cpSync(path.join(REPO, part), path.join(code, part), {
+        recursive: true
+      });
+    fs.symlinkSync(
+      fs.realpathSync(path.join(REPO, "node_modules")),
+      path.join(code, "node_modules")
+    );
+  }, 60000);
+  afterAll(() => fs.rmSync(code, { recursive: true, force: true }));
+
+  // `--help` is no action: the command line says how it is used and contacts nothing.
+  const help = () =>
+    spawnSync(path.join(code, "shoresh"), ["schedule", "--help"], {
+      encoding: "utf8",
+      timeout: 30000
+    });
+  const read = (file) => fs.readFileSync(path.join(code, file), "utf8");
+
+  it("renews a copy that is behind before running it", () => {
+    fs.appendFileSync(path.join(code, BUILT), "// behind\n");
+    const ran = help();
+    expect(ran.stderr).toContain("Usage:");
+    expect(read(BUILT)).toBe(read("connect/cli.js"));
+  }, 40000);
+
+  it("says why and runs nothing where the code and its version disagree", () => {
+    fs.appendFileSync(path.join(code, "connect/cli.js"), "// changed\n");
+    const ran = help();
+    expect(ran.stderr).toContain("connect/extension/version.json");
+    expect(ran.stderr).not.toContain("Usage:");
+    expect(ran.status).toBe(1);
+  }, 40000);
+});
+
+it.each(["--help", "-h"])("%s prints the list", (word) => {
+  expect(said(word)).toEqual(said());
+});
+
+// The command line holds no Undo: wherever the connector's words promise one, say so.
+const [noUndo, instead] = NO_UNDO_HERE.split(" Nothing was changed. ");
+
+it("the list says neither Undo works here", () => {
+  const { out } = said("schedule");
+  for (const name of ["undo_last_change", "undo_learned_answer"])
+    expect(out).toContain(
+      `${CAPABILITIES.find((c) => c.name === name).title}\n      ${noUndo}\n`
+    );
+});
+
+it("help says there is no Undo wherever an action's words promise one", () => {
+  const promising = CAPABILITIES.filter((c) =>
+    /undo_(last_change|learned_answer)/.test(`${c.name} ${c.description}`)
+  ).map((c) => c.name);
+  expect(promising).toContain("change_schedule_cell");
+  for (const name of promising)
+    expect(said("help", "schedule", name).out).toContain(noUndo);
+  expect(said("help", "schedule", "undo_last_change").out).toContain(instead);
+  // Restoring a version doesn't take back a learned answer.
+  expect(said("help", "schedule", "undo_learned_answer").out).not.toContain(
+    instead
+  );
+  expect(said("help", "schedule", "publish_week").out).not.toContain(noUndo);
 });
 
 /*
@@ -132,8 +218,8 @@ it.each([
  * on this Mac). The known differences, each with its reason:
  * - run_script is the connector's only: a person at a shell runs several commands, or a Node script
  *   that requires connect/code.js.
- * - undo_last_change is there but can't work: each command is its own run, so nothing is held to
- *   undo (API-1.14, connect/cli.js NO_UNDO_HERE).
+ * - undo_last_change and undo_learned_answer are there but can't work: each command is its own
+ *   run, so nothing is held to undo (API-1.14, API-1.97, connect/cli.js NO_UNDO_HERE).
  * - Asking first: the connector asks on the person's screen; the command line answers with a
  *   `confirm` to show them, so it takes one more input.
  * - A PDF named by its place: the connector asks the person before reading it (API-1.160); the

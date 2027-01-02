@@ -54,7 +54,7 @@ const LIST = `Look after a camp
   shoresh undo-update              put the version before back
   shoresh remove camp-scheduling   take it down
 Schedule
-  shoresh schedule [action]        read and change schedules (all the connector does)
+  shoresh schedule [action]        read and change schedules
 Preview
   shoresh preview                  update the try-it site
 Building Shoresh
@@ -92,13 +92,34 @@ const GROUPS = [
   ["When something went wrong", /failed_sends|support_code/]
 ];
 
-function actionList(actions) {
+/**
+ * What the connector's words promise and this can't do: each command is its own run, so neither
+ * Undo holds anything (API-1.14, API-1.97). Said in the command line's own sentence.
+ */
+const UNDOES = ["undo_last_change", "undo_learned_answer"];
+function noUndo(root, { name, description }) {
+  const { NO_UNDO_HERE } = require(path.join(root, "connect/cli"));
+  const [why, restore] = NO_UNDO_HERE.split(" Nothing was changed. ");
+  const about = `${name} ${description}`;
+  // A version restores a week, never what Shoresh has learned.
+  if (about.includes(UNDOES[0])) return `${why} ${restore}`;
+  return about.includes(UNDOES[1]) ? why : "";
+}
+
+function actionList(root, actions) {
   const by = new Map(
     [...GROUPS.map(([heading]) => heading), "Other"].map((h) => [h, []])
   );
-  for (const { name, title } of actions) {
+  for (const action of actions) {
+    const { name, title } = action;
     const group = GROUPS.find(([, holds]) => holds.test(name));
-    by.get(group ? group[0] : "Other").push(`  ${name.padEnd(34)}${title}`);
+    const lines = by.get(group ? group[0] : "Other");
+    lines.push(`  ${name.padEnd(34)}${title}`);
+    // The sentence alone: how to restore is in the action's help.
+    if (UNDOES.includes(name))
+      lines.push(
+        `      ${noUndo(root, { name, description: "" }).split(" To take")[0]}`
+      );
   }
   return [...by]
     .filter(([, lines]) => lines.length)
@@ -116,7 +137,9 @@ function inputLine(name, { type, enum: one, description = "" }, needed) {
   return `  --${name} <${what}>${needed ? " (needed)" : ""}  ${description}`.trimEnd();
 }
 
-function actionHelp({ name, title, description, inputSchema }) {
+function actionHelp(root, action) {
+  const { name, title, description, inputSchema } = action;
+  const cannot = noUndo(root, action);
   const { properties = {}, required = [] } = inputSchema;
   const inputs = Object.entries(properties).map(([field, of]) =>
     inputLine(field, of, required.includes(field))
@@ -126,6 +149,7 @@ function actionHelp({ name, title, description, inputSchema }) {
     "",
     description,
     "",
+    ...(cannot ? [cannot, ""] : []),
     inputs.length ? "Inputs:" : "No inputs.",
     ...inputs
   ].join("\n");
@@ -188,26 +212,24 @@ function run(
 
   // The connector's rules for every AI (API-1.165), which nothing else says once it is off.
   const rules = () => require(path.join(root, "connect/skills")).goldenRules();
-  // Builds the connector's copy and runs that; where it can't be built, connect/'s own command
-  // line, which says itself what it lacks.
+  // Builds the connector's copy and runs that. Where it can't be built, or isn't what its version
+  // names, the build says why and nothing runs.
   const schedule = (words) => {
-    const built = spawn(
-      process.execPath,
-      [
-        "-e",
-        "require(process.argv[1]).build().catch((e) => { console.error(e.message); process.exit(1); })",
-        path.join(root, SCRIPTS.build)
-      ],
-      { stdio: ["ignore", "ignore", "inherit"] }
-    );
-    return start(
-      process.execPath,
-      built.status === 0 ? BUILT : SCRIPTS.schedule,
-      words
-    );
+    const built = spawn(process.execPath, [path.join(root, SCRIPTS.build)], {
+      stdio: ["ignore", "ignore", "inherit"]
+    });
+    if (built.signal) stop(built.signal);
+    if (built.status === 0) return start(process.execPath, BUILT, words);
+    err.write("Shoresh: nothing was done.\n");
+    return 1;
   };
 
-  if (command === undefined || (command === "help" && !rest.length)) {
+  if (
+    command === undefined ||
+    command === "--help" ||
+    command === "-h" ||
+    (command === "help" && !rest.length)
+  ) {
     out.write(LIST);
     return 0;
   }
@@ -219,7 +241,7 @@ function run(
         actions().map((one) => one.name),
         err
       );
-    out.write(`${rules()}\n\n${actionHelp(action)}\n`);
+    out.write(`${rules()}\n\n${actionHelp(root, action)}\n`);
     return 0;
   }
   if (command === "help")
@@ -238,7 +260,7 @@ function run(
   if (command === "schedule") {
     if (!rest.length) {
       out.write(
-        `${rules()}\n\nshoresh schedule <action> [--<input> <value> ...]\nshoresh help schedule <action> says what it does and takes.\n\n${actionList(actions())}\n`
+        `${rules()}\n\nshoresh schedule <action> [--<input> <value> ...]\nshoresh help schedule <action> says what it does and takes.\n\n${actionList(root, actions())}\n`
       );
       return 0;
     }
